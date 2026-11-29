@@ -1,0 +1,17 @@
+<svg width="140" height="140" viewBox="0 0 140 140" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="boxGrad" x1="40" y1="44" x2="100" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#FFF5EE"/>
+    </linearGradient>
+  </defs>
+  <circle cx="70" cy="70" r="54" fill="#FFF5EE"/>
+  <circle cx="70" cy="70" r="42" fill="#FFF1E8"/>
+  <path d="M40 58L70 44L100 58V94L70 108L40 94V58Z" fill="url(#boxGrad)" stroke="#FC4C02" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M70 72V108" stroke="#FC4C02" stroke-width="3"/>
+  <path d="M40 58L70 72L100 58" stroke="#FC4C02" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M40 58L28 48L58 34L70 44" fill="#FCD5BC" stroke="#FC4C02" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M100 58L112 48L82 34L70 44" fill="#FCD5BC" stroke="#FC4C02" stroke-width="2.5" stroke-linejoin="round"/>
+  <circle cx="104" cy="36" r="13" fill="#FDE047"/>
+  <path d="M105.5 28.5L99 37H104L102.5 43.5L109 35H104L105.5 28.5Z" fill="#422006"/>
+</svg>

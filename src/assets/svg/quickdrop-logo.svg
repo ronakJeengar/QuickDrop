@@ -1,0 +1,16 @@
+<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="qdBolt" x1="80" y1="58" x2="96" y2="98" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="100%" stop-color="#FACC15"/>
+    </linearGradient>
+  </defs>
+  <!-- Top Roof Halves -->
+  <path d="M64 16L22 39.5L47.5 53.8L89.5 30.3L64 16Z" fill="#FFFFFF"/>
+  <path d="M96.5 34.2L54.5 57.7L64 63L106 39.5L96.5 34.2Z" fill="#FFF7ED"/>
+  <!-- Shaded Left Face -->
+  <path d="M18 45.5V88.5C18 91.2 19.4 93.7 21.8 95L60.5 116.5V69.2L44 60V79.5L34.5 74.2V54.7L18 45.5Z" fill="#FFF1E8"/>
+  <!-- Right Face with Vibrant Lightning Bolt -->
+  <path d="M110 45.5L67.5 69.2V116.5L106.2 95C108.6 93.7 110 91.2 110 88.5V45.5Z" fill="#FFFFFF"/>
+  <path d="M93 58L78.5 79.2H88.6L83 97.5L97.5 73.5H87.8L93 58Z" fill="url(#qdBolt)"/>
+</svg>

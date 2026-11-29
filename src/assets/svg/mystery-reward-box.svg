@@ -1,0 +1,16 @@
+<svg width="120" height="120" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="giftGrad" x1="28" y1="48" x2="92" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF7A2F"/>
+      <stop offset="100%" stop-color="#FC4C02"/>
+    </linearGradient>
+  </defs>
+  <circle cx="60" cy="60" r="48" fill="#FFF5EE"/>
+  <rect x="28" y="48" width="64" height="48" rx="8" fill="url(#giftGrad)"/>
+  <rect x="24" y="38" width="72" height="16" rx="5" fill="#FE600D"/>
+  <rect x="54" y="38" width="12" height="58" fill="#FDE047"/>
+  <path d="M60 38C50 38 42 32 42 25C42 20 46 18 50 20C55 22.5 58 31 60 38Z" fill="#FDE047" stroke="#422006" stroke-width="2"/>
+  <path d="M60 38C70 38 78 32 78 25C78 20 74 18 70 20C65 22.5 62 31 60 38Z" fill="#FDE047" stroke="#422006" stroke-width="2"/>
+  <path d="M22 28L24.5 33.5L30 36L24.5 38.5L22 44L19.5 38.5L14 36L19.5 33.5L22 28Z" fill="#FDE047"/>
+  <path d="M98 22L100 26.5L104.5 28.5L100 30.5L98 35L96 30.5L91.5 28.5L96 26.5L98 22Z" fill="#FE600D"/>
+</svg>

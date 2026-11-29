@@ -1,0 +1,17 @@
+<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="qdBg" x1="12" y1="8" x2="116" y2="122" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF7A2F"/>
+      <stop offset="50%" stop-color="#FE600D"/>
+      <stop offset="100%" stop-color="#FC4C02"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#qdBg)"/>
+  <circle cx="102" cy="24" r="24" fill="#FFFFFF" fill-opacity="0.14"/>
+  <circle cx="24" cy="106" r="18" fill="#FDE047" fill-opacity="0.18"/>
+  <path d="M64 24L29 43.5L50.5 55.5L85.5 36L64 24Z" fill="#FFFFFF"/>
+  <path d="M91.5 39.4L56.5 58.9L64 63.1L99 43.5L91.5 39.4Z" fill="#FFF7ED"/>
+  <path d="M25.5 48.8V84.8C25.5 87.2 26.8 89.4 28.9 90.6L61 108.5V68.5L47.5 61V77L39.5 72.6V56.6L25.5 48.8Z" fill="#FFF1E8"/>
+  <path d="M102.5 48.8L67 68.5V108.5L99.1 90.6C101.2 89.4 102.5 87.2 102.5 84.8V48.8Z" fill="#FFFFFF"/>
+  <path d="M89.5 59.5L76.8 77.2H85L80 93L93 73.5H84.6L89.5 59.5Z" fill="#FC4C02"/>
+</svg>
