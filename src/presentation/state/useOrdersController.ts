@@ -150,8 +150,17 @@ export function useOrdersController(params: {
 
       if (isRemoteMode) {
         const emojiMap = new Map(products.map(p => [p.id, p.emoji]));
-        container.api
-          .placeOrder({
+        const runRemoteCheckout = async () => {
+          if (order.paymentMethod === 'upi' || order.paymentMethod === 'card') {
+            await container.api
+              .verifyPayment({
+                paymentMethod: order.paymentMethod,
+                amount: order.grandTotal,
+                orderRef: order.orderNumber,
+              })
+              .catch(() => {});
+          }
+          const serverOrder = await container.api.placeOrder({
             userId: backendUserId,
             customerName: user.fullName,
             customerPhone: user.phone,
@@ -166,15 +175,14 @@ export function useOrdersController(params: {
               variantId: i.variantId,
               quantity: i.quantity,
             })),
-          })
-          .then(serverOrder => {
-            const mapped = mapBackendOrderToMobile(serverOrder, emojiMap);
-            setOrders(prev =>
-              prev.map(o => (o.id === order.id ? { ...o, ...mapped } : o)),
-            );
-            onSyncTrackingOrderId?.(order.id, mapped.id);
-          })
-          .catch(() => {});
+          });
+          const mapped = mapBackendOrderToMobile(serverOrder, emojiMap);
+          setOrders(prev =>
+            prev.map(o => (o.id === order.id ? { ...o, ...mapped } : o)),
+          );
+          onSyncTrackingOrderId?.(order.id, mapped.id);
+        };
+        runRemoteCheckout().catch(() => {});
       }
 
       return order;

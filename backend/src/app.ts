@@ -3,11 +3,14 @@ import cors from 'cors';
 import express from 'express';
 import { ENV } from './config/env';
 import { DbExecutor } from './db/pool';
+import { createRateLimiter, requireAdminAuth } from './middleware/auth';
 import { errorHandler } from './middleware/errorHandler';
 import { CmsRepository } from './repositories/CmsRepository';
 import { CrmRepository } from './repositories/CrmRepository';
+import { createAdminAuthRouter } from './routes/adminAuthRoutes';
 import { createCmsRouter } from './routes/cmsRoutes';
 import { createCrmRouter } from './routes/crmRoutes';
+import { createEventsRouter } from './routes/eventsRoutes';
 import { createStorefrontRouter } from './routes/storefrontRoutes';
 
 export function createApp(db: DbExecutor) {
@@ -16,7 +19,11 @@ export function createApp(db: DbExecutor) {
   const crmRepo = new CrmRepository(db);
 
   app.use(cors({ origin: ENV.CORS_ORIGIN }));
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '2mb' }));
+  app.use(
+    '/api',
+    createRateLimiter({ windowMs: 60_000, maxRequests: 240 }),
+  );
 
   app.get('/api/health', async (_req, res) => {
     try {
@@ -36,9 +43,11 @@ export function createApp(db: DbExecutor) {
     }
   });
 
+  app.use('/api/admin', createAdminAuthRouter());
+  app.use('/api/events', createEventsRouter());
   app.use('/api/v1', createStorefrontRouter(cmsRepo, crmRepo));
-  app.use('/api/cms', createCmsRouter(cmsRepo));
-  app.use('/api/crm', createCrmRouter(crmRepo));
+  app.use('/api/cms', requireAdminAuth, createCmsRouter(cmsRepo));
+  app.use('/api/crm', requireAdminAuth, createCrmRouter(crmRepo));
 
   const adminPublicDir = path.resolve(__dirname, '../public/admin');
   app.use('/admin', express.static(adminPublicDir));

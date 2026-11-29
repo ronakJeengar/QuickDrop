@@ -20,6 +20,7 @@ export interface ProductRecord {
   name: string;
   brand: string;
   emoji: string;
+  imageUrl?: string | null;
   badgeText?: string | null;
   deliveryMins: number;
   isVeg: boolean;
@@ -40,6 +41,7 @@ export interface CategoryRecord {
   name: string;
   shortName: string;
   emoji: string;
+  imageUrl?: string | null;
   tintBg: string;
   tagline: string;
   subCategories: string[];
@@ -56,8 +58,30 @@ export interface BannerRecord {
   categoryId: string;
   accentBg: string;
   emoji: string;
+  imageUrl?: string | null;
   isActive: boolean;
   sortOrder: number;
+}
+
+export interface AddressRecord {
+  id: string;
+  userId: string;
+  label: 'Home' | 'Work' | 'Other';
+  flatDetails: string;
+  landmark?: string | null;
+  area: string;
+  etaMins: number;
+  isDefault: boolean;
+}
+
+export interface WalletTransactionRecord {
+  id: string;
+  userId: string;
+  title: string;
+  subtitle: string;
+  amount: number;
+  type: 'credit' | 'debit';
+  createdAt: string;
 }
 
 export interface CouponRecord {

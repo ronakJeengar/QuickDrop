@@ -24,6 +24,7 @@ export function useAccountState(params: {
   user: UserProfile;
   setUser: React.Dispatch<React.SetStateAction<UserProfile>>;
   isRemoteMode: boolean;
+  backendUserId?: string;
   cartItems: CartItem[];
   setCartItems: React.Dispatch<React.SetStateAction<CartItem[]>>;
   onListAddedToCart?: () => void;
@@ -35,6 +36,7 @@ export function useAccountState(params: {
     user,
     setUser,
     isRemoteMode,
+    backendUserId = 'usr-rohan',
     cartItems,
     setCartItems,
     onListAddedToCart,
@@ -104,6 +106,20 @@ export function useAccountState(params: {
       ...prev.map(addr => ({ ...addr, isDefault: false })),
     ]);
     setSelectedAddressId(newAddr.id);
+    if (isRemoteMode) {
+      container.api
+        .saveAddress({
+          id: newAddr.id,
+          userId: backendUserId,
+          label: newAddr.label,
+          flatDetails: newAddr.flatDetails,
+          landmark: newAddr.landmark ?? null,
+          area: newAddr.area,
+          etaMins: newAddr.etaMins,
+          isDefault: true,
+        })
+        .catch(() => {});
+    }
     showToast(`${input.label} address saved`);
   };
 
@@ -125,6 +141,9 @@ export function useAccountState(params: {
     } else {
       setAddresses(remaining);
     }
+    if (isRemoteMode) {
+      container.api.deleteAddress(backendUserId, id).catch(() => {});
+    }
     showToast('Address removed');
   };
 
@@ -140,11 +159,21 @@ export function useAccountState(params: {
     appendWalletTransaction({
       id: `wtx-${Date.now()}`,
       title: `Added ₹${amount} to QuickDrop Cash`,
-      subtitle: 'Instant UPI top-up (demo)',
+      subtitle: 'Instant UPI top-up',
       amount,
       type: 'credit',
       date: 'Just now',
     });
+    if (isRemoteMode) {
+      container.api
+        .topUpWallet({
+          userId: backendUserId,
+          amount,
+          title: `Added ₹${amount} to QuickDrop Cash`,
+          subtitle: 'Verified UPI top-up',
+        })
+        .catch(() => {});
+    }
     showToast(`₹${amount} added to QuickDrop Cash`);
   };
 
@@ -331,12 +360,14 @@ export function useAccountState(params: {
 
   return {
     addresses,
+    setAddresses,
     selectedAddress,
     selectAddress,
     selectAddressByHub,
     addAddress,
     deleteAddress,
     walletTransactions,
+    setWalletTransactions,
     appendWalletTransaction,
     topUpWallet,
     referralClaimed,

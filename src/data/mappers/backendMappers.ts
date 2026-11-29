@@ -1,4 +1,5 @@
 import {
+  Address,
   Category,
   Coupon,
   Order,
@@ -8,6 +9,7 @@ import {
   ProductShelfTag,
   PromoBanner,
   SupportTicket,
+  WalletTransaction,
 } from '../../domain/entities/commerce';
 
 export interface BackendCategoryDto {
@@ -15,6 +17,7 @@ export interface BackendCategoryDto {
   name: string;
   shortName: string;
   emoji: string;
+  imageUrl?: string | null;
   tintBg: string;
   tagline: string;
   subCategories: string[];
@@ -29,6 +32,7 @@ export interface BackendProductDto {
   name: string;
   brand: string;
   emoji: string;
+  imageUrl?: string | null;
   badgeText?: string | null;
   deliveryMins: number;
   isVeg: boolean;
@@ -53,6 +57,7 @@ export interface BackendBannerDto {
   categoryId: string;
   accentBg: string;
   emoji: string;
+  imageUrl?: string | null;
   isActive?: boolean;
   sortOrder?: number;
 }
@@ -129,6 +134,27 @@ export interface BackendTicketDto {
   createdAt: string;
 }
 
+export interface BackendAddressDto {
+  id: string;
+  userId: string;
+  label: 'Home' | 'Work' | 'Other';
+  flatDetails: string;
+  landmark?: string | null;
+  area: string;
+  etaMins: number;
+  isDefault: boolean;
+}
+
+export interface BackendWalletTxDto {
+  id: string;
+  userId: string;
+  title: string;
+  subtitle: string;
+  amount: number;
+  type: 'credit' | 'debit';
+  createdAt: string;
+}
+
 const VALID_SHELF_TAGS = new Set<ProductShelfTag>([
   'bestseller',
   'deal',
@@ -144,6 +170,7 @@ export function mapBackendCategoryToMobile(dto: BackendCategoryDto): Category {
     name: dto.name,
     shortName: dto.shortName,
     emoji: dto.emoji || '🛒',
+    imageUrl: dto.imageUrl || undefined,
     tintBg: dto.tintBg || '#FFF7ED',
     tagline: dto.tagline || '',
     subCategories: Array.isArray(dto.subCategories) ? dto.subCategories : [],
@@ -161,6 +188,7 @@ export function mapBackendProductToMobile(dto: BackendProductDto): Product {
     name: dto.name,
     brand: dto.brand,
     emoji: dto.emoji || '📦',
+    imageUrl: dto.imageUrl || undefined,
     badgeText: dto.badgeText ?? undefined,
     deliveryMins: dto.deliveryMins ?? 10,
     isVeg: dto.isVeg ?? true,
@@ -185,6 +213,32 @@ export function mapBackendBannerToMobile(dto: BackendBannerDto): PromoBanner {
     categoryId: dto.categoryId,
     accentBg: dto.accentBg || '#1C1917',
     emoji: dto.emoji || '⚡',
+    imageUrl: dto.imageUrl || undefined,
+  };
+}
+
+export function mapBackendAddressToMobile(dto: BackendAddressDto): Address {
+  return {
+    id: dto.id,
+    label: dto.label,
+    flatDetails: dto.flatDetails,
+    landmark: dto.landmark ?? undefined,
+    area: dto.area,
+    etaMins: dto.etaMins,
+    isDefault: dto.isDefault,
+  };
+}
+
+export function mapBackendWalletTxToMobile(
+  dto: BackendWalletTxDto,
+): WalletTransaction {
+  return {
+    id: dto.id,
+    title: dto.title,
+    subtitle: dto.subtitle,
+    amount: dto.amount,
+    type: dto.type,
+    date: dto.createdAt,
   };
 }
 

@@ -212,11 +212,12 @@ npm run ios         # Build & launch iOS Simulator app
 ## 7. Node.js + PostgreSQL CMS, CRM & REST API Integration
 
 The `backend/` workspace runs an Express + TypeScript + PostgreSQL (`pg`) server powering:
-- **Public Storefront API (`/api/v1`):** `GET /catalog/home`, `GET /catalog/search`, `GET /coupons`, `POST /coupons/validate`, `POST /auth/otp/verify`, `PATCH /auth/profile/:id`, `GET /orders`, `POST /orders`, `POST /orders/:id/cancel`, `POST /orders/:id/rate`, `POST /orders/:id/messages`, `POST /support/tickets`.
-- **CMS API (`/api/cms`):** Full CRUD for categories, products, variants/stock/visibility, promo banners, and coupons.
-- **Order CRM API (`/api/crm`):** Live KPI dashboard, order pipeline filter & stage dispatch, atomic stock restoration on cancellation, rider chat log, customer wallet/Pass CRM, and support ticket resolution.
-- **Web Command Center (`/admin`):** Dedicated web-only CMS & Order CRM dashboard served directly from `backend/public/admin/` (`http://localhost:4000/admin`) with Order CRM, Catalog & Banners CMS, Coupons, Customer Directory, and Support Tickets.
-- **Mobile Storefront Integration (`src/`):** The React Native app strictly serves customer quick-commerce journeys via `HttpQuickDropApi` (`/api/v1/*`) with offline mock fallback configured in `src/core/config/apiConfig.ts` (`http://10.0.2.2:4000` on Android, `http://127.0.0.1:4000` on iOS).
+- **Public Storefront API (`/api/v1`):** `GET /catalog/home`, `GET /catalog/search`, `GET /coupons`, `POST /coupons/validate`, `POST /auth/otp/verify` (issues signed Bearer JWT), `PATCH /auth/profile/:id`, `POST /payments/verify` (HMAC receipt verification), `GET/POST/DELETE /account/addresses`, `GET/POST /account/wallet/transactions|topup`, `GET/POST /orders`, `POST /orders/:id/cancel|rate|messages`, `POST /support/tickets`.
+- **CMS API (`/api/cms`, Admin JWT protected):** Full CRUD + bulk JSON import (`POST /products/bulk`), multi-variant SKUs, optional `imageUrl`, promo banners, categories, and coupons.
+- **Order CRM API (`/api/crm`, Admin JWT protected):** Live KPI dashboard, order pipeline filter & stage dispatch, atomic stock restoration on cancellation, rider chat log, customer wallet/Pass CRM, and support ticket resolution.
+- **Real-Time SSE & Admin Auth (`/api/admin/login`, `/api/events/admin`, `/api/events/orders/:id`):** Signed HMAC JWT admin login (`ADMIN_EMAIL` / `ADMIN_PASSWORD` / `JWT_SECRET`), per-IP rate limiting, and live Server-Sent Events pushing new orders/updates directly to `/admin`.
+- **Web Command Center (`/admin`):** Dedicated web-only CMS & Order CRM dashboard served directly from `backend/public/admin/` (`http://localhost:4000/admin`) with Admin Sign-In, live SSE auto-refresh, stage analytics, multi-variant editor, CSV exports, and bulk JSON product import.
+- **Mobile Storefront Integration (`src/`):** The React Native app strictly serves customer quick-commerce journeys via `HttpQuickDropApi` (`/api/v1/*`) with Bearer token auth, active order live polling, remote image URL rendering via `AppImage`, and offline mock fallback configured in `src/core/config/apiConfig.ts` (`http://10.0.2.2:4000` on Android, `http://127.0.0.1:4000` on iOS).
 
 ### Start Backend + PostgreSQL
 

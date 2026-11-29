@@ -45,6 +45,20 @@ async function withServer(
   }
 }
 
+async function getAdminToken(baseUrl: string): Promise<string> {
+  const loginRes = await fetch(`${baseUrl}/api/admin/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'admin@quickdrop.in',
+      password: 'quickdrop-admin',
+    }),
+  });
+  assert.equal(loginRes.status, 200);
+  const body = (await loginRes.json()) as { data: { token: string } };
+  return body.data.token;
+}
+
 test('GET /api/health confirms PostgreSQL readiness', async () => {
   const db = createMockDb(() => ({ rows: [{ '?column?': 1 }] }));
   await withServer(db, async baseUrl => {
@@ -129,7 +143,18 @@ test('CMS /api/cms/products supports listing, saving, and validation', async () 
   });
 
   await withServer(db, async baseUrl => {
-    const listRes = await fetch(`${baseUrl}/api/cms/products`);
+    const unauthRes = await fetch(`${baseUrl}/api/cms/products`);
+    assert.equal(unauthRes.status, 401);
+
+    const token = await getAdminToken(baseUrl);
+    const authHeaders = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    };
+
+    const listRes = await fetch(`${baseUrl}/api/cms/products`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
     assert.equal(listRes.status, 200);
     const listed = (await listRes.json()) as { data: { name: string; variants: unknown[] }[] };
     assert.equal(listed.data.length, 1);
@@ -139,7 +164,7 @@ test('CMS /api/cms/products supports listing, saving, and validation', async () 
     // Invalid payload rejected by Zod
     const badRes = await fetch(`${baseUrl}/api/cms/products`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders,
       body: JSON.stringify({ name: 'Missing fields' }),
     });
     assert.equal(badRes.status, 400);
@@ -147,7 +172,7 @@ test('CMS /api/cms/products supports listing, saving, and validation', async () 
     // Valid CMS product upsert
     const okRes = await fetch(`${baseUrl}/api/cms/products`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders,
       body: JSON.stringify({
         id: 'prod-oat-milk',
         categoryId: 'dairy-bread',
@@ -213,9 +238,13 @@ test('CRM /api/crm/orders/:id supports cancellation with PostgreSQL stock restor
   });
 
   await withServer(db, async baseUrl => {
+    const token = await getAdminToken(baseUrl);
     const res = await fetch(`${baseUrl}/api/crm/orders/ord-2001`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
       body: JSON.stringify({
         stage: 'cancelled',
         cancelReason: 'Customer requested cancellation',
@@ -334,5 +363,17 @@ test('Storefront /api/v1/auth/otp/verify and /api/v1/orders/:id/rate work end-to
     assert.equal(rateRes.status, 200);
     const rateBody = (await rateRes.json()) as { data: { ratingGiven: number } };
     assert.equal(rateBody.data.ratingGiven, 5);
+
+    const payRes = await fetch(`${baseUrl}/api/v1/payments/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paymentMethod: 'upi', amount: 299 }),
+    });
+    assert.equal(payRes.status, 200);
+    const payBody = (await payRes.json()) as {
+      data: { verified: boolean; signature: string };
+    };
+    assert.equal(payBody.data.verified, true);
+    assert(payBody.data.signature.length === 64);
   });
 });

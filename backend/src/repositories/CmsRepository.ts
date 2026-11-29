@@ -1,6 +1,7 @@
 import { QueryResultRow } from 'pg';
 import { DbExecutor } from '../db/pool';
 import { HttpError } from '../middleware/errorHandler';
+import { quickDropEvents } from '../services/eventBus';
 import {
   BannerRecord,
   CategoryRecord,
@@ -14,6 +15,7 @@ interface CategoryRow extends QueryResultRow {
   name: string;
   short_name: string;
   emoji: string;
+  image_url: string | null;
   tint_bg: string;
   tagline: string;
   sub_categories: string[];
@@ -28,6 +30,7 @@ interface ProductRow extends QueryResultRow {
   name: string;
   brand: string;
   emoji: string;
+  image_url: string | null;
   badge_text: string | null;
   delivery_mins: number;
   is_veg: boolean;
@@ -59,6 +62,7 @@ interface BannerRow extends QueryResultRow {
   category_id: string;
   accent_bg: string;
   emoji: string;
+  image_url: string | null;
   is_active: boolean;
   sort_order: number;
 }
@@ -80,6 +84,7 @@ function mapCategory(row: CategoryRow): CategoryRecord {
     name: row.name,
     shortName: row.short_name,
     emoji: row.emoji,
+    imageUrl: row.image_url ?? null,
     tintBg: row.tint_bg,
     tagline: row.tagline,
     subCategories: Array.isArray(row.sub_categories) ? row.sub_categories : [],
@@ -99,6 +104,7 @@ function mapProduct(
     name: row.name,
     brand: row.brand,
     emoji: row.emoji,
+    imageUrl: row.image_url ?? null,
     badgeText: row.badge_text,
     deliveryMins: row.delivery_mins,
     isVeg: row.is_veg,
@@ -131,12 +137,13 @@ export class CmsRepository {
 
   async upsertCategory(input: CategoryRecord): Promise<CategoryRecord> {
     const res = await this.db.query<CategoryRow>(
-      `INSERT INTO categories (id, name, short_name, emoji, tint_bg, tagline, sub_categories, sort_order, is_active, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, NOW())
+      `INSERT INTO categories (id, name, short_name, emoji, image_url, tint_bg, tagline, sub_categories, sort_order, is_active, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, NOW())
        ON CONFLICT (id) DO UPDATE SET
          name = EXCLUDED.name,
          short_name = EXCLUDED.short_name,
          emoji = EXCLUDED.emoji,
+         image_url = EXCLUDED.image_url,
          tint_bg = EXCLUDED.tint_bg,
          tagline = EXCLUDED.tagline,
          sub_categories = EXCLUDED.sub_categories,
@@ -149,6 +156,7 @@ export class CmsRepository {
         input.name,
         input.shortName,
         input.emoji,
+        input.imageUrl ?? null,
         input.tintBg,
         input.tagline,
         JSON.stringify(input.subCategories),
@@ -156,7 +164,14 @@ export class CmsRepository {
         input.isActive,
       ],
     );
-    return mapCategory(res.rows[0]);
+    const saved = mapCategory(res.rows[0]);
+    quickDropEvents.emitAdmin({
+      type: 'catalog_updated',
+      entity: 'category',
+      id: saved.id,
+      timestamp: new Date().toISOString(),
+    });
+    return saved;
   }
 
   async listProducts(filters?: {
@@ -217,6 +232,7 @@ export class CmsRepository {
     name: string;
     brand: string;
     emoji?: string;
+    imageUrl?: string | null;
     badgeText?: string | null;
     deliveryMins?: number;
     isVeg?: boolean;
@@ -231,16 +247,17 @@ export class CmsRepository {
     return this.db.withTransaction(async client => {
       const prodRes = await client.query<ProductRow>(
         `INSERT INTO products (
-           id, category_id, sub_category, name, brand, emoji, badge_text,
+           id, category_id, sub_category, name, brand, emoji, image_url, badge_text,
            delivery_mins, is_veg, description, highlights, shelf_life, tags,
            stock_left, is_published, updated_at
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13::jsonb,$14,$15,NOW())
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13,$14::jsonb,$15,$16,NOW())
          ON CONFLICT (id) DO UPDATE SET
            category_id = EXCLUDED.category_id,
            sub_category = EXCLUDED.sub_category,
            name = EXCLUDED.name,
            brand = EXCLUDED.brand,
            emoji = EXCLUDED.emoji,
+           image_url = EXCLUDED.image_url,
            badge_text = EXCLUDED.badge_text,
            delivery_mins = EXCLUDED.delivery_mins,
            is_veg = EXCLUDED.is_veg,
@@ -259,6 +276,7 @@ export class CmsRepository {
           input.name,
           input.brand,
           input.emoji ?? '📦',
+          input.imageUrl ?? null,
           input.badgeText ?? null,
           input.deliveryMins ?? 10,
           input.isVeg ?? true,
@@ -287,7 +305,14 @@ export class CmsRepository {
         savedVariants.push(v);
       }
 
-      return mapProduct(prodRes.rows[0], savedVariants);
+      const product = mapProduct(prodRes.rows[0], savedVariants);
+      quickDropEvents.emitAdmin({
+        type: 'catalog_updated',
+        entity: 'product',
+        id: product.id,
+        timestamp: new Date().toISOString(),
+      });
+      return product;
     });
   }
 
@@ -323,7 +348,7 @@ export class CmsRepository {
       'SELECT * FROM product_variants WHERE product_id = $1 ORDER BY sort_order ASC',
       [productId],
     );
-    return mapProduct(
+    const updated = mapProduct(
       res.rows[0],
       varRes.rows.map(v => ({
         id: v.id,
@@ -332,6 +357,13 @@ export class CmsRepository {
         mrp: v.mrp,
       })),
     );
+    quickDropEvents.emitAdmin({
+      type: 'catalog_updated',
+      entity: 'product',
+      id: updated.id,
+      timestamp: new Date().toISOString(),
+    });
+    return updated;
   }
 
   async deleteProduct(productId: string): Promise<void> {
@@ -342,6 +374,12 @@ export class CmsRepository {
     if ((res.rowCount ?? 0) === 0) {
       throw new HttpError(404, `Product ${productId} not found`, 'NOT_FOUND');
     }
+    quickDropEvents.emitAdmin({
+      type: 'catalog_updated',
+      entity: 'product',
+      id: productId,
+      timestamp: new Date().toISOString(),
+    });
   }
 
   async listBanners(onlyActive = false): Promise<BannerRecord[]> {
@@ -358,6 +396,7 @@ export class CmsRepository {
       categoryId: row.category_id,
       accentBg: row.accent_bg,
       emoji: row.emoji,
+      imageUrl: row.image_url ?? null,
       isActive: row.is_active,
       sortOrder: row.sort_order,
     }));
@@ -365,8 +404,8 @@ export class CmsRepository {
 
   async saveBanner(input: BannerRecord): Promise<BannerRecord> {
     const res = await this.db.query<BannerRow>(
-      `INSERT INTO cms_banners (id, eyebrow, title, subtitle, cta_text, category_id, accent_bg, emoji, is_active, sort_order, updated_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NOW())
+      `INSERT INTO cms_banners (id, eyebrow, title, subtitle, cta_text, category_id, accent_bg, emoji, image_url, is_active, sort_order, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,NOW())
        ON CONFLICT (id) DO UPDATE SET
          eyebrow = EXCLUDED.eyebrow,
          title = EXCLUDED.title,
@@ -375,6 +414,7 @@ export class CmsRepository {
          category_id = EXCLUDED.category_id,
          accent_bg = EXCLUDED.accent_bg,
          emoji = EXCLUDED.emoji,
+         image_url = EXCLUDED.image_url,
          is_active = EXCLUDED.is_active,
          sort_order = EXCLUDED.sort_order,
          updated_at = NOW()
@@ -388,12 +428,13 @@ export class CmsRepository {
         input.categoryId,
         input.accentBg,
         input.emoji,
+        input.imageUrl ?? null,
         input.isActive,
         input.sortOrder,
       ],
     );
     const row = res.rows[0];
-    return {
+    const banner: BannerRecord = {
       id: row.id,
       eyebrow: row.eyebrow,
       title: row.title,
@@ -402,9 +443,17 @@ export class CmsRepository {
       categoryId: row.category_id,
       accentBg: row.accent_bg,
       emoji: row.emoji,
+      imageUrl: row.image_url ?? null,
       isActive: row.is_active,
       sortOrder: row.sort_order,
     };
+    quickDropEvents.emitAdmin({
+      type: 'catalog_updated',
+      entity: 'banner',
+      id: banner.id,
+      timestamp: new Date().toISOString(),
+    });
+    return banner;
   }
 
   async deleteBanner(bannerId: string): Promise<void> {
@@ -414,6 +463,12 @@ export class CmsRepository {
     if ((res.rowCount ?? 0) === 0) {
       throw new HttpError(404, `Banner ${bannerId} not found`, 'NOT_FOUND');
     }
+    quickDropEvents.emitAdmin({
+      type: 'catalog_updated',
+      entity: 'banner',
+      id: bannerId,
+      timestamp: new Date().toISOString(),
+    });
   }
 
   async listCoupons(onlyActive = false): Promise<CouponRecord[]> {

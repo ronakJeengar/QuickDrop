@@ -17,6 +17,7 @@ const ProductSchema = z.object({
   name: z.string().min(2),
   brand: z.string().min(1),
   emoji: z.string().default('📦'),
+  imageUrl: z.string().url().or(z.literal('')).nullable().optional(),
   badgeText: z.string().nullable().optional(),
   deliveryMins: z.number().int().positive().default(10),
   isVeg: z.boolean().default(true),
@@ -39,6 +40,7 @@ const CategorySchema = z.object({
   name: z.string().min(2),
   shortName: z.string().min(2),
   emoji: z.string().default('🛒'),
+  imageUrl: z.string().url().or(z.literal('')).nullable().optional(),
   tintBg: z.string().default('#FFF7ED'),
   tagline: z.string().default(''),
   subCategories: z.array(z.string()).default([]),
@@ -55,6 +57,7 @@ const BannerSchema = z.object({
   categoryId: z.string().min(1),
   accentBg: z.string().default('#1C1917'),
   emoji: z.string().default('⚡'),
+  imageUrl: z.string().url().or(z.literal('')).nullable().optional(),
   isActive: z.boolean().default(true),
   sortOrder: z.number().int().default(0),
 });
@@ -86,7 +89,10 @@ export function createCmsRouter(cmsRepo: CmsRepository): Router {
     '/categories',
     asyncRoute(async (req, res) => {
       const parsed = CategorySchema.parse(req.body);
-      const data = await cmsRepo.upsertCategory(parsed);
+      const data = await cmsRepo.upsertCategory({
+        ...parsed,
+        imageUrl: parsed.imageUrl || null,
+      });
       res.status(201).json({ data });
     }),
   );
@@ -110,8 +116,28 @@ export function createCmsRouter(cmsRepo: CmsRepository): Router {
     '/products',
     asyncRoute(async (req, res) => {
       const parsed = ProductSchema.parse(req.body);
-      const data = await cmsRepo.saveProduct(parsed);
+      const data = await cmsRepo.saveProduct({
+        ...parsed,
+        imageUrl: parsed.imageUrl || null,
+      });
       res.status(201).json({ data });
+    }),
+  );
+
+  router.post(
+    '/products/bulk',
+    asyncRoute(async (req, res) => {
+      const items = z.array(ProductSchema).min(1).max(100).parse(req.body);
+      const saved = [];
+      for (const item of items) {
+        saved.push(
+          await cmsRepo.saveProduct({
+            ...item,
+            imageUrl: item.imageUrl || null,
+          }),
+        );
+      }
+      res.status(201).json({ data: saved, count: saved.length });
     }),
   );
 
@@ -148,7 +174,10 @@ export function createCmsRouter(cmsRepo: CmsRepository): Router {
     '/banners',
     asyncRoute(async (req, res) => {
       const parsed = BannerSchema.parse(req.body);
-      const data = await cmsRepo.saveBanner(parsed);
+      const data = await cmsRepo.saveBanner({
+        ...parsed,
+        imageUrl: parsed.imageUrl || null,
+      });
       res.status(201).json({ data });
     }),
   );

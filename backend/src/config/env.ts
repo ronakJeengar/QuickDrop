@@ -9,4 +9,9 @@ export const ENV = {
     'postgresql://postgres:postgres@localhost:5432/quickdrop',
   CORS_ORIGIN: process.env.CORS_ORIGIN ?? '*',
   AUTO_SEED_EMPTY: (process.env.AUTO_SEED_EMPTY ?? 'true') === 'true',
+  JWT_SECRET:
+    process.env.JWT_SECRET ?? 'quickdrop-dev-hmac-secret-change-in-prod',
+  ADMIN_EMAIL: process.env.ADMIN_EMAIL ?? 'admin@quickdrop.in',
+  ADMIN_PASSWORD: process.env.ADMIN_PASSWORD ?? 'quickdrop-admin',
+  REQUIRE_ADMIN_AUTH: (process.env.REQUIRE_ADMIN_AUTH ?? 'true') === 'true',
 };

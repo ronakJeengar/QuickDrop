@@ -1,7 +1,12 @@
 import { useRef } from 'react';
 import { AppContainer } from '../../core/di/container';
+import { appStorage } from '../../core/storage/appStorage';
+import { setApiAuthToken } from '../../data/datasources/httpClient';
 import { UserProfile, WalletTransaction } from '../../domain/entities/commerce';
 import { LoginInput, SignUpInput } from '../../domain/repositories/AuthRepository';
+
+const TOKEN_KEY = 'qd_customer_token';
+const USER_ID_KEY = 'qd_customer_user_id';
 
 export function useAuthController(params: {
   container: AppContainer;
@@ -30,7 +35,9 @@ export function useAuthController(params: {
     showToast,
   } = params;
 
-  const backendUserIdRef = useRef<string>('usr-rohan');
+  const backendUserIdRef = useRef<string>(
+    appStorage.getString(USER_ID_KEY) || 'usr-rohan',
+  );
 
   const syncRemoteOtp = (payload: {
     phone: string;
@@ -45,8 +52,13 @@ export function useAuthController(params: {
     container.api
       .verifyOtpLogin({ ...payload, otp: '1234' })
       .then(res => {
+        if (res.token) {
+          setApiAuthToken(res.token);
+          appStorage.setString(TOKEN_KEY, res.token);
+        }
         if (res.user?.id) {
           backendUserIdRef.current = res.user.id;
+          appStorage.setString(USER_ID_KEY, res.user.id);
           setUser(prev => ({
             ...prev,
             fullName: res.user.fullName || prev.fullName,
@@ -131,6 +143,8 @@ export function useAuthController(params: {
   };
 
   const logout = () => {
+    setApiAuthToken(null);
+    appStorage.remove(TOKEN_KEY);
     setUser(prev => container.authUseCases.logout(prev));
     onLogoutCleanup();
     showToast('Signed out');

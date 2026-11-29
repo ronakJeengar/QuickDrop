@@ -1,5 +1,15 @@
 import { API_RUNTIME_CONFIG } from '../../core/config/apiConfig';
 
+let activeAuthToken: string | null = null;
+
+export function setApiAuthToken(token: string | null): void {
+  activeAuthToken = token ? token.trim() : null;
+}
+
+export function getApiAuthToken(): string | null {
+  return activeAuthToken;
+}
+
 export class HttpClientError extends Error {
   readonly status: number;
   readonly code: string;
@@ -54,6 +64,9 @@ export async function httpRequest<T>(
         Accept: 'application/json',
         ...(options.body !== undefined
           ? { 'Content-Type': 'application/json' }
+          : {}),
+        ...(activeAuthToken
+          ? { Authorization: `Bearer ${activeAuthToken}` }
           : {}),
         ...options.headers,
       },

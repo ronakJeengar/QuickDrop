@@ -1,26 +1,17 @@
 import { httpRequest } from './httpClient';
 import {
+  BackendAddressDto,
   BackendBannerDto,
   BackendCategoryDto,
   BackendCouponDto,
   BackendOrderDto,
   BackendProductDto,
   BackendTicketDto,
+  BackendWalletTxDto,
 } from '../mappers/backendMappers';
-import { OrderStage, PaymentMethodId } from '../../domain/entities/commerce';
+import { PaymentMethodId } from '../../domain/entities/commerce';
 
-export interface CrmDashboardDto {
-  totalRevenue: number;
-  totalOrders: number;
-  liveOrders: number;
-  deliveredOrders: number;
-  cancelledOrders: number;
-  openTickets: number;
-  lowStockProducts: number;
-  publishedProducts: number;
-}
-
-export interface CrmCustomerDto {
+export interface CustomerProfileDto {
   id: string;
   fullName: string;
   phone: string;
@@ -29,8 +20,6 @@ export interface CrmCustomerDto {
   loyaltyCoins: number;
   isPassMember: boolean;
   preferredHub?: string | null;
-  orderCount: number;
-  totalSpent: number;
 }
 
 export interface PlaceOrderApiPayload {
@@ -55,67 +44,11 @@ export interface VerifyOtpPayload {
   authProvider?: string;
 }
 
-export interface SaveProductPayload {
-  id: string;
-  categoryId: string;
-  subCategory: string;
-  name: string;
-  brand: string;
-  emoji: string;
-  badgeText?: string | null;
-  deliveryMins?: number;
-  isVeg?: boolean;
-  description?: string;
-  highlights?: string[];
-  shelfLife?: string;
-  tags?: string[];
-  stockLeft?: number | null;
-  isPublished?: boolean;
-  variants: { id: string; label: string; price: number; mrp: number }[];
-}
-
-export interface SaveCategoryPayload {
-  id: string;
-  name: string;
-  shortName: string;
-  emoji?: string;
-  tintBg?: string;
-  tagline?: string;
-  subCategories?: string[];
-  sortOrder?: number;
-  isActive?: boolean;
-}
-
-export interface SaveBannerPayload {
-  id: string;
-  eyebrow: string;
-  title: string;
-  subtitle?: string;
-  ctaText?: string;
-  categoryId: string;
-  accentBg?: string;
-  emoji?: string;
-  isActive?: boolean;
-  sortOrder?: number;
-}
-
-export interface SaveCouponPayload {
-  code: string;
-  title: string;
-  description?: string;
-  minOrder?: number;
-  discountType: 'flat' | 'percent';
-  discountValue: number;
-  maxDiscount?: number | null;
-  isActive?: boolean;
-}
-
 /**
- * Unified REST API client covering Storefront (/api/v1), CMS (/api/cms), and CRM (/api/crm).
+ * Consumer Storefront REST API client (/api/health and /api/v1/*).
+ * Admin CMS & Order CRM operations live strictly in the Web Dashboard (/admin).
  */
 export class HttpQuickDropApi {
-  // ---------------- Health & Storefront (/api/v1) ----------------
-
   async checkHealth(): Promise<{ status: string; database: string; timestamp: string }> {
     return httpRequest('/api/health');
   }
@@ -172,9 +105,9 @@ export class HttpQuickDropApi {
 
   async verifyOtpLogin(
     payload: VerifyOtpPayload,
-  ): Promise<{ user: CrmCustomerDto; verified: boolean }> {
+  ): Promise<{ user: CustomerProfileDto; verified: boolean; token?: string }> {
     const res = await httpRequest<{
-      data: { user: CrmCustomerDto; verified: boolean };
+      data: { user: CustomerProfileDto; verified: boolean; token?: string };
     }>('/api/v1/auth/otp/verify', {
       method: 'POST',
       body: payload,
@@ -192,14 +125,79 @@ export class HttpQuickDropApi {
       walletDelta?: number;
       loyaltyDelta?: number;
     },
-  ): Promise<CrmCustomerDto> {
-    const res = await httpRequest<{ data: CrmCustomerDto }>(
+  ): Promise<CustomerProfileDto> {
+    const res = await httpRequest<{ data: CustomerProfileDto }>(
       `/api/v1/auth/profile/${encodeURIComponent(userId)}`,
       {
         method: 'PATCH',
         body: patch,
       },
     );
+    return res.data;
+  }
+
+  async verifyPayment(payload: {
+    paymentMethod: PaymentMethodId;
+    amount: number;
+    orderRef?: string;
+    transactionId?: string;
+  }): Promise<{
+    verified: boolean;
+    transactionId: string;
+    signature: string;
+  }> {
+    const res = await httpRequest<{
+      data: { verified: boolean; transactionId: string; signature: string };
+    }>('/api/v1/payments/verify', {
+      method: 'POST',
+      body: payload,
+    });
+    return res.data;
+  }
+
+  async listAddresses(userId: string): Promise<BackendAddressDto[]> {
+    const res = await httpRequest<{ data: BackendAddressDto[] }>(
+      `/api/v1/account/addresses?userId=${encodeURIComponent(userId)}`,
+    );
+    return res.data;
+  }
+
+  async saveAddress(payload: BackendAddressDto): Promise<BackendAddressDto> {
+    const res = await httpRequest<{ data: BackendAddressDto }>(
+      '/api/v1/account/addresses',
+      { method: 'POST', body: payload },
+    );
+    return res.data;
+  }
+
+  async deleteAddress(userId: string, addressId: string): Promise<void> {
+    await httpRequest<void>(
+      `/api/v1/account/addresses/${encodeURIComponent(addressId)}?userId=${encodeURIComponent(userId)}`,
+      { method: 'DELETE' },
+    );
+  }
+
+  async listWalletTransactions(
+    userId: string,
+  ): Promise<BackendWalletTxDto[]> {
+    const res = await httpRequest<{ data: BackendWalletTxDto[] }>(
+      `/api/v1/account/wallet/transactions?userId=${encodeURIComponent(userId)}`,
+    );
+    return res.data;
+  }
+
+  async topUpWallet(payload: {
+    userId: string;
+    amount: number;
+    title?: string;
+    subtitle?: string;
+  }): Promise<{ walletBalance: number; transaction: BackendWalletTxDto }> {
+    const res = await httpRequest<{
+      data: { walletBalance: number; transaction: BackendWalletTxDto };
+    }>('/api/v1/account/wallet/topup', {
+      method: 'POST',
+      body: payload,
+    });
     return res.data;
   }
 
@@ -288,226 +286,6 @@ export class HttpQuickDropApi {
         method: 'POST',
         body: payload,
       },
-    );
-    return res.data;
-  }
-
-  // ---------------- CMS (/api/cms) ----------------
-
-  async cmsListCategories(): Promise<BackendCategoryDto[]> {
-    const res = await httpRequest<{ data: BackendCategoryDto[] }>(
-      '/api/cms/categories',
-    );
-    return res.data;
-  }
-
-  async cmsSaveCategory(
-    payload: SaveCategoryPayload,
-  ): Promise<BackendCategoryDto> {
-    const res = await httpRequest<{ data: BackendCategoryDto }>(
-      '/api/cms/categories',
-      { method: 'POST', body: payload },
-    );
-    return res.data;
-  }
-
-  async cmsListProducts(filters?: {
-    categoryId?: string;
-    query?: string;
-  }): Promise<BackendProductDto[]> {
-    const params = new URLSearchParams();
-    if (filters?.categoryId) {
-      params.set('categoryId', filters.categoryId);
-    }
-    if (filters?.query) {
-      params.set('q', filters.query);
-    }
-    const qs = params.toString();
-    const res = await httpRequest<{ data: BackendProductDto[] }>(
-      `/api/cms/products${qs ? `?${qs}` : ''}`,
-    );
-    return res.data;
-  }
-
-  async cmsSaveProduct(
-    payload: SaveProductPayload,
-  ): Promise<BackendProductDto> {
-    const res = await httpRequest<{ data: BackendProductDto }>(
-      '/api/cms/products',
-      { method: 'POST', body: payload },
-    );
-    return res.data;
-  }
-
-  async cmsPatchProduct(
-    productId: string,
-    patch: { stockLeft?: number | null; isPublished?: boolean },
-  ): Promise<BackendProductDto> {
-    const res = await httpRequest<{ data: BackendProductDto }>(
-      `/api/cms/products/${encodeURIComponent(productId)}`,
-      { method: 'PATCH', body: patch },
-    );
-    return res.data;
-  }
-
-  async cmsDeleteProduct(productId: string): Promise<void> {
-    await httpRequest<void>(
-      `/api/cms/products/${encodeURIComponent(productId)}`,
-      { method: 'DELETE' },
-    );
-  }
-
-  async cmsListBanners(): Promise<BackendBannerDto[]> {
-    const res = await httpRequest<{ data: BackendBannerDto[] }>(
-      '/api/cms/banners',
-    );
-    return res.data;
-  }
-
-  async cmsSaveBanner(payload: SaveBannerPayload): Promise<BackendBannerDto> {
-    const res = await httpRequest<{ data: BackendBannerDto }>(
-      '/api/cms/banners',
-      { method: 'POST', body: payload },
-    );
-    return res.data;
-  }
-
-  async cmsDeleteBanner(bannerId: string): Promise<void> {
-    await httpRequest<void>(
-      `/api/cms/banners/${encodeURIComponent(bannerId)}`,
-      { method: 'DELETE' },
-    );
-  }
-
-  async cmsListCoupons(): Promise<BackendCouponDto[]> {
-    const res = await httpRequest<{ data: BackendCouponDto[] }>(
-      '/api/cms/coupons',
-    );
-    return res.data;
-  }
-
-  async cmsSaveCoupon(payload: SaveCouponPayload): Promise<BackendCouponDto> {
-    const res = await httpRequest<{ data: BackendCouponDto }>(
-      '/api/cms/coupons',
-      { method: 'POST', body: payload },
-    );
-    return res.data;
-  }
-
-  async cmsDeleteCoupon(code: string): Promise<void> {
-    await httpRequest<void>(
-      `/api/cms/coupons/${encodeURIComponent(code)}`,
-      { method: 'DELETE' },
-    );
-  }
-
-  // ---------------- CRM (/api/crm) ----------------
-
-  async crmGetDashboard(): Promise<CrmDashboardDto> {
-    const res = await httpRequest<{ data: CrmDashboardDto }>(
-      '/api/crm/dashboard',
-    );
-    return res.data;
-  }
-
-  async crmListOrders(filters?: {
-    stage?: string;
-    query?: string;
-  }): Promise<BackendOrderDto[]> {
-    const params = new URLSearchParams();
-    if (filters?.stage && filters.stage !== 'all') {
-      params.set('stage', filters.stage);
-    }
-    if (filters?.query) {
-      params.set('q', filters.query);
-    }
-    const qs = params.toString();
-    const res = await httpRequest<{ data: BackendOrderDto[] }>(
-      `/api/crm/orders${qs ? `?${qs}` : ''}`,
-    );
-    return res.data;
-  }
-
-  async crmGetOrderDetail(orderId: string): Promise<BackendOrderDto> {
-    const res = await httpRequest<{ data: BackendOrderDto }>(
-      `/api/crm/orders/${encodeURIComponent(orderId)}`,
-    );
-    return res.data;
-  }
-
-  async crmPatchOrder(
-    orderId: string,
-    patch: {
-      stage?: OrderStage;
-      riderName?: string;
-      riderPhone?: string;
-      etaMins?: number;
-      riderCheckpoint?: string;
-      cancelReason?: string;
-    },
-  ): Promise<BackendOrderDto> {
-    const res = await httpRequest<{ data: BackendOrderDto }>(
-      `/api/crm/orders/${encodeURIComponent(orderId)}`,
-      { method: 'PATCH', body: patch },
-    );
-    return res.data;
-  }
-
-  async crmSendOrderMessage(
-    orderId: string,
-    sender: 'user' | 'rider' | 'crm_agent',
-    text: string,
-  ): Promise<BackendOrderDto> {
-    const res = await httpRequest<{ data: BackendOrderDto }>(
-      `/api/crm/orders/${encodeURIComponent(orderId)}/messages`,
-      { method: 'POST', body: { sender, text } },
-    );
-    return res.data;
-  }
-
-  async crmListCustomers(): Promise<CrmCustomerDto[]> {
-    const res = await httpRequest<{ data: CrmCustomerDto[] }>(
-      '/api/crm/customers',
-    );
-    return res.data;
-  }
-
-  async crmPatchCustomer(
-    userId: string,
-    patch: {
-      fullName?: string;
-      email?: string;
-      preferredHub?: string;
-      isPassMember?: boolean;
-      walletDelta?: number;
-      loyaltyDelta?: number;
-    },
-  ): Promise<CrmCustomerDto> {
-    const res = await httpRequest<{ data: CrmCustomerDto }>(
-      `/api/crm/customers/${encodeURIComponent(userId)}`,
-      { method: 'PATCH', body: patch },
-    );
-    return res.data;
-  }
-
-  async crmListTickets(status = 'all'): Promise<BackendTicketDto[]> {
-    const qs =
-      status && status !== 'all'
-        ? `?status=${encodeURIComponent(status)}`
-        : '';
-    const res = await httpRequest<{ data: BackendTicketDto[] }>(
-      `/api/crm/tickets${qs}`,
-    );
-    return res.data;
-  }
-
-  async crmResolveTicket(
-    ticketId: string,
-    resolutionNote: string,
-  ): Promise<BackendTicketDto> {
-    const res = await httpRequest<{ data: BackendTicketDto }>(
-      `/api/crm/tickets/${encodeURIComponent(ticketId)}/resolve`,
-      { method: 'PATCH', body: { resolutionNote } },
     );
     return res.data;
   }

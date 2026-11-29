@@ -17,8 +17,12 @@
       </div>
       <div class="topbar-actions">
         <span id="db-health-pill" class="health-pill">Checking DB…</span>
+        <span id="sse-pill" class="health-pill">Live Stream: Connecting</span>
         <button type="button" id="refresh-all-btn" class="btn btn-ghost">
           Refresh Data
+        </button>
+        <button type="button" id="admin-auth-btn" class="btn btn-ghost">
+          Sign In
         </button>
       </div>
     </header>
@@ -75,14 +79,21 @@
             <button type="button" class="pill" data-stage="delivered">Delivered</button>
             <button type="button" class="pill" data-stage="cancelled">Cancelled</button>
           </div>
-          <input
-            type="search"
-            id="order-search-input"
-            class="search-input"
-            placeholder="Search QD-order #, customer, phone..."
-            aria-label="Search orders"
-          />
+          <div class="toolbar-right">
+            <input
+              type="search"
+              id="order-search-input"
+              class="search-input"
+              placeholder="Search QD-order #, customer, phone..."
+              aria-label="Search orders"
+            />
+            <button type="button" id="export-orders-csv-btn" class="btn btn-ghost btn-sm">
+              Export Orders CSV
+            </button>
+          </div>
         </div>
+
+        <div id="order-analytics-bar" class="analytics-strip" aria-label="Order Stage Breakdown"></div>
 
         <div
           tabindex="0"
@@ -114,6 +125,12 @@
         <div class="toolbar">
           <h2>Products &amp; Inventory CMS</h2>
           <div class="toolbar-right">
+            <button type="button" id="export-catalog-csv-btn" class="btn btn-ghost">
+              Export CSV
+            </button>
+            <button type="button" id="open-bulk-import-btn" class="btn btn-ghost">
+              Bulk JSON Import
+            </button>
             <button type="button" id="open-product-dialog-btn" class="btn btn-primary">
               + Add Product
             </button>
@@ -280,22 +297,23 @@
           <span>Emoji</span>
           <input name="emoji" value="🥤" />
         </label>
-        <label>
-          <span>Primary Variant Label</span>
-          <input name="variantLabel" required value="250 ml" />
-        </label>
-        <label>
-          <span>Selling Price (₹)</span>
-          <input name="price" type="number" min="1" required value="99" />
-        </label>
-        <label>
-          <span>MRP (₹)</span>
-          <input name="mrp" type="number" min="1" required value="120" />
+        <label class="full-span">
+          <span>Image URL (optional CDN photo)</span>
+          <input name="imageUrl" type="url" placeholder="https://cdn.example.com/product.jpg" />
         </label>
         <label>
           <span>Initial Stock</span>
           <input name="stockLeft" type="number" min="0" value="15" />
         </label>
+        <div class="full-span variants-section">
+          <div class="toolbar">
+            <span class="variants-title">Pack Size Variants (1+ required)</span>
+            <button type="button" id="add-variant-row-btn" class="btn btn-ghost btn-sm">
+              + Add Variant
+            </button>
+          </div>
+          <div id="product-variants-rows" class="variants-list"></div>
+        </div>
         <div class="dialog-actions full-span">
           <button type="button" id="cancel-product-dialog" class="btn btn-ghost">
             Cancel
@@ -431,9 +449,60 @@
           <span>Accent Color Hex</span>
           <input name="accentBg" value="#1C1917" />
         </label>
+        <label class="full-span">
+          <span>Banner Image URL (optional)</span>
+          <input name="imageUrl" type="url" placeholder="https://cdn.example.com/banner.jpg" />
+        </label>
         <div class="dialog-actions full-span">
           <button type="button" id="cancel-banner-dialog" class="btn btn-ghost">Cancel</button>
           <button type="submit" class="btn btn-primary">Publish Banner</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- BULK JSON IMPORT DIALOG -->
+    <dialog id="bulk-import-dialog" aria-labelledby="bulk-import-title">
+      <div class="dialog-header">
+        <h1 id="bulk-import-title">Bulk Import Products (JSON Array)</h1>
+        <form method="dialog">
+          <button type="submit" class="close-btn" aria-label="Close dialog">✕</button>
+        </form>
+      </div>
+      <form id="bulk-import-form" class="dialog-body form-grid">
+        <label class="full-span">
+          <span>Paste JSON array of products</span>
+          <textarea
+            name="payload"
+            rows="8"
+            class="code-textarea"
+            placeholder='[{"id":"prod-sample","categoryId":"dairy-bread","subCategory":"Milk & Curd","name":"A2 Cow Milk","brand":"Amul","variants":[{"id":"v-1","label":"500 ml","price":42,"mrp":45}]}]'></textarea>
+        </label>
+        <div class="dialog-actions full-span">
+          <button type="button" id="cancel-bulk-import" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Import SKUs</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- ADMIN SIGN-IN DIALOG -->
+    <dialog id="admin-login-dialog" aria-labelledby="admin-login-title">
+      <div class="dialog-header">
+        <h1 id="admin-login-title">QuickDrop Ops Admin Sign In</h1>
+        <form method="dialog">
+          <button type="submit" class="close-btn" aria-label="Close dialog">✕</button>
+        </form>
+      </div>
+      <form id="admin-login-form" class="dialog-body form-grid">
+        <label class="full-span">
+          <span>Admin Email</span>
+          <input name="email" type="email" required value="admin@quickdrop.in" />
+        </label>
+        <label class="full-span">
+          <span>Password</span>
+          <input name="password" type="password" required value="quickdrop-admin" />
+        </label>
+        <div class="dialog-actions full-span">
+          <button type="submit" class="btn btn-primary">Sign In to Console</button>
         </div>
       </form>
     </dialog>

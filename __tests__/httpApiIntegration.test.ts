@@ -1,26 +1,29 @@
 import { createAppContainer } from '../src/core/di/container';
+import { appStorage } from '../src/core/storage/appStorage';
 import {
   HttpCatalogRemoteDataSource,
   HttpClientError,
   HttpOrderRemoteDataSource,
   HttpQuickDropApi,
+  setApiAuthToken,
 } from '../src/data/datasources';
 
-describe('HTTP REST API Integration (Storefront, CMS & CRM)', () => {
+describe('HTTP REST API Integration (Storefront, Auth, Payments & Account)', () => {
   const originalFetch = globalThis.fetch;
 
   afterEach(() => {
+    setApiAuthToken(null);
     globalThis.fetch = originalFetch;
   });
 
-  test('HttpQuickDropApi calls storefront, CMS, and CRM endpoints accurately', async () => {
-    const calls: { url: string; method: string; body?: string }[] = [];
+  test('HttpQuickDropApi calls storefront, auth, payment, and account endpoints accurately', async () => {
+    const calls: { url: string; method: string; auth?: string }[] = [];
 
     globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
-      const body = typeof init?.body === 'string' ? init.body : undefined;
-      calls.push({ url, method, body });
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      calls.push({ url, method, auth: headers.Authorization });
 
       if (url.endsWith('/api/v1/catalog/home')) {
         return new Response(
@@ -32,6 +35,7 @@ describe('HTTP REST API Integration (Storefront, CMS & CRM)', () => {
                   name: 'Dairy',
                   shortName: 'Dairy',
                   emoji: '🥛',
+                  imageUrl: 'https://cdn.example.com/dairy.png',
                   tintBg: '#FFF7ED',
                   tagline: 'Fresh',
                   subCategories: ['Milk'],
@@ -46,6 +50,7 @@ describe('HTTP REST API Integration (Storefront, CMS & CRM)', () => {
                   name: 'Remote A2 Milk',
                   brand: 'Amul',
                   emoji: '🥛',
+                  imageUrl: 'https://cdn.example.com/milk.png',
                   deliveryMins: 9,
                   isVeg: true,
                   rating: 4.9,
@@ -68,6 +73,7 @@ describe('HTTP REST API Integration (Storefront, CMS & CRM)', () => {
           JSON.stringify({
             data: {
               verified: true,
+              token: 'jwt-test-token-123',
               user: {
                 id: 'usr-99',
                 fullName: 'Aarav Rao',
@@ -76,8 +82,6 @@ describe('HTTP REST API Integration (Storefront, CMS & CRM)', () => {
                 walletBalance: 250,
                 loyaltyCoins: 80,
                 isPassMember: true,
-                orderCount: 1,
-                totalSpent: 299,
               },
             },
           }),
@@ -85,21 +89,36 @@ describe('HTTP REST API Integration (Storefront, CMS & CRM)', () => {
         );
       }
 
-      if (url.endsWith('/api/crm/dashboard')) {
+      if (url.endsWith('/api/v1/payments/verify')) {
         return new Response(
           JSON.stringify({
             data: {
-              totalRevenue: 4520,
-              totalOrders: 14,
-              liveOrders: 3,
-              deliveredOrders: 10,
-              cancelledOrders: 1,
-              openTickets: 2,
-              lowStockProducts: 1,
-              publishedProducts: 18,
+              verified: true,
+              transactionId: 'PAY-1001',
+              signature: 'sig-abc',
             },
           }),
           { status: 200 },
+        );
+      }
+
+      if (url.endsWith('/api/v1/account/wallet/topup')) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              walletBalance: 450,
+              transaction: {
+                id: 'wtx-1',
+                userId: 'usr-99',
+                title: 'Added ₹200',
+                subtitle: 'Verified UPI top-up',
+                amount: 200,
+                type: 'credit',
+                createdAt: '2026-11-29T10:00:00Z',
+              },
+            },
+          }),
+          { status: 201 },
         );
       }
 
@@ -114,7 +133,7 @@ describe('HTTP REST API Integration (Storefront, CMS & CRM)', () => {
 
     const home = await api.getHomeCatalog();
     expect(home.products).toHaveLength(1);
-    expect(home.products[0].name).toBe('Remote A2 Milk');
+    expect(home.products[0].imageUrl).toBe('https://cdn.example.com/milk.png');
 
     const auth = await api.verifyOtpLogin({
       phone: '9876500011',
@@ -122,14 +141,30 @@ describe('HTTP REST API Integration (Storefront, CMS & CRM)', () => {
       fullName: 'Aarav Rao',
     });
     expect(auth.verified).toBe(true);
-    expect(auth.user.walletBalance).toBe(250);
+    expect(auth.token).toBe('jwt-test-token-123');
 
-    const kpi = await api.crmGetDashboard();
-    expect(kpi.totalRevenue).toBe(4520);
-    expect(kpi.liveOrders).toBe(3);
+    setApiAuthToken(auth.token ?? null);
 
-    await api.cmsDeleteBanner('ban-1');
-    expect(calls.some(c => c.method === 'DELETE' && c.url.endsWith('/api/cms/banners/ban-1'))).toBe(true);
+    const payment = await api.verifyPayment({
+      paymentMethod: 'upi',
+      amount: 299,
+      orderRef: 'QD-90001',
+    });
+    expect(payment.verified).toBe(true);
+    expect(payment.transactionId).toBe('PAY-1001');
+
+    const topup = await api.topUpWallet({ userId: 'usr-99', amount: 200 });
+    expect(topup.walletBalance).toBe(450);
+
+    await api.deleteAddress('usr-99', 'addr-1');
+    const delCall = calls.find(c => c.method === 'DELETE');
+    expect(delCall?.url).toContain('/api/v1/account/addresses/addr-1');
+    expect(delCall?.auth).toBe('Bearer jwt-test-token-123');
+
+    appStorage.setJson('test_prefs', { dark: true });
+    expect(appStorage.getJson('test_prefs', { dark: false })).toEqual({
+      dark: true,
+    });
   });
 
   test('HttpRemoteDataSources hydrate from API and gracefully fall back offline', async () => {

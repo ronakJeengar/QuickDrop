@@ -79,6 +79,7 @@ export const ProductCard = React.memo(function ProductCardInner({
             ]}
           />
           <AppImage
+            source={product.imageUrl ? { uri: product.imageUrl } : undefined}
             product={{ productId: product.id, categoryId: product.categoryId }}
             size={60}
           />

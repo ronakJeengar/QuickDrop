@@ -13,14 +13,18 @@ import {
   configureApiRuntime,
 } from '../core/config/apiConfig';
 import { AppContainer, createAppContainer } from '../core/di/container';
+import { appStorage } from '../core/storage/appStorage';
 import { PASS_PLAN_PRICE, TRENDING_SEARCHES } from '../data/mockCatalog';
+import { setApiAuthToken } from '../data/datasources/httpClient';
 import { HttpQuickDropApi } from '../data/datasources/HttpQuickDropApi';
 import {
+  mapBackendAddressToMobile,
   mapBackendBannerToMobile,
   mapBackendCategoryToMobile,
   mapBackendCouponToMobile,
   mapBackendOrderToMobile,
   mapBackendProductToMobile,
+  mapBackendWalletTxToMobile,
 } from '../data/mappers/backendMappers';
 import {
   Address,
@@ -289,11 +293,24 @@ function AppStoreInner({
         return;
       }
       configureApiRuntime({ baseUrl: clean });
+      appStorage.setString('qd_api_base_url', clean);
       setApiBaseUrlState(clean);
       showToast(`Backend URL updated: ${clean}`);
     },
     [showToast],
   );
+
+  useEffect(() => {
+    const savedToken = appStorage.getString('qd_customer_token');
+    if (savedToken) {
+      setApiAuthToken(savedToken);
+    }
+    const savedUrl = appStorage.getString('qd_api_base_url');
+    if (savedUrl) {
+      configureApiRuntime({ baseUrl: savedUrl });
+      setApiBaseUrlState(savedUrl);
+    }
+  }, []);
 
   const catalogState = useCatalogState(container, TRENDING_SEARCHES, showToast);
   const navState = useNavigationState(catalogState.categories[0].id);
@@ -397,17 +414,24 @@ function AppStoreInner({
   });
 
   const { replaceCatalogFromApi } = catalogState;
-  const { setOrders } = ordersState;
+  const { setOrders, activeTrackingOrder } = ordersState;
+  const { setAddresses, setWalletTransactions } = accountState;
+  const currentBackendUserId = authController.backendUserIdRef.current;
 
   const syncWithBackend = useCallback(
     async (options?: { silent?: boolean }): Promise<boolean> => {
       setApiSyncStatus('syncing');
       try {
-        const [homeRes, couponsRes, ordersRes] = await Promise.all([
-          container.api.getHomeCatalog(),
-          container.api.getCoupons(),
-          container.api.listUserOrders(),
-        ]);
+        const [homeRes, couponsRes, ordersRes, addressesRes, walletTxRes] =
+          await Promise.all([
+            container.api.getHomeCatalog(),
+            container.api.getCoupons(),
+            container.api.listUserOrders(),
+            container.api.listAddresses(currentBackendUserId).catch(() => []),
+            container.api
+              .listWalletTransactions(currentBackendUserId)
+              .catch(() => []),
+          ]);
 
         const mappedProducts = homeRes.products.map(mapBackendProductToMobile);
         const mappedCategories = homeRes.categories.map(
@@ -427,6 +451,12 @@ function AppStoreInner({
         if (ordersRes.length > 0) {
           setOrders(ordersRes.map(o => mapBackendOrderToMobile(o, emojiMap)));
         }
+        if (addressesRes.length > 0) {
+          setAddresses(addressesRes.map(mapBackendAddressToMobile));
+        }
+        if (walletTxRes.length > 0) {
+          setWalletTransactions(walletTxRes.map(mapBackendWalletTxToMobile));
+        }
 
         setApiSyncStatus('live');
         if (!options?.silent) {
@@ -443,7 +473,15 @@ function AppStoreInner({
         return false;
       }
     },
-    [container.api, replaceCatalogFromApi, setOrders, showToast],
+    [
+      container.api,
+      currentBackendUserId,
+      replaceCatalogFromApi,
+      setAddresses,
+      setOrders,
+      setWalletTransactions,
+      showToast,
+    ],
   );
 
   useEffect(() => {
@@ -451,6 +489,33 @@ function AppStoreInner({
       syncWithBackend({ silent: true }).catch(() => {});
     }
   }, [isRemoteMode, syncWithBackend]);
+
+  // Live order tracking telemetry sync while an active order tracker is open
+  useEffect(() => {
+    if (
+      !isRemoteMode ||
+      !activeTrackingOrder ||
+      activeTrackingOrder.stage === 'delivered' ||
+      activeTrackingOrder.stage === 'cancelled'
+    ) {
+      return;
+    }
+    const orderId = activeTrackingOrder.id;
+    const poll = setInterval(() => {
+      container.api
+        .getOrderDetail(orderId)
+        .then(dto => {
+          const updated = mapBackendOrderToMobile(dto);
+          setOrders(prev =>
+            prev.map(o => (o.id === orderId ? { ...o, ...updated } : o)),
+          );
+        })
+        .catch(() => {});
+    }, 8000);
+    const maybeNodeTimer = poll as unknown as { unref?: () => void };
+    maybeNodeTimer.unref?.();
+    return () => clearInterval(poll);
+  }, [isRemoteMode, activeTrackingOrder, container.api, setOrders]);
 
   const detailProduct = useMemo(
     () =>

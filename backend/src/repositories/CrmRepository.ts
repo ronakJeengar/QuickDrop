@@ -1,12 +1,15 @@
 import { QueryResultRow } from 'pg';
 import { DbExecutor } from '../db/pool';
 import { HttpError } from '../middleware/errorHandler';
+import { quickDropEvents } from '../services/eventBus';
 import {
+  AddressRecord,
   CrmDashboardStats,
   CustomerSummaryRecord,
   OrderRecord,
   OrderStage,
   SupportTicketRecord,
+  WalletTransactionRecord,
 } from '../types/domain';
 
 const STAGE_TELEMETRY: Record<
@@ -487,7 +490,18 @@ export class CrmRepository {
       }
 
       return orderId;
-    }).then(orderId => this.getOrderDetail(orderId));
+    })
+      .then(orderId => this.getOrderDetail(orderId))
+      .then(order => {
+        quickDropEvents.emitAdmin({
+          type: 'order_created',
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          stage: order.stage,
+          timestamp: new Date().toISOString(),
+        });
+        return order;
+      });
   }
 
   async updateOrderCrm(
@@ -563,7 +577,16 @@ export class CrmRepository {
       );
     });
 
-    return this.getOrderDetail(orderId);
+    const updated = await this.getOrderDetail(orderId);
+    quickDropEvents.emitAdmin({
+      type: 'order_updated',
+      orderId: updated.id,
+      orderNumber: updated.orderNumber,
+      stage: updated.stage,
+      etaMins: updated.etaMins,
+      timestamp: new Date().toISOString(),
+    });
+    return updated;
   }
 
   async addOrderMessage(
@@ -577,7 +600,15 @@ export class CrmRepository {
        VALUES ($1, $2, $3, $4)`,
       [id, orderId, sender, text.trim()],
     );
-    return this.getOrderDetail(orderId);
+    const updated = await this.getOrderDetail(orderId);
+    quickDropEvents.emitAdmin({
+      type: 'order_message',
+      orderId: updated.id,
+      sender,
+      text: text.trim(),
+      timestamp: new Date().toISOString(),
+    });
+    return updated;
   }
 
   async rateOrder(orderId: string, rating: number): Promise<OrderRecord> {
@@ -779,7 +810,7 @@ export class CrmRepository {
       ],
     );
     const r = res.rows[0];
-    return {
+    const created: SupportTicketRecord = {
       id: r.id,
       orderNumber: r.order_number,
       customerName: r.customer_name,
@@ -792,6 +823,13 @@ export class CrmRepository {
           ? r.created_at.toISOString()
           : String(r.created_at),
     };
+    quickDropEvents.emitAdmin({
+      type: 'ticket_created',
+      ticketId: created.id,
+      orderNumber: created.orderNumber,
+      timestamp: new Date().toISOString(),
+    });
+    return created;
   }
 
   async resolveSupportTicket(
@@ -808,7 +846,7 @@ export class CrmRepository {
       throw new HttpError(404, `Ticket ${ticketId} not found`, 'NOT_FOUND');
     }
     const r = res.rows[0];
-    return {
+    const resolved: SupportTicketRecord = {
       id: r.id,
       orderNumber: r.order_number,
       customerName: r.customer_name,
@@ -821,5 +859,176 @@ export class CrmRepository {
           ? r.created_at.toISOString()
           : String(r.created_at),
     };
+    quickDropEvents.emitAdmin({
+      type: 'ticket_resolved',
+      ticketId: resolved.id,
+      timestamp: new Date().toISOString(),
+    });
+    return resolved;
+  }
+
+  async listAddresses(userId: string): Promise<AddressRecord[]> {
+    const res = await this.db.query<{
+      id: string;
+      user_id: string;
+      label: 'Home' | 'Work' | 'Other';
+      flat_details: string;
+      landmark: string | null;
+      area: string;
+      eta_mins: number;
+      is_default: boolean;
+    }>(
+      'SELECT * FROM user_addresses WHERE user_id = $1 ORDER BY is_default DESC, created_at DESC',
+      [userId],
+    );
+    return res.rows.map(r => ({
+      id: r.id,
+      userId: r.user_id,
+      label: r.label,
+      flatDetails: r.flat_details,
+      landmark: r.landmark,
+      area: r.area,
+      etaMins: r.eta_mins,
+      isDefault: r.is_default,
+    }));
+  }
+
+  async upsertAddress(input: AddressRecord): Promise<AddressRecord> {
+    if (input.isDefault) {
+      await this.db.query(
+        'UPDATE user_addresses SET is_default = FALSE WHERE user_id = $1',
+        [input.userId],
+      );
+    }
+    const res = await this.db.query<{
+      id: string;
+      user_id: string;
+      label: 'Home' | 'Work' | 'Other';
+      flat_details: string;
+      landmark: string | null;
+      area: string;
+      eta_mins: number;
+      is_default: boolean;
+    }>(
+      `INSERT INTO user_addresses (id, user_id, label, flat_details, landmark, area, eta_mins, is_default)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       ON CONFLICT (id) DO UPDATE SET
+         label = EXCLUDED.label,
+         flat_details = EXCLUDED.flat_details,
+         landmark = EXCLUDED.landmark,
+         area = EXCLUDED.area,
+         eta_mins = EXCLUDED.eta_mins,
+         is_default = EXCLUDED.is_default
+       RETURNING *`,
+      [
+        input.id,
+        input.userId,
+        input.label,
+        input.flatDetails,
+        input.landmark ?? null,
+        input.area,
+        input.etaMins,
+        input.isDefault,
+      ],
+    );
+    const r = res.rows[0];
+    return {
+      id: r.id,
+      userId: r.user_id,
+      label: r.label,
+      flatDetails: r.flat_details,
+      landmark: r.landmark,
+      area: r.area,
+      etaMins: r.eta_mins,
+      isDefault: r.is_default,
+    };
+  }
+
+  async deleteAddress(userId: string, addressId: string): Promise<void> {
+    await this.db.query(
+      'DELETE FROM user_addresses WHERE id = $1 AND user_id = $2',
+      [addressId, userId],
+    );
+  }
+
+  async listWalletTransactions(userId: string): Promise<WalletTransactionRecord[]> {
+    const res = await this.db.query<{
+      id: string;
+      user_id: string;
+      title: string;
+      subtitle: string;
+      amount: number;
+      tx_type: 'credit' | 'debit';
+      created_at: Date | string;
+    }>(
+      'SELECT * FROM wallet_transactions WHERE user_id = $1 ORDER BY created_at DESC LIMIT 30',
+      [userId],
+    );
+    return res.rows.map(r => ({
+      id: r.id,
+      userId: r.user_id,
+      title: r.title,
+      subtitle: r.subtitle,
+      amount: r.amount,
+      type: r.tx_type,
+      createdAt:
+        r.created_at instanceof Date
+          ? r.created_at.toISOString()
+          : String(r.created_at),
+    }));
+  }
+
+  async recordWalletTopUp(input: {
+    userId: string;
+    amount: number;
+    title?: string;
+    subtitle?: string;
+  }): Promise<{ walletBalance: number; transaction: WalletTransactionRecord }> {
+    return this.db.withTransaction(async client => {
+      const userRes = await client.query<{ wallet_balance: number }>(
+        `UPDATE users SET wallet_balance = GREATEST(0, wallet_balance + $1)
+         WHERE id = $2 RETURNING wallet_balance`,
+        [input.amount, input.userId],
+      );
+      if (userRes.rows.length === 0) {
+        throw new HttpError(404, `User ${input.userId} not found`, 'NOT_FOUND');
+      }
+      const txId = `wtx-${Date.now()}`;
+      const txRes = await client.query<{
+        id: string;
+        user_id: string;
+        title: string;
+        subtitle: string;
+        amount: number;
+        tx_type: 'credit' | 'debit';
+        created_at: Date | string;
+      }>(
+        `INSERT INTO wallet_transactions (id, user_id, title, subtitle, amount, tx_type)
+         VALUES ($1,$2,$3,$4,$5,'credit') RETURNING *`,
+        [
+          txId,
+          input.userId,
+          input.title ?? `Added ₹${input.amount} to QuickDrop Cash`,
+          input.subtitle ?? 'Verified UPI top-up',
+          input.amount,
+        ],
+      );
+      const r = txRes.rows[0];
+      return {
+        walletBalance: userRes.rows[0].wallet_balance,
+        transaction: {
+          id: r.id,
+          userId: r.user_id,
+          title: r.title,
+          subtitle: r.subtitle,
+          amount: r.amount,
+          type: r.tx_type,
+          createdAt:
+            r.created_at instanceof Date
+              ? r.created_at.toISOString()
+              : String(r.created_at),
+        },
+      };
+    });
   }
 }

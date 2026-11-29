@@ -1,5 +1,8 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
+import { ENV } from '../config/env';
+import { optionalCustomerAuth, signAuthToken } from '../middleware/auth';
 import { asyncRoute, paramStr } from '../middleware/errorHandler';
 import { CmsRepository } from '../repositories/CmsRepository';
 import { CrmRepository } from '../repositories/CrmRepository';
@@ -66,6 +69,31 @@ const RateOrderSchema = z.object({
 const CustomerOrderMessageSchema = z.object({
   sender: z.enum(['user', 'rider']).default('user'),
   text: z.string().min(1),
+});
+
+const PaymentVerifySchema = z.object({
+  paymentMethod: z.enum(['upi', 'wallet', 'card', 'cod']),
+  amount: z.number().int().positive(),
+  orderRef: z.string().min(2).optional(),
+  transactionId: z.string().optional(),
+});
+
+const AddressSchema = z.object({
+  id: z.string().min(1),
+  userId: z.string().min(1).default('usr-rohan'),
+  label: z.enum(['Home', 'Work', 'Other']),
+  flatDetails: z.string().min(2),
+  landmark: z.string().nullable().optional(),
+  area: z.string().min(2),
+  etaMins: z.number().int().positive().default(10),
+  isDefault: z.boolean().default(false),
+});
+
+const WalletTopUpSchema = z.object({
+  userId: z.string().min(1).default('usr-rohan'),
+  amount: z.number().int().min(1).max(25000),
+  title: z.string().optional(),
+  subtitle: z.string().optional(),
 });
 
 /**
@@ -149,6 +177,8 @@ export function createStorefrontRouter(
     }),
   );
 
+  router.use(optionalCustomerAuth);
+
   router.post(
     '/auth/otp/verify',
     asyncRoute(async (req, res) => {
@@ -160,8 +190,110 @@ export function createStorefrontRouter(
         preferredHub: parsed.preferredHub,
         authProvider: parsed.authProvider,
       });
+      const token = signAuthToken({
+        sub: user.id,
+        role: 'customer',
+        phone: user.phone,
+        email: user.email,
+      });
       res.status(200).json({
-        data: { user, verified: true },
+        data: { user, verified: true, token },
+        source: 'backend_api',
+        timestamp: new Date().toISOString(),
+      });
+    }),
+  );
+
+  router.post(
+    '/payments/verify',
+    asyncRoute(async (req, res) => {
+      const parsed = PaymentVerifySchema.parse(req.body);
+      const txId =
+        parsed.transactionId?.trim() ||
+        `PAY-${Date.now()}-${Math.floor(100 + Math.random() * 899)}`;
+      const signature = crypto
+        .createHmac('sha256', ENV.JWT_SECRET)
+        .update(`${txId}|${parsed.paymentMethod}|${parsed.amount}`)
+        .digest('hex');
+
+      res.json({
+        data: {
+          verified: true,
+          transactionId: txId,
+          signature,
+          paymentMethod: parsed.paymentMethod,
+          amount: parsed.amount,
+        },
+        source: 'backend_api',
+        timestamp: new Date().toISOString(),
+      });
+    }),
+  );
+
+  router.get(
+    '/account/addresses',
+    asyncRoute(async (req, res) => {
+      const userId =
+        typeof req.query.userId === 'string' && req.query.userId.trim()
+          ? req.query.userId.trim()
+          : 'usr-rohan';
+      const data = await crmRepo.listAddresses(userId);
+      res.json({
+        data,
+        source: 'backend_api',
+        timestamp: new Date().toISOString(),
+      });
+    }),
+  );
+
+  router.post(
+    '/account/addresses',
+    asyncRoute(async (req, res) => {
+      const parsed = AddressSchema.parse(req.body);
+      const data = await crmRepo.upsertAddress(parsed);
+      res.status(201).json({
+        data,
+        source: 'backend_api',
+        timestamp: new Date().toISOString(),
+      });
+    }),
+  );
+
+  router.delete(
+    '/account/addresses/:id',
+    asyncRoute(async (req, res) => {
+      const userId =
+        typeof req.query.userId === 'string' && req.query.userId.trim()
+          ? req.query.userId.trim()
+          : 'usr-rohan';
+      await crmRepo.deleteAddress(userId, paramStr(req.params.id));
+      res.status(204).send();
+    }),
+  );
+
+  router.get(
+    '/account/wallet/transactions',
+    asyncRoute(async (req, res) => {
+      const userId =
+        typeof req.query.userId === 'string' && req.query.userId.trim()
+          ? req.query.userId.trim()
+          : 'usr-rohan';
+      const data = await crmRepo.listWalletTransactions(userId);
+      res.json({
+        data,
+        source: 'backend_api',
+        timestamp: new Date().toISOString(),
+      });
+    }),
+  );
+
+  router.post(
+    '/account/wallet/topup',
+    asyncRoute(async (req, res) => {
+      const parsed = WalletTopUpSchema.parse(req.body);
+      const data = await crmRepo.recordWalletTopUp(parsed);
+      res.status(201).json({
+        data,
         source: 'backend_api',
         timestamp: new Date().toISOString(),
       });

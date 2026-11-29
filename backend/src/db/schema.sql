@@ -158,3 +158,34 @@ CREATE INDEX IF NOT EXISTS idx_variants_product ON product_variants (product_id)
 CREATE INDEX IF NOT EXISTS idx_orders_stage_created ON orders (stage, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items (order_id);
 CREATE INDEX IF NOT EXISTS idx_tickets_status ON support_tickets (status, created_at DESC);
+
+-- Additive image URL columns for CDN/admin uploads
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS image_url TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS image_url TEXT;
+ALTER TABLE cms_banners ADD COLUMN IF NOT EXISTS image_url TEXT;
+
+-- Persistent consumer addresses & wallet ledger
+CREATE TABLE IF NOT EXISTS user_addresses (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  label TEXT NOT NULL CHECK (label IN ('Home', 'Work', 'Other')),
+  flat_details TEXT NOT NULL,
+  landmark TEXT,
+  area TEXT NOT NULL,
+  eta_mins INTEGER NOT NULL DEFAULT 10,
+  is_default BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS wallet_transactions (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  subtitle TEXT NOT NULL DEFAULT '',
+  amount INTEGER NOT NULL,
+  tx_type TEXT NOT NULL CHECK (tx_type IN ('credit', 'debit')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_addresses_user ON user_addresses (user_id);
+CREATE INDEX IF NOT EXISTS idx_wallet_tx_user ON wallet_transactions (user_id, created_at DESC);

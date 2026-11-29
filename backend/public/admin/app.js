@@ -6,12 +6,17 @@ const STAGE_FLOW = [
   'delivered',
 ];
 
+const TOKEN_STORAGE_KEY = 'qd_admin_token';
+
 const state = {
   activeStage: 'all',
   orderSearch: '',
+  orders: [],
   categories: [],
   products: [],
   coupons: [],
+  adminToken: sessionStorage.getItem(TOKEN_STORAGE_KEY) || '',
+  eventSource: null,
 };
 
 function showToast(msg) {
@@ -24,17 +29,115 @@ function showToast(msg) {
   }, 2400);
 }
 
+function updateAuthUi() {
+  const authBtn = document.getElementById('admin-auth-btn');
+  if (authBtn) {
+    authBtn.textContent = state.adminToken ? 'Sign Out' : 'Sign In';
+  }
+}
+
+function downloadCsv(filename, headers, rows) {
+  const esc = val => {
+    const str = String(val ?? '');
+    return /[",\n]/.test(str) ? `"${str.replaceAll('"', '""')}"` : str;
+  };
+  const lines = [headers.map(esc).join(','), ...rows.map(r => r.map(esc).join(','))];
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function renderVariantRows(variants = [{ id: '', label: '500 ml', price: 99, mrp: 120 }]) {
+  const host = document.getElementById('product-variants-rows');
+  if (!host) return;
+  host.innerHTML = variants
+    .map(
+      (v, i) => `
+      <div class="variant-row" data-variant-index="${i}">
+        <input data-var-label value="${v.label}" placeholder="Pack (e.g. 500 ml)" required />
+        <input data-var-price type="number" min="1" value="${v.price}" placeholder="Price ₹" required />
+        <input data-var-mrp type="number" min="1" value="${v.mrp}" placeholder="MRP ₹" required />
+        <button type="button" class="btn btn-ghost btn-sm" data-remove-variant="${i}" ${variants.length <= 1 ? 'disabled' : ''}>✕</button>
+      </div>`,
+    )
+    .join('');
+}
+
+function readVariantRowsFromForm(productId) {
+  const rows = [...document.querySelectorAll('#product-variants-rows .variant-row')];
+  return rows.map((row, idx) => ({
+    id: `v-${productId}-${idx + 1}`,
+    label: row.querySelector('[data-var-label]').value.trim() || '1 unit',
+    price: Number(row.querySelector('[data-var-price]').value || 0),
+    mrp: Number(row.querySelector('[data-var-mrp]').value || 0),
+  }));
+}
+
+function connectAdminSse() {
+  if (state.eventSource) {
+    state.eventSource.close();
+    state.eventSource = null;
+  }
+  const pill = document.getElementById('sse-pill');
+  if (!state.adminToken) {
+    if (pill) {
+      pill.textContent = 'Live Stream: Sign in needed';
+      pill.className = 'health-pill';
+    }
+    return;
+  }
+  const src = new EventSource(`/api/events/admin?token=${encodeURIComponent(state.adminToken)}`);
+  state.eventSource = src;
+  src.onopen = () => {
+    if (pill) {
+      pill.textContent = 'Live Stream: Connected';
+      pill.className = 'health-pill ok';
+    }
+  };
+  src.onmessage = evt => {
+    try {
+      const payload = JSON.parse(evt.data);
+      if (payload.type && payload.type !== 'connected') {
+        refreshAll().catch(() => {});
+      }
+    } catch {
+      // ignore ping lines
+    }
+  };
+  src.onerror = () => {
+    if (pill) {
+      pill.textContent = 'Live Stream: Reconnecting';
+      pill.className = 'health-pill err';
+    }
+  };
+}
+
 async function api(path, options = {}) {
+  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+  if (state.adminToken) {
+    headers.Authorization = `Bearer ${state.adminToken}`;
+  }
   const res = await fetch(path, {
-    headers: { 'Content-Type': 'application/json' },
     ...options,
+    headers,
   });
+  if (res.status === 401 && path !== '/api/admin/login') {
+    state.adminToken = '';
+    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    updateAuthUi();
+    document.getElementById('admin-login-dialog')?.showModal();
+    throw new Error('Admin sign-in required');
+  }
   if (res.status === 204) {
     return null;
   }
   const body = await res.json();
   if (!res.ok) {
-    throw new Error(body.message || 'API error');
+    throw new Error(body.error?.message || body.message || 'API error');
   }
   return body;
 }
@@ -68,6 +171,21 @@ async function loadOrders() {
     params.set('q', state.orderSearch.trim());
   }
   const { data } = await api(`/api/crm/orders?${params.toString()}`);
+  state.orders = data;
+
+  const counts = data.reduce((acc, o) => {
+    acc[o.stage] = (acc[o.stage] || 0) + 1;
+    return acc;
+  }, {});
+  const bar = document.getElementById('order-analytics-bar');
+  if (bar) {
+    bar.innerHTML = [...STAGE_FLOW, 'cancelled']
+      .map(
+        s => `<span class="analytics-chip">${s.replaceAll('_', ' ')}: <strong>${counts[s] || 0}</strong></span>`,
+      )
+      .join('');
+  }
+
   const tbody = document.getElementById('orders-tbody');
   tbody.innerHTML = data
     .map(order => {
@@ -417,11 +535,24 @@ document.addEventListener('DOMContentLoaded', () => {
         form.elements.name.value = prod.name;
         form.elements.brand.value = prod.brand;
         form.elements.emoji.value = prod.emoji;
-        form.elements.variantLabel.value = prod.variants[0]?.label || '1 unit';
-        form.elements.price.value = prod.variants[0]?.price || 99;
-        form.elements.mrp.value = prod.variants[0]?.mrp || 120;
+        form.elements.imageUrl.value = prod.imageUrl || '';
         form.elements.stockLeft.value = prod.stockLeft ?? 15;
+        renderVariantRows(
+          prod.variants.length > 0
+            ? prod.variants
+            : [{ id: 'v-1', label: '1 unit', price: 99, mrp: 120 }],
+        );
         document.getElementById('product-cms-dialog').showModal();
+      }
+      return;
+    }
+
+    const remVarBtn = e.target.closest('[data-remove-variant]');
+    if (remVarBtn) {
+      const idx = Number(remVarBtn.dataset.removeVariant);
+      const current = readVariantRowsFromForm('tmp').filter((_, i) => i !== idx);
+      if (current.length > 0) {
+        renderVariantRows(current);
       }
       return;
     }
@@ -498,7 +629,18 @@ document.addEventListener('DOMContentLoaded', () => {
   const productDialog = document.getElementById('product-cms-dialog');
   document
     .getElementById('open-product-dialog-btn')
-    .addEventListener('click', () => productDialog.showModal());
+    .addEventListener('click', () => {
+      document.getElementById('product-cms-form').reset();
+      renderVariantRows();
+      productDialog.showModal();
+    });
+  document
+    .getElementById('add-variant-row-btn')
+    .addEventListener('click', () => {
+      const current = readVariantRowsFromForm('tmp');
+      current.push({ id: '', label: '1 kg', price: 149, mrp: 175 });
+      renderVariantRows(current);
+    });
   document
     .getElementById('cancel-product-dialog')
     .addEventListener('click', () => productDialog.close());
@@ -509,6 +651,8 @@ document.addEventListener('DOMContentLoaded', () => {
       e.preventDefault();
       const fd = new FormData(e.target);
       const id = String(fd.get('id')).trim();
+      const variants = readVariantRowsFromForm(id);
+      const imageUrl = String(fd.get('imageUrl') || '').trim();
       await api('/api/cms/products', {
         method: 'POST',
         body: JSON.stringify({
@@ -518,19 +662,14 @@ document.addEventListener('DOMContentLoaded', () => {
           name: fd.get('name'),
           brand: fd.get('brand'),
           emoji: fd.get('emoji') || '📦',
+          imageUrl: imageUrl || null,
           stockLeft: Number(fd.get('stockLeft') || 0),
-          variants: [
-            {
-              id: `v-${id}`,
-              label: fd.get('variantLabel'),
-              price: Number(fd.get('price')),
-              mrp: Number(fd.get('mrp')),
-            },
-          ],
+          variants,
         }),
       });
       productDialog.close();
       e.target.reset();
+      renderVariantRows();
       showToast('Product saved to PostgreSQL');
       await refreshAll();
     });
@@ -613,6 +752,7 @@ document.addEventListener('DOMContentLoaded', () => {
     .addEventListener('submit', async e => {
       e.preventDefault();
       const fd = new FormData(e.target);
+      const imageUrl = String(fd.get('imageUrl') || '').trim();
       await api('/api/cms/banners', {
         method: 'POST',
         body: JSON.stringify({
@@ -624,6 +764,7 @@ document.addEventListener('DOMContentLoaded', () => {
           ctaText: fd.get('ctaText') || 'Shop Now',
           accentBg: fd.get('accentBg') || '#1C1917',
           emoji: fd.get('emoji') || '⚡',
+          imageUrl: imageUrl || null,
           isActive: true,
         }),
       });
@@ -633,9 +774,110 @@ document.addEventListener('DOMContentLoaded', () => {
       await refreshAll();
     });
 
+  // CSV Exports & Bulk Import
+  document.getElementById('export-orders-csv-btn').addEventListener('click', () => {
+    downloadCsv(
+      'quickdrop-orders.csv',
+      ['OrderNumber', 'Customer', 'Phone', 'Hub', 'Stage', 'Total', 'Payment', 'Rider'],
+      state.orders.map(o => [
+        o.orderNumber,
+        o.customerName,
+        o.customerPhone,
+        o.hubName,
+        o.stage,
+        o.grandTotal,
+        o.paymentMethod,
+        o.riderName,
+      ]),
+    );
+    showToast('Orders CSV exported');
+  });
+
+  document.getElementById('export-catalog-csv-btn').addEventListener('click', () => {
+    downloadCsv(
+      'quickdrop-catalog.csv',
+      ['ID', 'Name', 'Brand', 'Category', 'Price', 'Stock', 'Published'],
+      state.products.map(p => [
+        p.id,
+        p.name,
+        p.brand,
+        p.categoryId,
+        p.variants[0]?.price ?? 0,
+        p.stockLeft ?? '',
+        p.isPublished,
+      ]),
+    );
+    showToast('Catalog CSV exported');
+  });
+
+  const bulkDialog = document.getElementById('bulk-import-dialog');
+  document
+    .getElementById('open-bulk-import-btn')
+    .addEventListener('click', () => bulkDialog.showModal());
+  document
+    .getElementById('cancel-bulk-import')
+    .addEventListener('click', () => bulkDialog.close());
+  document.getElementById('bulk-import-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const raw = new FormData(e.target).get('payload');
+    const items = JSON.parse(String(raw || '[]'));
+    const res = await api('/api/cms/products/bulk', {
+      method: 'POST',
+      body: JSON.stringify(items),
+    });
+    bulkDialog.close();
+    e.target.reset();
+    showToast(`Imported ${res.count} products`);
+    await refreshAll();
+  });
+
+  // Admin Login / Sign Out
+  const loginDialog = document.getElementById('admin-login-dialog');
+  document.getElementById('admin-auth-btn').addEventListener('click', () => {
+    if (state.adminToken) {
+      state.adminToken = '';
+      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+      updateAuthUi();
+      connectAdminSse();
+      loginDialog.showModal();
+    } else {
+      loginDialog.showModal();
+    }
+  });
+
+  document.getElementById('admin-login-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    try {
+      const res = await api('/api/admin/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: fd.get('email'),
+          password: fd.get('password'),
+        }),
+      });
+      state.adminToken = res.data.token;
+      sessionStorage.setItem(TOKEN_STORAGE_KEY, state.adminToken);
+      loginDialog.close();
+      updateAuthUi();
+      connectAdminSse();
+      showToast('Signed in to QuickDrop Command Center');
+      await refreshAll();
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
   document
     .getElementById('refresh-all-btn')
     .addEventListener('click', () => refreshAll());
 
-  refreshAll().catch(err => showToast(err.message));
+  updateAuthUi();
+  loadHealth().catch(() => {});
+  if (state.adminToken) {
+    connectAdminSse();
+    refreshAll().catch(err => showToast(err.message));
+  } else {
+    loginDialog.showModal();
+  }
 });

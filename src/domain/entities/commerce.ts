@@ -5,6 +5,7 @@ export interface Category {
   name: string;
   shortName: string;
   emoji: string;
+  imageUrl?: string;
   tintBg: string;
   tagline: string;
   subCategories: string[];
@@ -32,6 +33,7 @@ export interface Product {
   name: string;
   brand: string;
   emoji: string;
+  imageUrl?: string;
   badgeText?: string;
   deliveryMins: number;
   isVeg: boolean;
@@ -97,6 +99,7 @@ export interface PromoBanner {
   categoryId: string;
   accentBg: string;
   emoji: string;
+  imageUrl?: string;
 }
 
 export interface StoreCollection {
