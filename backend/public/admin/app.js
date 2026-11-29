@@ -10,6 +10,8 @@ const state = {
   activeStage: 'all',
   orderSearch: '',
   categories: [],
+  products: [],
+  coupons: [],
 };
 
 function showToast(msg) {
@@ -125,6 +127,10 @@ async function openOrderDialog(orderId) {
         <input name="riderName" value="${order.riderName}" required />
       </label>
       <label>
+        <span>Rider Phone</span>
+        <input name="riderPhone" value="${order.riderPhone || ''}" />
+      </label>
+      <label>
         <span>Stage</span>
         <select name="stage">
           ${[...STAGE_FLOW, 'cancelled']
@@ -134,6 +140,14 @@ async function openOrderDialog(orderId) {
             )
             .join('')}
         </select>
+      </label>
+      <label>
+        <span>ETA (mins)</span>
+        <input name="etaMins" type="number" min="0" max="120" value="${order.etaMins}" />
+      </label>
+      <label class="full-span">
+        <span>Cancel Reason (optional when cancelling)</span>
+        <input name="cancelReason" value="${order.cancelReason || ''}" placeholder="e.g. Customer requested refund" />
       </label>
       <label class="full-span">
         <span>Send CRM / Rider Message</span>
@@ -150,11 +164,15 @@ async function openOrderDialog(orderId) {
     .addEventListener('submit', async e => {
       e.preventDefault();
       const fd = new FormData(e.target);
+      const cancelReason = String(fd.get('cancelReason') || '').trim();
       await api(`/api/crm/orders/${order.id}`, {
         method: 'PATCH',
         body: JSON.stringify({
           riderName: fd.get('riderName'),
+          riderPhone: String(fd.get('riderPhone') || '').trim() || undefined,
+          etaMins: Number(fd.get('etaMins') || 0),
           stage: fd.get('stage'),
+          cancelReason: cancelReason || undefined,
         }),
       });
       const msg = String(fd.get('message') || '').trim();
@@ -179,11 +197,13 @@ async function loadCmsData() {
     api('/api/cms/banners'),
   ]);
   state.categories = catsRes.data;
+  state.products = prodRes.data;
 
-  const select = document.getElementById('cms-category-select');
-  select.innerHTML = catsRes.data
+  const catOpts = catsRes.data
     .map(c => `<option value="${c.id}">${c.emoji} ${c.name}</option>`)
     .join('');
+  document.getElementById('cms-category-select').innerHTML = catOpts;
+  document.getElementById('cms-banner-category-select').innerHTML = catOpts;
 
   document.getElementById('products-tbody').innerHTML = prodRes.data
     .map(p => {
@@ -198,8 +218,10 @@ async function loadCmsData() {
           <td>${p.stockLeft ?? '∞'}</td>
           <td>${p.isPublished ? 'Published' : 'Hidden'}</td>
           <td>
+            <button type="button" class="btn btn-ghost btn-sm" data-edit-product="${p.id}">Edit</button>
             <button type="button" class="btn btn-ghost btn-sm" data-restock="${p.id}" data-stock="${(p.stockLeft ?? 0) + 10}">+10 Stock</button>
             <button type="button" class="btn btn-ghost btn-sm" data-toggle-pub="${p.id}" data-pub="${!p.isPublished}">${p.isPublished ? 'Hide' : 'Publish'}</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-delete-product="${p.id}">Delete</button>
           </td>
         </tr>
       `;
@@ -214,13 +236,14 @@ async function loadCmsData() {
 
   document.getElementById('banners-list').innerHTML = banRes.data
     .map(
-      b => `<div class="item-card"><div><strong>${b.emoji} ${b.title}</strong><br><small>${b.eyebrow}</small></div><span class="stage-badge">${b.categoryId}</span></div>`,
+      b => `<div class="item-card"><div><strong>${b.emoji} ${b.title}</strong><br><small>${b.eyebrow} · ${b.categoryId}</small></div><button type="button" class="btn btn-ghost btn-sm" data-delete-banner="${b.id}">Delete</button></div>`,
     )
     .join('');
 }
 
 async function loadCoupons() {
   const { data } = await api('/api/cms/coupons');
+  state.coupons = data;
   document.getElementById('coupons-tbody').innerHTML = data
     .map(
       c => `
@@ -230,6 +253,10 @@ async function loadCoupons() {
           <td>₹${c.minOrder}</td>
           <td>${c.discountType} (${c.discountValue})</td>
           <td>${c.isActive ? 'Active' : 'Paused'}</td>
+          <td>
+            <button type="button" class="btn btn-ghost btn-sm" data-toggle-coupon="${c.code}">${c.isActive ? 'Pause' : 'Activate'}</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-delete-coupon="${c.code}">Delete</button>
+          </td>
         </tr>
       `,
     )
@@ -252,6 +279,10 @@ async function loadCustomersAndTickets() {
           <td>₹${u.walletBalance} · ${u.loyaltyCoins} coins</td>
           <td>${u.orderCount}</td>
           <td>₹${u.totalSpent}</td>
+          <td>
+            <button type="button" class="btn btn-ghost btn-sm" data-wallet-topup="${u.id}">+₹100 Wallet</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-toggle-pass="${u.id}" data-pass="${!u.isPassMember}">${u.isPassMember ? 'Pass Active' : 'Grant Pass'}</button>
+          </td>
         </tr>
       `,
     )
@@ -370,6 +401,96 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       showToast('Ticket marked resolved');
       await refreshAll();
+      return;
+    }
+
+    const editProdBtn = e.target.closest('[data-edit-product]');
+    if (editProdBtn) {
+      const prod = state.products.find(
+        p => p.id === editProdBtn.dataset.editProduct,
+      );
+      if (prod) {
+        const form = document.getElementById('product-cms-form');
+        form.elements.id.value = prod.id;
+        form.elements.categoryId.value = prod.categoryId;
+        form.elements.subCategory.value = prod.subCategory;
+        form.elements.name.value = prod.name;
+        form.elements.brand.value = prod.brand;
+        form.elements.emoji.value = prod.emoji;
+        form.elements.variantLabel.value = prod.variants[0]?.label || '1 unit';
+        form.elements.price.value = prod.variants[0]?.price || 99;
+        form.elements.mrp.value = prod.variants[0]?.mrp || 120;
+        form.elements.stockLeft.value = prod.stockLeft ?? 15;
+        document.getElementById('product-cms-dialog').showModal();
+      }
+      return;
+    }
+
+    const delProdBtn = e.target.closest('[data-delete-product]');
+    if (delProdBtn) {
+      await api(`/api/cms/products/${delProdBtn.dataset.deleteProduct}`, {
+        method: 'DELETE',
+      });
+      showToast('Product removed');
+      await refreshAll();
+      return;
+    }
+
+    const delBannerBtn = e.target.closest('[data-delete-banner]');
+    if (delBannerBtn) {
+      await api(`/api/cms/banners/${delBannerBtn.dataset.deleteBanner}`, {
+        method: 'DELETE',
+      });
+      showToast('Banner deleted');
+      await refreshAll();
+      return;
+    }
+
+    const toggleCouponBtn = e.target.closest('[data-toggle-coupon]');
+    if (toggleCouponBtn) {
+      const target = state.coupons.find(
+        c => c.code === toggleCouponBtn.dataset.toggleCoupon,
+      );
+      if (target) {
+        await api('/api/cms/coupons', {
+          method: 'POST',
+          body: JSON.stringify({ ...target, isActive: !target.isActive }),
+        });
+        showToast(`Coupon ${target.code} updated`);
+        await refreshAll();
+      }
+      return;
+    }
+
+    const delCouponBtn = e.target.closest('[data-delete-coupon]');
+    if (delCouponBtn) {
+      await api(`/api/cms/coupons/${delCouponBtn.dataset.deleteCoupon}`, {
+        method: 'DELETE',
+      });
+      showToast('Coupon deleted');
+      await refreshAll();
+      return;
+    }
+
+    const walletBtn = e.target.closest('[data-wallet-topup]');
+    if (walletBtn) {
+      await api(`/api/crm/customers/${walletBtn.dataset.walletTopup}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ walletDelta: 100 }),
+      });
+      showToast('Credited ₹100 wallet bonus');
+      await refreshAll();
+      return;
+    }
+
+    const passBtn = e.target.closest('[data-toggle-pass]');
+    if (passBtn) {
+      await api(`/api/crm/customers/${passBtn.dataset.togglePass}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isPassMember: passBtn.dataset.pass === 'true' }),
+      });
+      showToast('Pass membership updated');
+      await refreshAll();
     }
   });
 
@@ -441,6 +562,74 @@ document.addEventListener('DOMContentLoaded', () => {
       couponDialog.close();
       e.target.reset();
       showToast('Coupon saved to PostgreSQL');
+      await refreshAll();
+    });
+
+  const categoryDialog = document.getElementById('category-cms-dialog');
+  document
+    .getElementById('open-category-dialog-btn')
+    .addEventListener('click', () => categoryDialog.showModal());
+  document
+    .getElementById('cancel-category-dialog')
+    .addEventListener('click', () => categoryDialog.close());
+
+  document
+    .getElementById('category-cms-form')
+    .addEventListener('submit', async e => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const subList = String(fd.get('subCategories') || '')
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean);
+      await api('/api/cms/categories', {
+        method: 'POST',
+        body: JSON.stringify({
+          id: fd.get('id'),
+          name: fd.get('name'),
+          shortName: fd.get('shortName'),
+          emoji: fd.get('emoji') || '🛒',
+          tagline: fd.get('tagline') || '',
+          subCategories: subList,
+          isActive: true,
+        }),
+      });
+      categoryDialog.close();
+      e.target.reset();
+      showToast('Category saved to PostgreSQL');
+      await refreshAll();
+    });
+
+  const bannerDialog = document.getElementById('banner-cms-dialog');
+  document
+    .getElementById('open-banner-dialog-btn')
+    .addEventListener('click', () => bannerDialog.showModal());
+  document
+    .getElementById('cancel-banner-dialog')
+    .addEventListener('click', () => bannerDialog.close());
+
+  document
+    .getElementById('banner-cms-form')
+    .addEventListener('submit', async e => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      await api('/api/cms/banners', {
+        method: 'POST',
+        body: JSON.stringify({
+          id: fd.get('id'),
+          categoryId: fd.get('categoryId'),
+          eyebrow: fd.get('eyebrow'),
+          title: fd.get('title'),
+          subtitle: fd.get('subtitle'),
+          ctaText: fd.get('ctaText') || 'Shop Now',
+          accentBg: fd.get('accentBg') || '#1C1917',
+          emoji: fd.get('emoji') || '⚡',
+          isActive: true,
+        }),
+      });
+      bannerDialog.close();
+      e.target.reset();
+      showToast('Hero banner published');
       await refreshAll();
     });
 

@@ -147,12 +147,18 @@
           <div class="subcard">
             <div class="toolbar">
               <h3>Categories</h3>
+              <button type="button" id="open-category-dialog-btn" class="btn btn-ghost btn-sm">
+                + Add Category
+              </button>
             </div>
             <div id="categories-list" class="stack-list"></div>
           </div>
           <div class="subcard">
             <div class="toolbar">
               <h3>Hero Banners</h3>
+              <button type="button" id="open-banner-dialog-btn" class="btn btn-ghost btn-sm">
+                + Add Banner
+              </button>
             </div>
             <div id="banners-list" class="stack-list"></div>
           </div>
@@ -183,6 +189,7 @@
                 <th>Min Order</th>
                 <th>Type</th>
                 <th>Status</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody id="coupons-tbody"></tbody>
@@ -212,6 +219,7 @@
                 <th>Wallet / Coins</th>
                 <th>Orders</th>
                 <th>Total Spend</th>
+                <th>CRM Actions</th>
               </tr>
             </thead>
             <tbody id="customers-tbody"></tbody>
@@ -338,6 +346,94 @@
             Cancel
           </button>
           <button type="submit" class="btn btn-primary">Publish Coupon</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- ADD CATEGORY CMS DIALOG -->
+    <dialog id="category-cms-dialog" aria-labelledby="category-dialog-title">
+      <div class="dialog-header">
+        <h1 id="category-dialog-title">Save Category</h1>
+        <form method="dialog">
+          <button type="submit" class="close-btn" aria-label="Close dialog">✕</button>
+        </form>
+      </div>
+      <form id="category-cms-form" class="dialog-body form-grid">
+        <label>
+          <span>Category ID (slug)</span>
+          <input name="id" required placeholder="pet-care" autofocus />
+        </label>
+        <label>
+          <span>Category Name</span>
+          <input name="name" required placeholder="Pet Care &amp; Treats" />
+        </label>
+        <label>
+          <span>Short Name</span>
+          <input name="shortName" required placeholder="Pet Care" />
+        </label>
+        <label>
+          <span>Emoji</span>
+          <input name="emoji" value="🐾" />
+        </label>
+        <label class="full-span">
+          <span>Sub-categories (comma separated)</span>
+          <input name="subCategories" required placeholder="Dog Food, Cat Treats" />
+        </label>
+        <label class="full-span">
+          <span>Tagline</span>
+          <input name="tagline" placeholder="Fresh nutrition &amp; grooming essentials" />
+        </label>
+        <div class="dialog-actions full-span">
+          <button type="button" id="cancel-category-dialog" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Category</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- ADD BANNER CMS DIALOG -->
+    <dialog id="banner-cms-dialog" aria-labelledby="banner-dialog-title">
+      <div class="dialog-header">
+        <h1 id="banner-dialog-title">Publish Hero Banner</h1>
+        <form method="dialog">
+          <button type="submit" class="close-btn" aria-label="Close dialog">✕</button>
+        </form>
+      </div>
+      <form id="banner-cms-form" class="dialog-body form-grid">
+        <label>
+          <span>Banner ID (slug)</span>
+          <input name="id" required placeholder="ban-monsoon" autofocus />
+        </label>
+        <label>
+          <span>Target Category</span>
+          <select name="categoryId" id="cms-banner-category-select" required></select>
+        </label>
+        <label>
+          <span>Eyebrow Tag</span>
+          <input name="eyebrow" required placeholder="MONSOON SPECIAL" />
+        </label>
+        <label>
+          <span>Emoji</span>
+          <input name="emoji" value="☕" />
+        </label>
+        <label class="full-span">
+          <span>Headline Title</span>
+          <input name="title" required placeholder="Hot Chai &amp; Pakoda Mix in 9 Mins" />
+        </label>
+        <label class="full-span">
+          <span>Subtitle</span>
+          <input name="subtitle" required placeholder="Up to 35% off masala blends &amp; crispy snacks" />
+        </label>
+        <label>
+          <span>CTA Label</span>
+          <input name="ctaText" required value="Shop Now" />
+        </label>
+        <label>
+          <span>Accent Color Hex</span>
+          <input name="accentBg" value="#1C1917" />
+        </label>
+        <div class="dialog-actions full-span">
+          <button type="button" id="cancel-banner-dialog" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Publish Banner</button>
         </div>
       </form>
     </dialog>

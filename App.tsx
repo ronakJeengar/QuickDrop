@@ -13,6 +13,7 @@ import {
 import { AddressModal } from './src/components/AddressModal';
 import { AuthModal } from './src/components/AuthModal';
 import { BottomTabBar } from './src/components/BottomTabBar';
+import { CmsCrmModal } from './src/components/CmsCrmModal';
 import { CouponModal } from './src/components/CouponModal';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { FavoritesModal } from './src/components/FavoritesModal';
@@ -108,6 +109,7 @@ function AppShell() {
       <SupportModal theme={theme} />
       <InvoiceModal theme={theme} />
       <ShoppingListsModal theme={theme} />
+      <CmsCrmModal theme={theme} />
       <SubscriptionsModal theme={theme} />
       <RewardsModal theme={theme} />
       <AuthModal theme={theme} />

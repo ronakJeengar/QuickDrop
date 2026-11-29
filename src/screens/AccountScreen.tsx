@@ -79,6 +79,7 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
     apiBaseUrl,
     apiSyncStatus,
     syncWithBackend,
+    setAdminConsoleOpen,
     logout,
   } = useAppStore();
 
@@ -398,6 +399,16 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
                 title: 'Help & Support',
                 sub: 'Order issues, instant refunds & FAQs',
                 onPress: () => setSupportModalOpen(true),
+              },
+              {
+                id: 'cms_crm',
+                kind: 'link',
+                testID: 'account-cms-crm-row',
+                icon: 'bag',
+                filled: true,
+                title: 'CMS & Order CRM Console',
+                sub: 'Manage products, stock, banners, orders & tickets',
+                onPress: () => setAdminConsoleOpen(true),
               },
               {
                 id: 'datasource',
