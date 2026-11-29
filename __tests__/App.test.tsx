@@ -6,6 +6,7 @@ import React from 'react';
 import { Text } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import App from '../App';
+import { appStorage } from '../src/core/storage/appStorage';
 import { createMockFetch } from './helpers/mockApiFetch';
 
 jest.mock('react-native-safe-area-context', () => {
@@ -46,6 +47,9 @@ describe('QuickDrop Quick-Commerce App', () => {
   const originalFetch = globalThis.fetch;
 
   beforeEach(() => {
+    appStorage.remove('qd_logged_out');
+    appStorage.remove('qd_customer_token');
+    appStorage.remove('qd_customer_user_id');
     globalThis.fetch = createMockFetch();
   });
 
@@ -781,14 +785,17 @@ describe('QuickDrop Quick-Commerce App', () => {
       root.findByProps({ testID: 'close-auth-modal' }).props.onPress();
     });
 
-    // 2. Sign Out -> redirects directly to Home screen with guest banner
-    await ReactTestRenderer.act(() => {
+    // 2. Sign Out -> resets all user/cart/orders/account data and reloads fresh guest storefront
+    await ReactTestRenderer.act(async () => {
       root.findByProps({ testID: 'account-logout-btn' }).props.onPress();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
     });
     expect(root.findByProps({ testID: 'home-screen' })).toBeTruthy();
     expect(root.findByProps({ testID: 'home-auth-banner' })).toBeTruthy();
 
-    // Navigating to Account while signed out shows Guest card and no Edit button
+    // Navigating to Account while signed out shows clean reset Guest card (₹0, 0 orders, 0 saved, 0 addresses) and no Edit button
     await ReactTestRenderer.act(() => {
       root.findByProps({ testID: 'tab-account' }).props.onPress();
     });
@@ -796,6 +803,11 @@ describe('QuickDrop Quick-Commerce App', () => {
       root.findByProps({ testID: 'account-guest-auth-card' }),
     ).toBeTruthy();
     expect(root.findAllByProps({ testID: 'edit-profile-btn' })).toHaveLength(0);
+    const guestAcctText = collectText(
+      root.findByProps({ testID: 'account-screen' }),
+    );
+    expect(guestAcctText).toContain('0 delivery hubs configured');
+    expect(guestAcctText).toContain('0 favourite items');
 
     // 3. Go back Home and open Sign Up from Home banner (should show Login/Sign Up tabs, no Profile)
     await ReactTestRenderer.act(() => {
@@ -835,17 +847,20 @@ describe('QuickDrop Quick-Commerce App', () => {
       root.findByProps({ testID: 'auth-submit-btn' }).props.onPress();
     });
 
-    // Check Account reflects new user & ₹50 bonus (150 -> 200)
+    // Check Account reflects new user & ₹50 bonus from clean ₹0 guest state
     await ReactTestRenderer.act(() => {
       root.findByProps({ testID: 'tab-account' }).props.onPress();
     });
     const acctText = collectText(root.findByProps({ testID: 'account-screen' }));
     expect(acctText).toContain('Aarav Mehta');
-    expect(acctText).toContain('₹200');
+    expect(acctText).toContain('₹50');
 
-    // 4. Sign out -> lands on Home -> open Login directly via Home Login button and test Email Passcode Login
-    await ReactTestRenderer.act(() => {
+    // 4. Sign out -> resets & lands on Home -> open Login directly via Home Login button and test Email Passcode Login
+    await ReactTestRenderer.act(async () => {
       root.findByProps({ testID: 'account-logout-btn' }).props.onPress();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
     });
     expect(root.findByProps({ testID: 'home-screen' })).toBeTruthy();
     await ReactTestRenderer.act(() => {
@@ -872,7 +887,7 @@ describe('QuickDrop Quick-Commerce App', () => {
     const signedBackInText = collectText(
       root.findByProps({ testID: 'account-screen' }),
     );
-    expect(signedBackInText).toContain('Aarav Mehta');
+    expect(signedBackInText).toContain('Aarav');
 
     await ReactTestRenderer.act(() => {
       renderer.unmount();

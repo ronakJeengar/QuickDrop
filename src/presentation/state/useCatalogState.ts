@@ -172,6 +172,24 @@ export function useCatalogState(
     [],
   );
 
+  const resetCatalogState = useCallback(() => {
+    setCategories([]);
+    setBanners([]);
+    setBundles([]);
+    setCoupons([]);
+    setProducts([]);
+    setDarkStores([]);
+    setCollections([]);
+    setStorefrontConfig(EMPTY_STOREFRONT_CONFIG);
+    setSearchQuery('');
+    setRecentSearches([]);
+    recentInitializedRef.current = false;
+    setRecentlyViewedIds([]);
+    setVegOnly(false);
+    setFavoriteIds([]);
+    setNotifyMeIds([]);
+  }, []);
+
   return {
     categories,
     banners,
@@ -199,5 +217,6 @@ export function useCatalogState(
     deductStock,
     restoreStock,
     replaceCatalogFromApi,
+    resetCatalogState,
   };
 }

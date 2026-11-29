@@ -403,6 +403,39 @@ function AppStoreInner({
     setHubSurgeFee(fee);
   }, [activeDarkStore]);
 
+  const {
+    resetCatalogState,
+    replaceCatalogFromApi,
+    setVegOnly,
+  } = catalogState;
+  const {
+    resetCartState,
+    setCartItems,
+    cartItems,
+    setRedeemCoins,
+  } = cartState;
+  const {
+    resetAccountState,
+    setAddresses,
+    setWalletTransactions,
+    setShoppingLists,
+    setSubscriptions,
+    setSupportTickets,
+  } = accountState;
+
+  const setOrdersRef = useRef<React.Dispatch<React.SetStateAction<Order[]>> | null>(
+    null,
+  );
+  const cartHydratedRef = useRef(false);
+  const syncWithBackendRef = useRef<
+    | ((options?: {
+        silent?: boolean;
+        guestReset?: boolean;
+        userIdOverride?: string;
+      }) => Promise<boolean>)
+    | null
+  >(null);
+
   const authController = useAuthController({
     container,
     user,
@@ -411,13 +444,29 @@ function AppStoreInner({
     referralClaimed: accountState.referralClaimed,
     setReferralClaimed: accountState.setReferralClaimed,
     appendWalletTransaction: accountState.appendWalletTransaction,
-    setVegOnly: catalogState.setVegOnly,
+    setVegOnly,
     selectAddressByHub: accountState.selectAddressByHub,
+    onLoginHydrate: userId => {
+      syncWithBackendRef.current
+        ?.({ silent: true, userIdOverride: userId })
+        .catch(() => {});
+    },
     onLogoutCleanup: () => {
-      cartState.setRedeemCoins(false);
+      cartHydratedRef.current = false;
+      setRedeemCoins(false);
+      resetCartState();
+      resetAccountState();
+      setOrdersRef.current?.([]);
+      resetCatalogState();
       navState.closeAllOverlays();
       navState.setAuthModalMode('login');
+      navState.setSelectedCategoryId('');
       navState.setActiveTab('home');
+      navState.setIsDarkMode(false);
+      setIsCatalogLoading(true);
+      syncWithBackendRef.current
+        ?.({ silent: true, guestReset: true })
+        .catch(() => {});
     },
     showToast,
   });
@@ -466,23 +515,22 @@ function AppStoreInner({
     showToast,
   });
 
-  const { replaceCatalogFromApi } = catalogState;
   const { setOrders, activeTrackingOrder } = ordersState;
-  const {
-    setAddresses,
-    setWalletTransactions,
-    setShoppingLists,
-    setSubscriptions,
-    setSupportTickets,
-  } = accountState;
-  const { cartItems, setCartItems } = cartState;
+  setOrdersRef.current = setOrders;
   const currentBackendUserId = authController.backendUserIdRef.current;
-  const cartHydratedRef = useRef(false);
 
   const syncWithBackend = useCallback(
-    async (options?: { silent?: boolean }): Promise<boolean> => {
+    async (options?: {
+      silent?: boolean;
+      guestReset?: boolean;
+      userIdOverride?: string;
+    }): Promise<boolean> => {
       setApiSyncStatus('syncing');
       setApiSyncError(null);
+      const effectiveUserId = options?.guestReset
+        ? ''
+        : (options?.userIdOverride ?? currentBackendUserId);
+      const shouldLoadUserScope = Boolean(effectiveUserId);
       try {
         const [
           homeRes,
@@ -498,16 +546,32 @@ function AppStoreInner({
         ] = await Promise.all([
           container.api.getHomeCatalog(),
           container.api.getCoupons().catch(() => []),
-          container.api.listUserOrders(),
-          container.api.getAuthProfile(currentBackendUserId).catch(() => null),
-          container.api.listAddresses(currentBackendUserId).catch(() => []),
-          container.api
-            .listWalletTransactions(currentBackendUserId)
-            .catch(() => []),
-          container.api.listShoppingLists(currentBackendUserId).catch(() => []),
-          container.api.listSubscriptions(currentBackendUserId).catch(() => []),
-          container.api.getUserCart(currentBackendUserId).catch(() => []),
-          container.api.listSupportTickets().catch(() => []),
+          shouldLoadUserScope
+            ? container.api.listUserOrders()
+            : Promise.resolve([]),
+          shouldLoadUserScope
+            ? container.api.getAuthProfile(effectiveUserId).catch(() => null)
+            : Promise.resolve(null),
+          shouldLoadUserScope
+            ? container.api.listAddresses(effectiveUserId).catch(() => [])
+            : Promise.resolve([]),
+          shouldLoadUserScope
+            ? container.api
+                .listWalletTransactions(effectiveUserId)
+                .catch(() => [])
+            : Promise.resolve([]),
+          shouldLoadUserScope
+            ? container.api.listShoppingLists(effectiveUserId).catch(() => [])
+            : Promise.resolve([]),
+          shouldLoadUserScope
+            ? container.api.listSubscriptions(effectiveUserId).catch(() => [])
+            : Promise.resolve([]),
+          shouldLoadUserScope
+            ? container.api.getUserCart(effectiveUserId).catch(() => [])
+            : Promise.resolve([]),
+          shouldLoadUserScope
+            ? container.api.listSupportTickets().catch(() => [])
+            : Promise.resolve([]),
         ]);
 
         const mappedProducts = homeRes.products.map(mapBackendProductToMobile);
@@ -568,7 +632,7 @@ function AppStoreInner({
         if (cartRes.length > 0) {
           setCartItems(cartRes);
         }
-        cartHydratedRef.current = true;
+        cartHydratedRef.current = shouldLoadUserScope;
         setIsCatalogLoading(false);
         setApiSyncStatus('live');
         if (!options?.silent) {
@@ -607,13 +671,15 @@ function AppStoreInner({
     ],
   );
 
+  syncWithBackendRef.current = syncWithBackend;
+
   useEffect(() => {
     syncWithBackend({ silent: true }).catch(() => {});
   }, [syncWithBackend]);
 
   // Persist mobile cart changes to PostgreSQL
   useEffect(() => {
-    if (!cartHydratedRef.current) {
+    if (!cartHydratedRef.current || !user.isLoggedIn || !currentBackendUserId) {
       return;
     }
     const timer = setTimeout(() => {
@@ -624,7 +690,7 @@ function AppStoreInner({
     const maybeNodeTimer = timer as unknown as { unref?: () => void };
     maybeNodeTimer.unref?.();
     return () => clearTimeout(timer);
-  }, [currentBackendUserId, cartItems, container.api]);
+  }, [currentBackendUserId, cartItems, container.api, user.isLoggedIn]);
 
   // Live order tracking telemetry sync while an active order tracker is open
   useEffect(() => {

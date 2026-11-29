@@ -85,6 +85,7 @@ describe('Clean Architecture Layers & DI Container', () => {
 
     const loggedOut = authUseCases.logout(sessionRes.data);
     expect(loggedOut.isLoggedIn).toBe(false);
+    expect(loggedOut.walletBalance).toBe(0);
 
     const signedUp = authUseCases.signUp(
       loggedOut,
@@ -97,7 +98,7 @@ describe('Clean Architecture Layers & DI Container', () => {
     );
     expect(signedUp.referralApplied).toBe(true);
     expect(signedUp.user.isLoggedIn).toBe(true);
-    expect(signedUp.user.walletBalance).toBe(sessionRes.data.walletBalance + 50);
+    expect(signedUp.user.walletBalance).toBe(50);
 
     const feedRes = await catalogUseCases.getHomeFeed();
     const addrRes = await accountUseCases.listAddresses('usr-rohan');

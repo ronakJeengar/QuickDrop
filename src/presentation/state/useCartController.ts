@@ -318,6 +318,20 @@ export function useCartController(params: {
     showToast('Moved back to Cart');
   };
 
+  const resetCartState = useCallback(() => {
+    setCartItems([]);
+    setSavedForLater([]);
+    setAppliedCouponCode(null);
+    setSelectedTip(0);
+    setDeliveryNote('');
+    setSelectedSlotId(defaultSlotId);
+    setSelectedPaymentMethod('upi');
+    setNoCarryBag(false);
+    setRedeemCoins(false);
+    setIsGiftOrder(false);
+    setGiftMessage('');
+  }, [defaultSlotId]);
+
   return {
     cartItems,
     setCartItems,
@@ -328,6 +342,7 @@ export function useCartController(params: {
     setCartItemQuantity,
     decrementFromCart,
     clearCart,
+    resetCartState,
     appliedCouponCode,
     setAppliedCouponCode,
     applyCoupon,

@@ -44,11 +44,19 @@ export class AuthRepositoryImpl implements AuthRepository {
   login(currentUser: UserProfile, input: LoginInput): UserProfile {
     const cleanPhone = input.phone?.replace(/\D/g, '') || currentUser.phone;
     const cleanEmail = input.email?.trim() || currentUser.email;
+    const derivedFromEmail = cleanEmail
+      ? cleanEmail
+          .split('@')[0]
+          .split(/[._-]+/)
+          .filter(Boolean)
+          .map(s => s.charAt(0).toUpperCase() + s.slice(1))
+          .join(' ')
+      : '';
     const cleanName =
       input.fullName?.trim() ||
       (currentUser.fullName && currentUser.fullName !== 'Guest Shopper'
         ? currentUser.fullName
-        : 'QuickDrop Member');
+        : derivedFromEmail || 'QuickDrop Member');
 
     return {
       ...currentUser,
@@ -105,11 +113,8 @@ export class AuthRepositoryImpl implements AuthRepository {
     };
   }
 
-  logout(currentUser: UserProfile): UserProfile {
-    return {
-      ...currentUser,
-      isLoggedIn: false,
-    };
+  logout(_currentUser: UserProfile): UserProfile {
+    return this.getGuestUser();
   }
 
   formatIndianPhone(raw: string): string {

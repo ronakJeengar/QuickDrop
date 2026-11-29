@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { AppContainer } from '../../core/di/container';
 import { mapBackendWalletTxToMobile } from '../../data/mappers/backendMappers';
 import {
@@ -422,6 +422,23 @@ export function useAccountState(params: {
     showToast(`Won ${reward.title}!`);
   };
 
+  const resetAccountState = useCallback(() => {
+    setAddresses([]);
+    setSelectedAddressId('');
+    setWalletTransactions([]);
+    setReferralClaimed(false);
+    setSupportTickets([]);
+    setNotificationPrefs({
+      orderUpdates: true,
+      dealAlerts: true,
+      whatsappUpdates: false,
+    });
+    setShoppingLists([]);
+    setSubscriptions([]);
+    setDailyRewardClaimed(false);
+    setClaimedReward(null);
+  }, []);
+
   return {
     addresses,
     setAddresses,
@@ -455,5 +472,6 @@ export function useAccountState(params: {
     dailyRewardClaimed,
     claimedReward,
     claimDailyReward,
+    resetAccountState,
   };
 }
