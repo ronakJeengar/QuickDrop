@@ -215,8 +215,8 @@ The `backend/` workspace runs an Express + TypeScript + PostgreSQL (`pg`) server
 - **Public Storefront API (`/api/v1`):** `GET /catalog/home`, `GET /catalog/search`, `GET /coupons`, `POST /coupons/validate`, `POST /auth/otp/verify`, `PATCH /auth/profile/:id`, `GET /orders`, `POST /orders`, `POST /orders/:id/cancel`, `POST /orders/:id/rate`, `POST /orders/:id/messages`, `POST /support/tickets`.
 - **CMS API (`/api/cms`):** Full CRUD for categories, products, variants/stock/visibility, promo banners, and coupons.
 - **Order CRM API (`/api/crm`):** Live KPI dashboard, order pipeline filter & stage dispatch, atomic stock restoration on cancellation, rider chat log, customer wallet/Pass CRM, and support ticket resolution.
-- **Web Command Center (`/admin`):** Served directly from `backend/public/admin/` with Order CRM, Catalog & Banners CMS, Coupons, Customer Directory, and Support Tickets.
-- **In-App Mobile CMS & CRM Console (`src/components/CmsCrmModal.tsx`):** Accessible from **Account → CMS & Order CRM Console** (`testID="account-cms-crm-row"`), connected directly to `HttpQuickDropApi` with offline mock fallback via `src/core/config/apiConfig.ts` (`http://10.0.2.2:4000` on Android, `http://127.0.0.1:4000` on iOS).
+- **Web Command Center (`/admin`):** Dedicated web-only CMS & Order CRM dashboard served directly from `backend/public/admin/` (`http://localhost:4000/admin`) with Order CRM, Catalog & Banners CMS, Coupons, Customer Directory, and Support Tickets.
+- **Mobile Storefront Integration (`src/`):** The React Native app strictly serves customer quick-commerce journeys via `HttpQuickDropApi` (`/api/v1/*`) with offline mock fallback configured in `src/core/config/apiConfig.ts` (`http://10.0.2.2:4000` on Android, `http://127.0.0.1:4000` on iOS).
 
 ### Start Backend + PostgreSQL
 

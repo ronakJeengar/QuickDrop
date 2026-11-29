@@ -21,7 +21,6 @@ import {
   mapBackendCouponToMobile,
   mapBackendOrderToMobile,
   mapBackendProductToMobile,
-  mapBackendTicketToMobile,
 } from '../data/mappers/backendMappers';
 import {
   Address,
@@ -103,11 +102,6 @@ export interface AppStoreValue {
   apiSyncStatus: ApiSyncStatus;
   syncWithBackend: (options?: { silent?: boolean }) => Promise<boolean>;
   api: HttpQuickDropApi;
-  upsertCatalogProduct: (product: Product) => void;
-  removeCatalogProduct: (productId: string) => void;
-  upsertOrderFromApi: (order: Order) => void;
-  isAdminConsoleOpen: boolean;
-  setAdminConsoleOpen: (open: boolean) => void;
   cartItems: CartItem[];
   totals: CartTotals;
   getItemQuantity: (productId: string, variantId?: string) => number;
@@ -404,17 +398,15 @@ function AppStoreInner({
 
   const { replaceCatalogFromApi } = catalogState;
   const { setOrders } = ordersState;
-  const { setSupportTickets } = accountState;
 
   const syncWithBackend = useCallback(
     async (options?: { silent?: boolean }): Promise<boolean> => {
       setApiSyncStatus('syncing');
       try {
-        const [homeRes, couponsRes, ordersRes, ticketsRes] = await Promise.all([
+        const [homeRes, couponsRes, ordersRes] = await Promise.all([
           container.api.getHomeCatalog(),
           container.api.getCoupons(),
           container.api.listUserOrders(),
-          container.api.crmListTickets('all').catch(() => []),
         ]);
 
         const mappedProducts = homeRes.products.map(mapBackendProductToMobile);
@@ -435,9 +427,6 @@ function AppStoreInner({
         if (ordersRes.length > 0) {
           setOrders(ordersRes.map(o => mapBackendOrderToMobile(o, emojiMap)));
         }
-        if (ticketsRes.length > 0) {
-          setSupportTickets(ticketsRes.map(mapBackendTicketToMobile));
-        }
 
         setApiSyncStatus('live');
         if (!options?.silent) {
@@ -454,28 +443,7 @@ function AppStoreInner({
         return false;
       }
     },
-    [
-      container.api,
-      replaceCatalogFromApi,
-      setOrders,
-      setSupportTickets,
-      showToast,
-    ],
-  );
-
-  const upsertOrderFromApi = useCallback(
-    (order: Order) => {
-      setOrders(prev => {
-        const idx = prev.findIndex(o => o.id === order.id);
-        if (idx === -1) {
-          return [order, ...prev];
-        }
-        const next = [...prev];
-        next[idx] = { ...prev[idx], ...order };
-        return next;
-      });
-    },
-    [setOrders],
+    [container.api, replaceCatalogFromApi, setOrders, showToast],
   );
 
   useEffect(() => {
@@ -555,11 +523,6 @@ function AppStoreInner({
     apiSyncStatus,
     syncWithBackend,
     api: container.api,
-    upsertCatalogProduct: catalogState.upsertCatalogProduct,
-    removeCatalogProduct: catalogState.removeCatalogProduct,
-    upsertOrderFromApi,
-    isAdminConsoleOpen: navState.isAdminConsoleOpen,
-    setAdminConsoleOpen: navState.setAdminConsoleOpen,
     cartItems: cartState.cartItems,
     totals: cartState.totals,
     getItemQuantity: cartState.getItemQuantity,

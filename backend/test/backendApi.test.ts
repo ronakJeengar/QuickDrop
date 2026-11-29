@@ -240,6 +240,10 @@ test('GET /admin serves QuickDrop CMS & Order CRM web console', async () => {
     const html = await res.text();
     assert(html.includes('QuickDrop Command Center'));
     assert(html.includes('order-detail-dialog'));
+    assert(html.includes('product-cms-dialog'));
+    assert(html.includes('category-cms-dialog'));
+    assert(html.includes('banner-cms-dialog'));
+    assert(html.includes('coupon-cms-dialog'));
   });
 });
 
