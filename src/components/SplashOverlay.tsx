@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
-import { QuickDropBrandMarkSvg } from './svg/QuickDropIllustrations';
-import { ThemePalette } from '../theme/colors';
+import { APP_CONSTANTS, APP_STRINGS } from '../core/constants';
+import { ThemePalette } from '../theme';
+import { AppImage } from './AppImage';
 
 interface SplashOverlayProps {
   theme: ThemePalette;
@@ -28,7 +29,7 @@ export function SplashOverlay({ theme }: SplashOverlayProps) {
       }
       Animated.timing(opacity, {
         toValue: 0,
-        duration: 280,
+        duration: APP_CONSTANTS.SPLASH_FADE_MS,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }).start(({ finished }) => {
@@ -36,7 +37,7 @@ export function SplashOverlay({ theme }: SplashOverlayProps) {
           setDone(true);
         }
       });
-    }, 850);
+    }, APP_CONSTANTS.SPLASH_DURATION_MS);
 
     if (typeof timer === 'object' && timer !== null && 'unref' in timer) {
       (timer as { unref: () => void }).unref();
@@ -69,9 +70,9 @@ export function SplashOverlay({ theme }: SplashOverlayProps) {
       <View pointerEvents="none" style={styles.ringSmall} />
       <Animated.View style={[styles.centerGroup, { transform: [{ scale }] }]}>
         <View style={styles.logoWrap}>
-          <QuickDropBrandMarkSvg size={92} variant="white" />
+          <AppImage illustration="brandMarkWhite" size={92} />
         </View>
-        <Text style={styles.brandTitle}>QuickDrop</Text>
+        <Text style={styles.brandTitle}>{APP_STRINGS.splash.brandTitle}</Text>
         <View
           style={[
             styles.promisePill,
@@ -79,12 +80,12 @@ export function SplashOverlay({ theme }: SplashOverlayProps) {
           ]}>
           <Text
             style={[styles.promisePillText, { color: theme.badgeYellowText }]}>
-            10-MINUTE EXPRESS
+            {APP_STRINGS.splash.badge}
           </Text>
         </View>
-        <Text style={styles.brandTagline}>Fresh groceries & daily essentials</Text>
+        <Text style={styles.brandTagline}>{APP_STRINGS.splash.tagline}</Text>
       </Animated.View>
-      <Text style={styles.bottomStamp}>FAST · FRESH · HYPERLOCAL</Text>
+      <Text style={styles.bottomStamp}>{APP_STRINGS.splash.footerStamp}</Text>
     </Animated.View>
   );
 }

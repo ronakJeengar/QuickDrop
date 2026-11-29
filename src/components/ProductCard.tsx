@@ -1,10 +1,11 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ProductSvgArt } from './svg/ProductSvgArt';
-import { QuickDropIcon } from './svg/QuickDropIcons';
-import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme/colors';
+import { APP_STRINGS } from '../core/constants';
+import { ThemePalette } from '../theme';
 import { Product } from '../types/commerce';
+import { useAppStore } from '../store/AppStore';
+import { AppImage } from './AppImage';
+import { QuickDropIcon } from './svg/QuickDropIcons';
 
 interface ProductCardProps {
   product: Product;
@@ -77,9 +78,8 @@ export const ProductCard = React.memo(function ProductCardInner({
               { backgroundColor: theme.screenBg },
             ]}
           />
-          <ProductSvgArt
-            productId={product.id}
-            categoryId={product.categoryId}
+          <AppImage
+            product={{ productId: product.id, categoryId: product.categoryId }}
             size={60}
           />
 
@@ -172,7 +172,9 @@ export const ProductCard = React.memo(function ProductCardInner({
                     color: isNotified ? theme.success : theme.textPrimary,
                   },
                 ]}>
-                {isNotified ? '✓ Alert On' : 'Notify Me'}
+                {isNotified
+                  ? APP_STRINGS.common.alertOnCta
+                  : APP_STRINGS.common.notifyMeCta}
               </Text>
             </Pressable>
           ) : qty === 0 ? (
@@ -189,7 +191,7 @@ export const ProductCard = React.memo(function ProductCardInner({
               ]}>
               <Text
                 style={[styles.addButtonText, { color: theme.brandOrange }]}>
-                ADD
+                {APP_STRINGS.common.addCta}
               </Text>
             </Pressable>
           ) : (

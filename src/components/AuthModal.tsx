@@ -10,19 +10,27 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import QuickDropLogoSvg from '../assets/svg/quickdrop-logo.svg';
+import {
+  APP_CONSTANTS,
+  APP_STRINGS,
+} from '../core/constants';
+import {
+  extractDigits,
+  isValidDemoOtp,
+  isValidEmail,
+  isValidIndianMobile,
+  isValidReferralCode,
+} from '../core/utils';
 import { LAUNCH_HUBS } from '../data/mockCatalog';
 import { formatIndianPhoneInput } from '../services/quickDropApi';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette } from '../theme';
+import { AppImage } from './AppImage';
 import { QuickDropIcon } from './svg/QuickDropIcons';
 
 interface AuthModalProps {
   theme: ThemePalette;
 }
-
-const INDIAN_MOBILE_REGEX = /^[6-9]\d{9}$/;
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function AuthModal({ theme }: AuthModalProps) {
   const {
@@ -51,7 +59,9 @@ export function AuthModal({ theme }: AuthModalProps) {
   const [signupPureVeg, setSignupPureVeg] = useState(vegOnly);
   const [otpStep, setOtpStep] = useState(false);
   const [otp, setOtp] = useState('');
-  const [resendSeconds, setResendSeconds] = useState(30);
+  const [resendSeconds, setResendSeconds] = useState<number>(
+    APP_CONSTANTS.OTP_RESEND_SECONDS,
+  );
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -61,7 +71,7 @@ export function AuthModal({ theme }: AuthModalProps) {
     setOtpStep(false);
     setOtp('');
     setError('');
-    setResendSeconds(30);
+    setResendSeconds(APP_CONSTANTS.OTP_RESEND_SECONDS);
     setSelectedHub(user.preferredHub ?? LAUNCH_HUBS[0]);
     if (user.isLoggedIn || authModalMode === 'edit') {
       setFullName(user.fullName);
@@ -110,9 +120,7 @@ export function AuthModal({ theme }: AuthModalProps) {
     setAuthModalOpen(false);
   };
 
-  const normalizedRef = referralCode.trim().toUpperCase();
-  const isReferralValid =
-    normalizedRef === 'QUICKREF50' || normalizedRef === 'WELCOME50';
+  const isReferralValid = isValidReferralCode(referralCode);
 
   const effectiveMode = user.isLoggedIn
     ? 'edit'
@@ -120,31 +128,37 @@ export function AuthModal({ theme }: AuthModalProps) {
       ? 'signup'
       : 'login';
 
+  const verifyOtpOrPrompt = (): boolean => {
+    if (!otpStep) {
+      setError('');
+      setResendSeconds(APP_CONSTANTS.OTP_RESEND_SECONDS);
+      setOtpStep(true);
+      return false;
+    }
+    if (!isValidDemoOtp(otp)) {
+      setError(APP_STRINGS.auth.errors.invalidOtp);
+      return false;
+    }
+    return true;
+  };
+
   const handleSubmit = () => {
-    const digits = phone.replace(/\D/g, '');
+    const digits = extractDigits(phone);
 
     if (effectiveMode === 'edit') {
       if (fullName.trim().length < 2) {
-        setError('Please enter your full name');
+        setError(APP_STRINGS.auth.errors.invalidName);
         return;
       }
-      if (!INDIAN_MOBILE_REGEX.test(digits)) {
-        setError('Enter a valid 10-digit Indian mobile number');
+      if (!isValidIndianMobile(digits)) {
+        setError(APP_STRINGS.auth.errors.invalidIndianMobile);
         return;
       }
-      if (email.trim() && !EMAIL_REGEX.test(email.trim())) {
-        setError('Enter a valid email address');
+      if (email.trim() && !isValidEmail(email)) {
+        setError(APP_STRINGS.auth.errors.invalidEmail);
         return;
       }
-      const phoneChanged = digits !== user.phone;
-      if (phoneChanged && !otpStep) {
-        setError('');
-        setResendSeconds(30);
-        setOtpStep(true);
-        return;
-      }
-      if (phoneChanged && otp.trim() !== '1234') {
-        setError('Invalid OTP — enter 4-digit demo code 1234');
+      if (digits !== user.phone && !verifyOtpOrPrompt()) {
         return;
       }
       updateUserProfile({
@@ -161,65 +175,45 @@ export function AuthModal({ theme }: AuthModalProps) {
 
     if (effectiveMode === 'login') {
       if (loginMethod === 'email') {
-        if (!EMAIL_REGEX.test(email.trim())) {
-          setError('Enter a valid email address');
+        if (!isValidEmail(email)) {
+          setError(APP_STRINGS.auth.errors.invalidEmail);
           return;
         }
         if (password.trim().length < 4) {
-          setError('Passcode must be at least 4 characters');
+          setError(APP_STRINGS.auth.errors.invalidPasscode);
           return;
         }
-        loginUser({
-          email: email.trim(),
-          provider: 'email',
-        });
+        loginUser({ email: email.trim(), provider: 'email' });
         closeModal();
         return;
       }
 
-      if (!INDIAN_MOBILE_REGEX.test(digits)) {
-        setError('Enter a valid 10-digit mobile number starting 6–9');
+      if (!isValidIndianMobile(digits)) {
+        setError(APP_STRINGS.auth.errors.invalidMobile);
         return;
       }
-      if (!otpStep) {
-        setError('');
-        setResendSeconds(30);
-        setOtpStep(true);
+      if (!verifyOtpOrPrompt()) {
         return;
       }
-      if (otp.trim() !== '1234') {
-        setError('Invalid OTP — enter 4-digit demo code 1234');
-        return;
-      }
-      loginUser({
-        phone: digits,
-        provider: 'mobile',
-      });
+      loginUser({ phone: digits, provider: 'mobile' });
       closeModal();
       return;
     }
 
     // Sign Up flow
     if (fullName.trim().length < 2) {
-      setError('Enter your full name (min 2 characters)');
+      setError(APP_STRINGS.auth.errors.shortName);
       return;
     }
-    if (!INDIAN_MOBILE_REGEX.test(digits)) {
-      setError('Enter a valid 10-digit mobile number starting 6–9');
+    if (!isValidIndianMobile(digits)) {
+      setError(APP_STRINGS.auth.errors.invalidMobile);
       return;
     }
-    if (email.trim() && !EMAIL_REGEX.test(email.trim())) {
-      setError('Enter a valid email address');
+    if (email.trim() && !isValidEmail(email)) {
+      setError(APP_STRINGS.auth.errors.invalidEmail);
       return;
     }
-    if (!otpStep) {
-      setError('');
-      setResendSeconds(30);
-      setOtpStep(true);
-      return;
-    }
-    if (otp.trim() !== '1234') {
-      setError('Invalid OTP — enter 4-digit demo code 1234');
+    if (!verifyOtpOrPrompt()) {
       return;
     }
 
@@ -298,7 +292,7 @@ export function AuthModal({ theme }: AuthModalProps) {
                     styles.heroLogoWrap,
                     { backgroundColor: theme.brandOrange },
                   ]}>
-                  <QuickDropLogoSvg width={22} height={22} />
+                  <AppImage svgLogo="logo" size={22} />
                 </View>
                 <View
                   style={[
@@ -348,59 +342,42 @@ export function AuthModal({ theme }: AuthModalProps) {
                     borderColor: theme.divider,
                   },
                 ]}>
-                <Pressable
-                  testID="auth-tab-login"
-                  onPress={() => {
-                    setAuthModalMode('login');
-                    setError('');
-                  }}
-                  style={[
-                    styles.modeTab,
-                    effectiveMode === 'login' && {
-                      backgroundColor: theme.screenBg,
-                      borderColor: theme.accentBorder,
-                    },
-                  ]}>
-                  <Text
-                    style={[
-                      styles.modeTabText,
-                      {
-                        color:
-                          effectiveMode === 'login'
-                            ? theme.brandOrange
-                            : theme.textSecondary,
-                      },
-                    ]}>
-                    Login
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  testID="auth-tab-signup"
-                  onPress={() => {
-                    setAuthModalMode('signup');
-                    setError('');
-                  }}
-                  style={[
-                    styles.modeTab,
-                    effectiveMode === 'signup' && {
-                      backgroundColor: theme.screenBg,
-                      borderColor: theme.accentBorder,
-                    },
-                  ]}>
-                  <Text
-                    style={[
-                      styles.modeTabText,
-                      {
-                        color:
-                          effectiveMode === 'signup'
-                            ? theme.brandOrange
-                            : theme.textSecondary,
-                      },
-                    ]}>
-                    Sign Up
-                  </Text>
-                </Pressable>
+                {(
+                  [
+                    { id: 'login', label: APP_STRINGS.auth.loginTab },
+                    { id: 'signup', label: APP_STRINGS.auth.signUpTab },
+                  ] as const
+                ).map(tab => {
+                  const isActive = effectiveMode === tab.id;
+                  return (
+                    <Pressable
+                      key={tab.id}
+                      testID={`auth-tab-${tab.id}`}
+                      onPress={() => {
+                        setAuthModalMode(tab.id);
+                        setError('');
+                      }}
+                      style={[
+                        styles.modeTab,
+                        isActive && {
+                          backgroundColor: theme.screenBg,
+                          borderColor: theme.accentBorder,
+                        },
+                      ]}>
+                      <Text
+                        style={[
+                          styles.modeTabText,
+                          {
+                            color: isActive
+                              ? theme.brandOrange
+                              : theme.textSecondary,
+                          },
+                        ]}>
+                        {tab.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
             ) : null}
 
@@ -537,91 +514,60 @@ export function AuthModal({ theme }: AuthModalProps) {
               <View style={styles.formStack}>
                 {/* Method Toggle: Mobile vs Email */}
                 <View style={styles.methodToggleRow}>
-                  <Pressable
-                    testID="login-method-mobile"
-                    onPress={() => {
-                      setLoginMethod('mobile');
-                      setError('');
-                    }}
-                    style={[
-                      styles.methodChip,
+                  {(
+                    [
                       {
-                        backgroundColor:
-                          loginMethod === 'mobile'
-                            ? theme.chipSelectedBg
-                            : theme.chipBg,
-                        borderColor:
-                          loginMethod === 'mobile'
-                            ? theme.brandOrange
-                            : theme.chipBorder,
+                        id: 'mobile',
+                        icon: 'phone' as const,
+                        label: APP_STRINGS.auth.mobileOtpTab,
                       },
-                    ]}>
-                    <QuickDropIcon
-                      name="phone"
-                      size={14}
-                      color={
-                        loginMethod === 'mobile'
-                          ? theme.brandOrange
-                          : theme.textSecondary
-                      }
-                      filled={loginMethod === 'mobile'}
-                    />
-                    <Text
-                      style={[
-                        styles.methodChipText,
-                        {
-                          color:
-                            loginMethod === 'mobile'
-                              ? theme.brandOrangeDark
-                              : theme.textSecondary,
-                        },
-                      ]}>
-                      Mobile OTP
-                    </Text>
-                  </Pressable>
-
-                  <Pressable
-                    testID="login-method-email"
-                    onPress={() => {
-                      setLoginMethod('email');
-                      setError('');
-                    }}
-                    style={[
-                      styles.methodChip,
                       {
-                        backgroundColor:
-                          loginMethod === 'email'
-                            ? theme.chipSelectedBg
-                            : theme.chipBg,
-                        borderColor:
-                          loginMethod === 'email'
-                            ? theme.brandOrange
-                            : theme.chipBorder,
+                        id: 'email',
+                        icon: 'mail' as const,
+                        label: APP_STRINGS.auth.emailPasscodeTab,
                       },
-                    ]}>
-                    <QuickDropIcon
-                      name="mail"
-                      size={14}
-                      color={
-                        loginMethod === 'email'
-                          ? theme.brandOrange
-                          : theme.textSecondary
-                      }
-                      filled={loginMethod === 'email'}
-                    />
-                    <Text
-                      style={[
-                        styles.methodChipText,
-                        {
-                          color:
-                            loginMethod === 'email'
-                              ? theme.brandOrangeDark
-                              : theme.textSecondary,
-                        },
-                      ]}>
-                      Email Passcode
-                    </Text>
-                  </Pressable>
+                    ] as const
+                  ).map(method => {
+                    const active = loginMethod === method.id;
+                    return (
+                      <Pressable
+                        key={method.id}
+                        testID={`login-method-${method.id}`}
+                        onPress={() => {
+                          setLoginMethod(method.id);
+                          setError('');
+                        }}
+                        style={[
+                          styles.methodChip,
+                          {
+                            backgroundColor: active
+                              ? theme.chipSelectedBg
+                              : theme.chipBg,
+                            borderColor: active
+                              ? theme.brandOrange
+                              : theme.chipBorder,
+                          },
+                        ]}>
+                        <QuickDropIcon
+                          name={method.icon}
+                          size={14}
+                          color={active ? theme.brandOrange : theme.textSecondary}
+                          filled={active}
+                        />
+                        <Text
+                          style={[
+                            styles.methodChipText,
+                            {
+                              color: active
+                                ? theme.brandOrangeDark
+                                : theme.textSecondary,
+                            },
+                          ]}>
+                          {method.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
                 </View>
 
                 {loginMethod === 'mobile' ? (

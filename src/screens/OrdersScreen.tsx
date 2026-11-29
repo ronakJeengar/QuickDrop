@@ -6,11 +6,12 @@ import {
   Text,
   View,
 } from 'react-native';
-import EmptyOrdersBoxSvg from '../assets/svg/empty-orders-box.svg';
+import { AppImage } from '../components/AppImage';
 import { ProductSvgArt } from '../components/svg/ProductSvgArt';
 import { QuickDropIcon } from '../components/svg/QuickDropIcons';
+import { APP_STRINGS } from '../core/constants';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette } from '../theme';
 
 interface OrdersScreenProps {
   theme: ThemePalette;
@@ -74,10 +75,8 @@ export function OrdersScreen({ theme, topInset }: OrdersScreenProps) {
             paddingTop: topInset + 10,
           },
         ]}>
-        <Text style={styles.headerTitle}>Your Orders</Text>
-        <Text style={styles.headerSub}>
-          Live tracking, past receipts & 1-tap reorder
-        </Text>
+        <Text style={styles.headerTitle}>{APP_STRINGS.orders.title}</Text>
+        <Text style={styles.headerSub}>{APP_STRINGS.orders.subtitle}</Text>
       </View>
 
       {orders.length > 0 ? (
@@ -133,16 +132,16 @@ export function OrdersScreen({ theme, topInset }: OrdersScreenProps) {
         {filteredOrders.length === 0 ? (
           <View style={styles.emptyBox}>
             <View style={styles.emptySvgWrap}>
-              <EmptyOrdersBoxSvg width={112} height={112} />
+              <AppImage svgLogo="emptyOrders" size={112} />
             </View>
             <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
               {orders.length === 0
-                ? 'No orders placed yet'
+                ? APP_STRINGS.orders.emptyTitle
                 : `No ${filter} orders`}
             </Text>
             <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
               {orders.length === 0
-                ? 'Your 10-minute deliveries will appear here.'
+                ? APP_STRINGS.orders.emptySub
                 : 'Switch filter tabs above or place a fresh 10-min order.'}
             </Text>
             <Pressable
@@ -154,7 +153,9 @@ export function OrdersScreen({ theme, topInset }: OrdersScreenProps) {
                 { backgroundColor: theme.brandOrange },
               ]}>
               <Text style={styles.shopBtnText}>
-                {orders.length === 0 ? 'Start Shopping' : 'Show All Orders'}
+                {orders.length === 0
+                  ? APP_STRINGS.orders.startShopping
+                  : APP_STRINGS.orders.showAllOrders}
               </Text>
             </Pressable>
           </View>

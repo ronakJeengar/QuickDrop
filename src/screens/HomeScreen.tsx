@@ -6,7 +6,8 @@ import {
   Text,
   View,
 } from 'react-native';
-import QuickDropLogoSvg from '../assets/svg/quickdrop-logo.svg';
+import { AppImage } from '../components/AppImage';
+import { AuthPromptCard } from '../components/AuthPromptCard';
 import { ProductCard } from '../components/ProductCard';
 import { ProductSvgArt } from '../components/svg/ProductSvgArt';
 import { QuickDropIcon, QuickDropIconName } from '../components/svg/QuickDropIcons';
@@ -17,25 +18,19 @@ import {
   PromoBannerSvg,
   StoreSvgIcon,
 } from '../components/svg/QuickDropIllustrations';
+import { APP_CONSTANTS, APP_STRINGS } from '../core/constants';
+import { formatCountdown, getInitials } from '../core/utils';
 import {
   COMBO_BUNDLES,
   PROMO_BANNERS,
   STORE_COLLECTIONS,
 } from '../data/mockCatalog';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette } from '../theme';
 
 interface HomeScreenProps {
   theme: ThemePalette;
   topInset: number;
-}
-
-function formatCountdown(secondsLeft: number): string {
-  const hrs = Math.floor(secondsLeft / 3600);
-  const mins = Math.floor((secondsLeft % 3600) / 60);
-  const secs = secondsLeft % 60;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
 }
 
 export function HomeScreen({ theme, topInset }: HomeScreenProps) {
@@ -66,14 +61,18 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
     user,
   } = useAppStore();
 
-  const [flashSeconds, setFlashSeconds] = useState(6138);
+  const [flashSeconds, setFlashSeconds] = useState<number>(
+    APP_CONSTANTS.FLASH_DEAL_INITIAL_SECONDS,
+  );
   const [quickTag, setQuickTag] = useState<
     'all' | 'under49' | 'protein' | 'chilled' | 'toprated' | 'wellness'
   >('all');
 
   useEffect(() => {
     const interval = setInterval(() => {
-      setFlashSeconds(prev => (prev > 0 ? prev - 1 : 6138));
+      setFlashSeconds(prev =>
+        prev > 0 ? prev - 1 : APP_CONSTANTS.FLASH_DEAL_INITIAL_SECONDS,
+      );
     }, 1000);
     if (typeof interval === 'object' && interval !== null && 'unref' in interval) {
       (interval as { unref: () => void }).unref();
@@ -133,12 +132,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
   const lastDeliveredOrder =
     orders.find(o => o.stage === 'delivered') ?? null;
 
-  const initials = user.fullName
-    .split(' ')
-    .map(part => part[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
+  const initials = getInitials(user.fullName);
 
   return (
     <ScrollView
@@ -162,11 +156,11 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
         <View style={styles.topBar}>
           <View style={styles.brandLeft}>
             <View style={styles.markBox}>
-              <QuickDropLogoSvg width={24} height={24} />
+              <AppImage svgLogo="logo" size={24} />
             </View>
             <View style={styles.brandTextWrap}>
               <View style={styles.brandTitleRow}>
-                <Text style={styles.brandName}>QuickDrop</Text>
+                <Text style={styles.brandName}>{APP_STRINGS.brand.name}</Text>
                 <View
                   style={[
                     styles.etaBadge,
@@ -338,53 +332,20 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
       {/* Rounded White Sheet Body */}
       <View style={[styles.sheetBody, { backgroundColor: theme.screenBg }]}>
         {!user.isLoggedIn ? (
-          <View
+          <AuthPromptCard
+            theme={theme}
+            layout="inline"
             testID="home-auth-banner"
-            style={[
-              styles.authWelcomeCard,
-              {
-                backgroundColor: theme.heroDeep,
-                borderColor: theme.brandOrange,
-              },
-            ]}>
-            <View style={styles.authWelcomeTextCol}>
-              <View style={styles.authWelcomeBadgeRow}>
-                <QuickDropIcon
-                  name="sparkles"
-                  size={12}
-                  color={theme.badgeYellowBg}
-                  filled
-                />
-                <Text
-                  style={[
-                    styles.authWelcomeEyebrow,
-                    { color: theme.badgeYellowBg },
-                  ]}>
-                  SIGN IN FOR EXPRESS PERKS
-                </Text>
-              </View>
-              <Text style={styles.authWelcomeTitle}>
-                Get ₹50 bonus + instant reorder
-              </Text>
-            </View>
-            <View style={styles.authWelcomeBtns}>
-              <Pressable
-                testID="home-login-btn"
-                onPress={() => openAuthModal('login')}
-                style={[
-                  styles.authWelcomePrimary,
-                  { backgroundColor: theme.brandOrange },
-                ]}>
-                <Text style={styles.authWelcomePrimaryText}>Login</Text>
-              </Pressable>
-              <Pressable
-                testID="home-signup-btn"
-                onPress={() => openAuthModal('signup')}
-                style={styles.authWelcomeSecondary}>
-                <Text style={styles.authWelcomeSecondaryText}>Sign Up</Text>
-              </Pressable>
-            </View>
-          </View>
+            loginTestID="home-login-btn"
+            signupTestID="home-signup-btn"
+            eyebrow={APP_STRINGS.home.guestBannerEyebrow}
+            title={APP_STRINGS.home.guestBannerTitle}
+            primaryLabel={APP_STRINGS.home.loginCta}
+            secondaryLabel={APP_STRINGS.home.signUpCta}
+            onLogin={() => openAuthModal('login')}
+            onSignUp={() => openAuthModal('signup')}
+            style={styles.homeAuthCardMargin}
+          />
         ) : null}
         {/* Quick Feature Shortcuts */}
         <ScrollView
@@ -1231,66 +1192,9 @@ const styles = StyleSheet.create({
     borderRadius: 1.5,
     backgroundColor: 'rgba(255, 255, 255, 0.55)',
   },
-  authWelcomeCard: {
+  homeAuthCardMargin: {
     marginHorizontal: 16,
     marginBottom: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 13,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  authWelcomeTextCol: {
-    flex: 1,
-  },
-  authWelcomeBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginBottom: 2,
-  },
-  authWelcomeEyebrow: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-  },
-  authWelcomeTitle: {
-    color: '#FFFFFF',
-    fontSize: 13.5,
-    fontWeight: '800',
-  },
-  authWelcomeBtns: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  authWelcomePrimary: {
-    paddingHorizontal: 12,
-    height: 34,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  authWelcomePrimaryText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  authWelcomeSecondary: {
-    paddingHorizontal: 11,
-    height: 34,
-    borderRadius: 9,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.28)',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  authWelcomeSecondaryText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
   },
   sheetBody: {
     marginTop: -18,

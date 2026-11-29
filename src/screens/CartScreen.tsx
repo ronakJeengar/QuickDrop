@@ -9,10 +9,12 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { AppImage } from '../components/AppImage';
+import { AuthPromptCard } from '../components/AuthPromptCard';
 import { ProductCard } from '../components/ProductCard';
 import { ProductSvgArt } from '../components/svg/ProductSvgArt';
 import { QuickDropIcon } from '../components/svg/QuickDropIcons';
-import { EmptyStateSvg } from '../components/svg/QuickDropIllustrations';
+import { APP_STRINGS } from '../core/constants';
 import {
   DELIVERY_INSTRUCTION_CHIPS,
   DELIVERY_SLOTS,
@@ -137,13 +139,13 @@ export function CartScreen({
         {cartItems.length === 0 ? (
           <View style={styles.emptyWrap}>
             <View style={styles.emptySvgWrap}>
-              <EmptyStateSvg kind="basket" size={110} />
+              <AppImage illustration="emptyBasket" size={110} />
             </View>
             <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
-              Your QuickDrop cart is empty
+              {APP_STRINGS.cart.emptyTitle}
             </Text>
             <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
-              Add fresh groceries, snacks, or drinks and get them in 10 mins.
+              {APP_STRINGS.cart.emptySubtitle}
             </Text>
             <Pressable
               onPress={() => setCartOpen(false)}
@@ -151,7 +153,9 @@ export function CartScreen({
                 styles.browseBtn,
                 { backgroundColor: theme.brandOrange },
               ]}>
-              <Text style={styles.browseBtnText}>Browse Products</Text>
+              <Text style={styles.browseBtnText}>
+                {APP_STRINGS.cart.browseCta}
+              </Text>
             </Pressable>
           </View>
         ) : (
@@ -160,53 +164,19 @@ export function CartScreen({
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.scrollBody}>
               {!user.isLoggedIn ? (
-                <View
+                <AuthPromptCard
+                  theme={theme}
                   testID="cart-auth-nudge"
-                  style={[
-                    styles.authNudgeCard,
-                    {
-                      backgroundColor: theme.heroDeep,
-                      borderColor: theme.brandOrange,
-                    },
-                  ]}>
-                  <View style={styles.authNudgeTextCol}>
-                    <View style={styles.authNudgeEyebrowRow}>
-                      <QuickDropIcon
-                        name="shield"
-                        size={12}
-                        color={theme.badgeYellowBg}
-                        filled
-                      />
-                      <Text
-                        style={[
-                          styles.authNudgeEyebrow,
-                          { color: theme.badgeYellowBg },
-                        ]}>
-                        SAVE ORDER & EARN COINS
-                      </Text>
-                    </View>
-                    <Text style={styles.authNudgeTitle}>
-                      Login or Sign Up to earn +{totals.coinsEarned} QuickCoins
-                    </Text>
-                  </View>
-                  <View style={styles.authNudgeActions}>
-                    <Pressable
-                      testID="cart-login-btn"
-                      onPress={() => openAuthModal('login')}
-                      style={[
-                        styles.authNudgeBtn,
-                        { backgroundColor: theme.brandOrange },
-                      ]}>
-                      <Text style={styles.authNudgeBtnText}>Login</Text>
-                    </Pressable>
-                    <Pressable
-                      testID="cart-signup-btn"
-                      onPress={() => openAuthModal('signup')}
-                      style={styles.authNudgeGhostBtn}>
-                      <Text style={styles.authNudgeGhostText}>Sign Up</Text>
-                    </Pressable>
-                  </View>
-                </View>
+                  loginTestID="cart-login-btn"
+                  signupTestID="cart-signup-btn"
+                  iconName="shield"
+                  eyebrow={APP_STRINGS.cart.authNudgeEyebrow}
+                  title={`Login or Sign Up to earn +${totals.coinsEarned} QuickCoins`}
+                  primaryLabel={APP_STRINGS.home.loginCta}
+                  secondaryLabel={APP_STRINGS.home.signUpCta}
+                  onLogin={() => openAuthModal('login')}
+                  onSignUp={() => openAuthModal('signup')}
+                />
               ) : null}
 
               {/* Delivery SLA & Free Delivery Progress */}
@@ -1308,61 +1278,6 @@ export function CartScreen({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-  },
-  authNudgeCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 13,
-    gap: 10,
-  },
-  authNudgeTextCol: {
-    gap: 3,
-  },
-  authNudgeEyebrowRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  authNudgeEyebrow: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-  },
-  authNudgeTitle: {
-    color: '#FFFFFF',
-    fontSize: 13.5,
-    fontWeight: '800',
-  },
-  authNudgeActions: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  authNudgeBtn: {
-    flex: 1,
-    height: 36,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  authNudgeBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12.5,
-    fontWeight: '800',
-  },
-  authNudgeGhostBtn: {
-    flex: 1,
-    height: 36,
-    borderRadius: 9,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.3)',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  authNudgeGhostText: {
-    color: '#FFFFFF',
-    fontSize: 12.5,
-    fontWeight: '800',
   },
   header: {
     paddingHorizontal: 14,

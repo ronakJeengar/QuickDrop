@@ -1,9 +1,10 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ProductSvgArt } from './svg/ProductSvgArt';
-import { QuickDropIcon } from './svg/QuickDropIcons';
+import { APP_STRINGS } from '../core/constants';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette } from '../theme';
+import { AppImage } from './AppImage';
+import { QuickDropIcon } from './svg/QuickDropIcons';
 
 interface FloatingCartBarProps {
   theme: ThemePalette;
@@ -43,9 +44,11 @@ export function FloatingCartBar({ theme }: FloatingCartBarProps) {
                     backgroundColor: theme.screenBg,
                   },
                 ]}>
-                <ProductSvgArt
-                  productId={product.id}
-                  categoryId={product.categoryId}
+                <AppImage
+                  product={{
+                    productId: product.id,
+                    categoryId: product.categoryId,
+                  }}
                   size={22}
                 />
               </View>
@@ -75,7 +78,7 @@ export function FloatingCartBar({ theme }: FloatingCartBarProps) {
 
         <View style={[styles.ctaPill, { backgroundColor: theme.screenBg }]}>
           <Text style={[styles.ctaText, { color: theme.brandOrange }]}>
-            View Cart
+            {APP_STRINGS.common.viewCartCta}
           </Text>
           <QuickDropIcon
             name="arrow-right"

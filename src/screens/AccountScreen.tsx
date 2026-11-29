@@ -7,10 +7,38 @@ import {
   Text,
   View,
 } from 'react-native';
-import { QuickDropIcon } from '../components/svg/QuickDropIcons';
+import { AuthPromptCard } from '../components/AuthPromptCard';
+import { QuickDropIcon, QuickDropIconName } from '../components/svg/QuickDropIcons';
+import { APP_STRINGS } from '../core/constants';
+import { getInitials } from '../core/utils';
 import { formatIndianPhoneInput } from '../services/quickDropApi';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette } from '../theme';
+
+interface AccountLinkRow {
+  id: string;
+  kind: 'link';
+  testID?: string;
+  icon: QuickDropIconName;
+  filled: boolean;
+  title: string;
+  sub: string;
+  onPress: () => void;
+}
+
+interface AccountSwitchRow {
+  id: string;
+  kind: 'switch';
+  icon: QuickDropIconName;
+  iconBg: string;
+  iconColor: string;
+  title: string;
+  sub: string;
+  value: boolean;
+  onValueChange: (val: boolean) => void;
+}
+
+type AccountRowEntry = AccountLinkRow | AccountSwitchRow;
 
 interface AccountScreenProps {
   theme: ThemePalette;
@@ -47,13 +75,7 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
   } = useAppStore();
 
   const [infoNote, setInfoNote] = useState<string>('');
-  const initials = (user.fullName || 'QD')
-    .split(' ')
-    .filter(Boolean)
-    .map(p => p[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
+  const initials = getInitials(user.fullName, APP_STRINGS.brand.shortCode);
 
   return (
     <ScrollView
@@ -133,56 +155,19 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
       {/* White Rounded Sheet */}
       <View style={[styles.sheet, { backgroundColor: theme.surfaceAlt }]}>
         {!user.isLoggedIn ? (
-          <View
+          <AuthPromptCard
+            theme={theme}
             testID="account-guest-auth-card"
-            style={[
-              styles.guestCard,
-              {
-                backgroundColor: theme.heroDeep,
-                borderColor: theme.brandOrange,
-              },
-            ]}>
-            <View style={styles.guestCardTop}>
-              <View style={styles.guestBadge}>
-                <QuickDropIcon
-                  name="sparkles"
-                  size={12}
-                  color={theme.badgeYellowBg}
-                  filled
-                />
-                <Text
-                  style={[
-                    styles.guestBadgeText,
-                    { color: theme.badgeYellowBg },
-                  ]}>
-                  UNLOCK MEMBER PERKS
-                </Text>
-              </View>
-              <Text style={styles.guestTitle}>
-                Get groceries in 10 mins + ₹50 bonus
-              </Text>
-              <Text style={styles.guestSub}>
-                Track live riders, claim Daily Drop rewards & sync QuickDrop Cash
-              </Text>
-            </View>
-            <View style={styles.guestActions}>
-              <Pressable
-                testID="account-login-btn"
-                onPress={() => openAuthModal('login')}
-                style={[
-                  styles.guestPrimaryBtn,
-                  { backgroundColor: theme.brandOrange },
-                ]}>
-                <Text style={styles.guestPrimaryText}>Login</Text>
-              </Pressable>
-              <Pressable
-                testID="account-signup-btn"
-                onPress={() => openAuthModal('signup')}
-                style={styles.guestSecondaryBtn}>
-                <Text style={styles.guestSecondaryText}>Create Account</Text>
-              </Pressable>
-            </View>
-          </View>
+            loginTestID="account-login-btn"
+            signupTestID="account-signup-btn"
+            eyebrow={APP_STRINGS.account.guestUnlockEyebrow}
+            title={APP_STRINGS.account.guestUnlockTitle}
+            subtitle={APP_STRINGS.account.guestUnlockSub}
+            primaryLabel={APP_STRINGS.account.loginCta}
+            secondaryLabel={APP_STRINGS.account.createAccountCta}
+            onLogin={() => openAuthModal('login')}
+            onSignUp={() => openAuthModal('signup')}
+          />
         ) : null}
         {/* Wallet & Stats Strip */}
         <View
@@ -270,7 +255,7 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
           </Pressable>
         </View>
 
-        {/* Grouped Menu Box (DemoApp style) */}
+        {/* Grouped Menu Box */}
         <View
           style={[
             styles.groupedMenu,
@@ -279,249 +264,210 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
               borderColor: theme.divider,
             },
           ]}>
-          <Pressable
-            onPress={() => setActiveTab('orders')}
-            style={styles.menuRow}>
-            <View style={[styles.menuIconBox, { backgroundColor: theme.accentSoft }]}>
-              <QuickDropIcon name="orders" size={18} color={theme.brandOrange} filled />
-            </View>
-            <View style={styles.menuTextCol}>
-              <Text style={[styles.menuTitle, { color: theme.textPrimary }]}>
-                Your Orders
-              </Text>
-              <Text style={[styles.menuSub, { color: theme.textSecondary }]}>
-                Track deliveries or reorder in 1 tap
-              </Text>
-            </View>
-            <QuickDropIcon name="chevron-right" size={17} color={theme.textMuted} />
-          </Pressable>
-
-          <View style={[styles.divider, { backgroundColor: theme.divider }]} />
-
-          <Pressable
-            testID="account-favorites-row"
-            onPress={() => setFavoritesModalOpen(true)}
-            style={styles.menuRow}>
-            <View style={[styles.menuIconBox, { backgroundColor: theme.accentSoft }]}>
-              <QuickDropIcon name="heart" size={18} color={theme.brandOrange} filled />
-            </View>
-            <View style={styles.menuTextCol}>
-              <Text style={[styles.menuTitle, { color: theme.textPrimary }]}>
-                Saved Items
-              </Text>
-              <Text style={[styles.menuSub, { color: theme.textSecondary }]}>
-                {favoriteIds.length} favourite items for 1-tap reorder
-              </Text>
-            </View>
-            <QuickDropIcon name="chevron-right" size={17} color={theme.textMuted} />
-          </Pressable>
-
-          <View style={[styles.divider, { backgroundColor: theme.divider }]} />
-
-          <Pressable
-            testID="account-addresses-row"
-            onPress={() => setAddressModalOpen(true)}
-            style={styles.menuRow}>
-            <View style={[styles.menuIconBox, { backgroundColor: theme.accentSoft }]}>
-              <QuickDropIcon name="pin" size={18} color={theme.brandOrange} filled />
-            </View>
-            <View style={styles.menuTextCol}>
-              <Text style={[styles.menuTitle, { color: theme.textPrimary }]}>
-                Saved Addresses
-              </Text>
-              <Text style={[styles.menuSub, { color: theme.textSecondary }]}>
-                {addresses.length} delivery hubs configured
-              </Text>
-            </View>
-            <QuickDropIcon name="chevron-right" size={17} color={theme.textMuted} />
-          </Pressable>
-
-          <View style={[styles.divider, { backgroundColor: theme.divider }]} />
-
-          <Pressable
-            onPress={() => setCouponModalOpen(true)}
-            style={styles.menuRow}>
-            <View style={[styles.menuIconBox, { backgroundColor: theme.accentSoft }]}>
-              <QuickDropIcon name="tag" size={18} color={theme.brandOrange} filled />
-            </View>
-            <View style={styles.menuTextCol}>
-              <Text style={[styles.menuTitle, { color: theme.textPrimary }]}>
-                Coupons & Offers
-              </Text>
-              <Text style={[styles.menuSub, { color: theme.textSecondary }]}>
-                QUICK50, FIRSTDROP & weekend deals
-              </Text>
-            </View>
-            <QuickDropIcon name="chevron-right" size={17} color={theme.textMuted} />
-          </Pressable>
-
-          <View style={[styles.divider, { backgroundColor: theme.divider }]} />
-
-          <View style={styles.menuRow}>
-            <View style={[styles.menuIconBox, { backgroundColor: theme.successSoft }]}>
-              <QuickDropIcon name="leaf" size={18} color={theme.vegGreen} filled />
-            </View>
-            <View style={styles.menuTextCol}>
-              <Text style={[styles.menuTitle, { color: theme.textPrimary }]}>
-                Pure Veg Mode
-              </Text>
-              <Text style={[styles.menuSub, { color: theme.textSecondary }]}>
-                Hide non-vegetarian items across catalog
-              </Text>
-            </View>
-            <Switch
-              value={vegOnly}
-              onValueChange={setVegOnly}
-              trackColor={{ false: theme.chipBorder, true: theme.brandOrange }}
-            />
-          </View>
-
-          <View style={[styles.divider, { backgroundColor: theme.divider }]} />
-
-          <Pressable
-            testID="account-wallet-row"
-            onPress={() => setWalletModalOpen(true)}
-            style={styles.menuRow}>
-            <View style={[styles.menuIconBox, { backgroundColor: theme.accentSoft }]}>
-              <QuickDropIcon name="wallet" size={18} color={theme.brandOrange} filled />
-            </View>
-            <View style={styles.menuTextCol}>
-              <Text style={[styles.menuTitle, { color: theme.textPrimary }]}>
-                QuickDrop Wallet
-              </Text>
-              <Text style={[styles.menuSub, { color: theme.textSecondary }]}>
-                Balance ₹{user.walletBalance} · Top up & passbook
-              </Text>
-            </View>
-            <QuickDropIcon name="chevron-right" size={17} color={theme.textMuted} />
-          </Pressable>
-
-          <View style={[styles.divider, { backgroundColor: theme.divider }]} />
-
-          <Pressable
-            testID="account-pass-row"
-            onPress={() => setPassModalOpen(true)}
-            style={styles.menuRow}>
-            <View style={[styles.menuIconBox, { backgroundColor: theme.accentSoft }]}>
-              <QuickDropIcon name="bolt" size={18} color={theme.brandOrange} filled />
-            </View>
-            <View style={styles.menuTextCol}>
-              <Text style={[styles.menuTitle, { color: theme.textPrimary }]}>
-                QuickDrop Pass
-              </Text>
-              <Text style={[styles.menuSub, { color: theme.textSecondary }]}>
-                {user.isPassMember
+          {(
+            [
+              {
+                id: 'orders',
+                kind: 'link',
+                icon: 'orders',
+                filled: true,
+                title: 'Your Orders',
+                sub: 'Track deliveries or reorder in 1 tap',
+                onPress: () => setActiveTab('orders'),
+              },
+              {
+                id: 'favorites',
+                kind: 'link',
+                testID: 'account-favorites-row',
+                icon: 'heart',
+                filled: true,
+                title: 'Saved Items',
+                sub: `${favoriteIds.length} favourite items for 1-tap reorder`,
+                onPress: () => setFavoritesModalOpen(true),
+              },
+              {
+                id: 'addresses',
+                kind: 'link',
+                testID: 'account-addresses-row',
+                icon: 'pin',
+                filled: true,
+                title: 'Saved Addresses',
+                sub: `${addresses.length} delivery hubs configured`,
+                onPress: () => setAddressModalOpen(true),
+              },
+              {
+                id: 'coupons',
+                kind: 'link',
+                icon: 'tag',
+                filled: true,
+                title: 'Coupons & Offers',
+                sub: 'QUICK50, FIRSTDROP & weekend deals',
+                onPress: () => setCouponModalOpen(true),
+              },
+              {
+                id: 'veg-switch',
+                kind: 'switch',
+                icon: 'leaf',
+                iconBg: theme.successSoft,
+                iconColor: theme.vegGreen,
+                title: 'Pure Veg Mode',
+                sub: 'Hide non-vegetarian items across catalog',
+                value: vegOnly,
+                onValueChange: setVegOnly,
+              },
+              {
+                id: 'wallet',
+                kind: 'link',
+                testID: 'account-wallet-row',
+                icon: 'wallet',
+                filled: true,
+                title: 'QuickDrop Wallet',
+                sub: `Balance ₹${user.walletBalance} · Top up & passbook`,
+                onPress: () => setWalletModalOpen(true),
+              },
+              {
+                id: 'pass',
+                kind: 'link',
+                testID: 'account-pass-row',
+                icon: 'bolt',
+                filled: true,
+                title: 'QuickDrop Pass',
+                sub: user.isPassMember
                   ? 'Active · Free delivery on orders ₹99+'
-                  : 'Subscribe for ₹49/mo · Free delivery'}
-              </Text>
-            </View>
-            <QuickDropIcon name="chevron-right" size={17} color={theme.textMuted} />
-          </Pressable>
-
-          <View style={[styles.divider, { backgroundColor: theme.divider }]} />
-
-          <Pressable
-            testID="account-lists-row"
-            onPress={() => setListsModalOpen(true)}
-            style={styles.menuRow}>
-            <View style={[styles.menuIconBox, { backgroundColor: theme.accentSoft }]}>
-              <QuickDropIcon name="list" size={18} color={theme.brandOrange} filled />
-            </View>
-            <View style={styles.menuTextCol}>
-              <Text style={[styles.menuTitle, { color: theme.textPrimary }]}>
-                Smart Shopping Lists
-              </Text>
-              <Text style={[styles.menuSub, { color: theme.textSecondary }]}>
-                {shoppingLists.length} curated & saved 1-tap baskets
-              </Text>
-            </View>
-            <QuickDropIcon name="chevron-right" size={17} color={theme.textMuted} />
-          </Pressable>
-
-          <View style={[styles.divider, { backgroundColor: theme.divider }]} />
-
-          <Pressable
-            testID="account-subscriptions-row"
-            onPress={() => setSubscriptionsModalOpen(true)}
-            style={styles.menuRow}>
-            <View style={[styles.menuIconBox, { backgroundColor: theme.accentSoft }]}>
-              <QuickDropIcon name="milk" size={18} color={theme.brandOrange} filled />
-            </View>
-            <View style={styles.menuTextCol}>
-              <Text style={[styles.menuTitle, { color: theme.textPrimary }]}>
-                Daily Morning Subscriptions
-              </Text>
-              <Text style={[styles.menuSub, { color: theme.textSecondary }]}>
-                {subscriptions.length} active morning drop plans
-              </Text>
-            </View>
-            <QuickDropIcon name="chevron-right" size={17} color={theme.textMuted} />
-          </Pressable>
-
-          <View style={[styles.divider, { backgroundColor: theme.divider }]} />
-
-          <Pressable
-            testID="account-rewards-row"
-            onPress={() => setRewardsModalOpen(true)}
-            style={styles.menuRow}>
-            <View style={[styles.menuIconBox, { backgroundColor: theme.accentSoft }]}>
-              <QuickDropIcon name="gift" size={18} color={theme.brandOrange} filled />
-            </View>
-            <View style={styles.menuTextCol}>
-              <Text style={[styles.menuTitle, { color: theme.textPrimary }]}>
-                Daily Drop Rewards
-              </Text>
-              <Text style={[styles.menuSub, { color: theme.textSecondary }]}>
-                {dailyRewardClaimed
+                  : 'Subscribe for ₹49/mo · Free delivery',
+                onPress: () => setPassModalOpen(true),
+              },
+              {
+                id: 'lists',
+                kind: 'link',
+                testID: 'account-lists-row',
+                icon: 'list',
+                filled: true,
+                title: 'Smart Shopping Lists',
+                sub: `${shoppingLists.length} curated & saved 1-tap baskets`,
+                onPress: () => setListsModalOpen(true),
+              },
+              {
+                id: 'subscriptions',
+                kind: 'link',
+                testID: 'account-subscriptions-row',
+                icon: 'milk',
+                filled: true,
+                title: 'Daily Morning Subscriptions',
+                sub: `${subscriptions.length} active morning drop plans`,
+                onPress: () => setSubscriptionsModalOpen(true),
+              },
+              {
+                id: 'rewards',
+                kind: 'link',
+                testID: 'account-rewards-row',
+                icon: 'gift',
+                filled: true,
+                title: 'Daily Drop Rewards',
+                sub: dailyRewardClaimed
                   ? 'Today’s mystery box opened'
-                  : 'Tap to win QuickDrop Cash or QuickCoins'}
-              </Text>
-            </View>
-            <QuickDropIcon name="chevron-right" size={17} color={theme.textMuted} />
-          </Pressable>
-
-          <View style={[styles.divider, { backgroundColor: theme.divider }]} />
-
-          <Pressable
-            testID="account-support-row"
-            onPress={() => setSupportModalOpen(true)}
-            style={styles.menuRow}>
-            <View style={[styles.menuIconBox, { backgroundColor: theme.accentSoft }]}>
-              <QuickDropIcon name="chat" size={18} color={theme.brandOrange} filled />
-            </View>
-            <View style={styles.menuTextCol}>
-              <Text style={[styles.menuTitle, { color: theme.textPrimary }]}>
-                Help & Support
-              </Text>
-              <Text style={[styles.menuSub, { color: theme.textSecondary }]}>
-                Order issues, instant refunds & FAQs
-              </Text>
-            </View>
-            <QuickDropIcon name="chevron-right" size={17} color={theme.textMuted} />
-          </Pressable>
-
-          <View style={[styles.divider, { backgroundColor: theme.divider }]} />
-
-          <Pressable
-            onPress={() =>
-              setInfoNote(
-                'Running on static mock data via src/services/quickDropApi.ts. Swap service handlers when backend is ready.',
-              )
-            }
-            style={styles.menuRow}>
-            <View style={[styles.menuIconBox, { backgroundColor: theme.accentSoft }]}>
-              <QuickDropIcon name="plug" size={18} color={theme.brandOrange} />
-            </View>
-            <View style={styles.menuTextCol}>
-              <Text style={[styles.menuTitle, { color: theme.textPrimary }]}>
-                Data Source Mode
-              </Text>
-              <Text style={[styles.menuSub, { color: theme.textSecondary }]}>
-                Static Mock Catalog · Backend-ready services
-              </Text>
-            </View>
-            <QuickDropIcon name="chevron-right" size={17} color={theme.textMuted} />
-          </Pressable>
+                  : 'Tap to win QuickDrop Cash or QuickCoins',
+                onPress: () => setRewardsModalOpen(true),
+              },
+              {
+                id: 'support',
+                kind: 'link',
+                testID: 'account-support-row',
+                icon: 'chat',
+                filled: true,
+                title: 'Help & Support',
+                sub: 'Order issues, instant refunds & FAQs',
+                onPress: () => setSupportModalOpen(true),
+              },
+              {
+                id: 'datasource',
+                kind: 'link',
+                icon: 'plug',
+                filled: false,
+                title: 'Data Source Mode',
+                sub: 'Static Mock Catalog · Clean Architecture DI',
+                onPress: () =>
+                  setInfoNote(
+                    'Running on static mock data via Clean Architecture DataSources & Repositories.',
+                  ),
+              },
+            ] as AccountRowEntry[]
+          ).map((entry, idx) => (
+            <React.Fragment key={entry.id}>
+              {idx > 0 ? (
+                <View
+                  style={[styles.divider, { backgroundColor: theme.divider }]}
+                />
+              ) : null}
+              {entry.kind === 'switch' ? (
+                <View style={styles.menuRow}>
+                  <View
+                    style={[
+                      styles.menuIconBox,
+                      { backgroundColor: entry.iconBg },
+                    ]}>
+                    <QuickDropIcon
+                      name={entry.icon}
+                      size={18}
+                      color={entry.iconColor}
+                      filled
+                    />
+                  </View>
+                  <View style={styles.menuTextCol}>
+                    <Text
+                      style={[styles.menuTitle, { color: theme.textPrimary }]}>
+                      {entry.title}
+                    </Text>
+                    <Text
+                      style={[styles.menuSub, { color: theme.textSecondary }]}>
+                      {entry.sub}
+                    </Text>
+                  </View>
+                  <Switch
+                    value={entry.value}
+                    onValueChange={entry.onValueChange}
+                    trackColor={{
+                      false: theme.chipBorder,
+                      true: theme.brandOrange,
+                    }}
+                  />
+                </View>
+              ) : (
+                <Pressable
+                  testID={entry.testID}
+                  onPress={entry.onPress}
+                  style={styles.menuRow}>
+                  <View
+                    style={[
+                      styles.menuIconBox,
+                      { backgroundColor: theme.accentSoft },
+                    ]}>
+                    <QuickDropIcon
+                      name={entry.icon}
+                      size={18}
+                      color={theme.brandOrange}
+                      filled={entry.filled}
+                    />
+                  </View>
+                  <View style={styles.menuTextCol}>
+                    <Text
+                      style={[styles.menuTitle, { color: theme.textPrimary }]}>
+                      {entry.title}
+                    </Text>
+                    <Text
+                      style={[styles.menuSub, { color: theme.textSecondary }]}>
+                      {entry.sub}
+                    </Text>
+                  </View>
+                  <QuickDropIcon
+                    name="chevron-right"
+                    size={17}
+                    color={theme.textMuted}
+                  />
+                </Pressable>
+              )}
+            </React.Fragment>
+          ))}
         </View>
 
         {/* Notification Preferences */}
@@ -533,43 +479,62 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
               borderColor: theme.divider,
             },
           ]}>
-          <View style={styles.menuRow}>
-            <View style={[styles.menuIconBox, { backgroundColor: theme.accentSoft }]}>
-              <QuickDropIcon name="bell" size={18} color={theme.brandOrange} filled />
-            </View>
-            <View style={styles.menuTextCol}>
-              <Text style={[styles.menuTitle, { color: theme.textPrimary }]}>
-                Live Order Alerts
-              </Text>
-              <Text style={[styles.menuSub, { color: theme.textSecondary }]}>
-                Rider arrival & doorstep OTP notifications
-              </Text>
-            </View>
-            <Switch
-              value={notificationPrefs.orderUpdates}
-              onValueChange={() => toggleNotificationPref('orderUpdates')}
-              trackColor={{ false: theme.chipBorder, true: theme.brandOrange }}
-            />
-          </View>
-          <View style={[styles.divider, { backgroundColor: theme.divider }]} />
-          <View style={styles.menuRow}>
-            <View style={[styles.menuIconBox, { backgroundColor: theme.accentSoft }]}>
-              <QuickDropIcon name="flame" size={18} color={theme.brandOrange} filled />
-            </View>
-            <View style={styles.menuTextCol}>
-              <Text style={[styles.menuTitle, { color: theme.textPrimary }]}>
-                Flash Deal Drops
-              </Text>
-              <Text style={[styles.menuSub, { color: theme.textSecondary }]}>
-                Weekend discounts & restock alerts
-              </Text>
-            </View>
-            <Switch
-              value={notificationPrefs.dealAlerts}
-              onValueChange={() => toggleNotificationPref('dealAlerts')}
-              trackColor={{ false: theme.chipBorder, true: theme.brandOrange }}
-            />
-          </View>
+          {(
+            [
+              {
+                key: 'orderUpdates' as const,
+                icon: 'bell' as QuickDropIconName,
+                title: 'Live Order Alerts',
+                sub: 'Rider arrival & doorstep OTP notifications',
+                value: notificationPrefs.orderUpdates,
+              },
+              {
+                key: 'dealAlerts' as const,
+                icon: 'flame' as QuickDropIconName,
+                title: 'Flash Deal Drops',
+                sub: 'Weekend discounts & restock alerts',
+                value: notificationPrefs.dealAlerts,
+              },
+            ] as const
+          ).map((pref, idx) => (
+            <React.Fragment key={pref.key}>
+              {idx > 0 ? (
+                <View
+                  style={[styles.divider, { backgroundColor: theme.divider }]}
+                />
+              ) : null}
+              <View style={styles.menuRow}>
+                <View
+                  style={[
+                    styles.menuIconBox,
+                    { backgroundColor: theme.accentSoft },
+                  ]}>
+                  <QuickDropIcon
+                    name={pref.icon}
+                    size={18}
+                    color={theme.brandOrange}
+                    filled
+                  />
+                </View>
+                <View style={styles.menuTextCol}>
+                  <Text style={[styles.menuTitle, { color: theme.textPrimary }]}>
+                    {pref.title}
+                  </Text>
+                  <Text style={[styles.menuSub, { color: theme.textSecondary }]}>
+                    {pref.sub}
+                  </Text>
+                </View>
+                <Switch
+                  value={pref.value}
+                  onValueChange={() => toggleNotificationPref(pref.key)}
+                  trackColor={{
+                    false: theme.chipBorder,
+                    true: theme.brandOrange,
+                  }}
+                />
+              </View>
+            </React.Fragment>
+          ))}
         </View>
 
         {infoNote ? (
@@ -717,67 +682,6 @@ const styles = StyleSheet.create({
   editBtnText: {
     color: '#FFFFFF',
     fontSize: 12.5,
-    fontWeight: '800',
-  },
-  guestCard: {
-    borderRadius: 18,
-    borderWidth: 1.5,
-    padding: 16,
-    gap: 14,
-  },
-  guestCardTop: {
-    gap: 4,
-  },
-  guestBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginBottom: 2,
-  },
-  guestBadgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.7,
-  },
-  guestTitle: {
-    color: '#FFFFFF',
-    fontSize: 17,
-    fontWeight: '800',
-  },
-  guestSub: {
-    color: 'rgba(255, 255, 255, 0.78)',
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  guestActions: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  guestPrimaryBtn: {
-    flex: 1,
-    height: 42,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  guestPrimaryText: {
-    color: '#FFFFFF',
-    fontSize: 13.5,
-    fontWeight: '800',
-  },
-  guestSecondaryBtn: {
-    flex: 1,
-    height: 42,
-    borderRadius: 11,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.28)',
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  guestSecondaryText: {
-    color: '#FFFFFF',
-    fontSize: 13.5,
     fontWeight: '800',
   },
   sheet: {

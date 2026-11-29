@@ -1,0 +1,89 @@
+import React from 'react';
+import ReactTestRenderer from 'react-test-renderer';
+import { AppImage } from '../src/components/AppImage';
+import {
+  APP_CONSTANTS,
+  APP_RASTER_LOGOS,
+  APP_STRINGS,
+  APP_SVG_LOGOS,
+} from '../src/core/constants';
+import {
+  formatCountdown,
+  formatCurrency,
+  formatIndianPhone,
+  getInitials,
+  isValidDemoOtp,
+  isValidEmail,
+  isValidIndianMobile,
+  isValidReferralCode,
+} from '../src/core/utils';
+import { APP_THEME, DARK_APP_THEME, FOOD_APP_THEME } from '../src/theme';
+
+describe('Core Constants, Theme, Utils & Unified AppImage', () => {
+  test('exposes centralized constants, logos, strings, and theme tokens', () => {
+    expect(APP_CONSTANTS.APP_NAME).toBe('QuickDrop');
+    expect(APP_CONSTANTS.DEMO_OTP_CODE).toBe('1234');
+    expect(APP_STRINGS.brand.name).toBe('QuickDrop');
+    expect(Object.keys(APP_SVG_LOGOS)).toContain('logo');
+    expect(Object.keys(APP_RASTER_LOGOS)).toContain('appIconPng');
+    expect(APP_THEME.colors.brandOrange).toBe(FOOD_APP_THEME.brandOrange);
+    expect(DARK_APP_THEME.screenBg).not.toBe(FOOD_APP_THEME.screenBg);
+    expect(APP_THEME.spacing.lg).toBe(16);
+    expect(APP_THEME.radii.pill).toBe(999);
+  });
+
+  test('validates phone numbers, emails, OTPs, and formats display helpers', () => {
+    expect(isValidIndianMobile('98765 43210')).toBe(true);
+    expect(isValidIndianMobile('1234567890')).toBe(false);
+    expect(isValidEmail('rohan@quickdrop.in')).toBe(true);
+    expect(isValidEmail('invalid-email')).toBe(false);
+    expect(isValidDemoOtp('1234')).toBe(true);
+    expect(isValidDemoOtp('0000')).toBe(false);
+    expect(isValidReferralCode('quickref50')).toBe(true);
+    expect(formatIndianPhone('9876543210')).toBe('98765 43210');
+    expect(formatCurrency(149)).toBe('₹149');
+    expect(formatCountdown(3661)).toBe('01:01:01');
+    expect(getInitials('Aarav Mehta')).toBe('AM');
+  });
+
+  test('AppImage renders svgLogo, rasterLogo, product, illustration, icon, and URI fallback', () => {
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    ReactTestRenderer.act(() => {
+      renderer = ReactTestRenderer.create(
+        <>
+          <AppImage testID="img-svg" svgLogo="logo" size={28} />
+          <AppImage testID="img-raster" rasterLogo="appIconPng" size={32} rounded />
+          <AppImage
+            testID="img-product"
+            product={{ productId: 'prod-amul-milk', categoryId: 'dairy-bread' }}
+            size={48}
+          />
+          <AppImage testID="img-ill" illustration="emptyBasket" size={64} />
+          <AppImage
+            testID="img-icon"
+            icon={{ name: 'bolt', color: '#FC4C02', filled: true }}
+            size={20}
+          />
+          <AppImage
+            testID="img-remote"
+            source={{ uri: 'https://example.com/item.png' }}
+            size={40}
+            borderRadius={10}
+          />
+        </>,
+      );
+    });
+
+    const root = renderer.root;
+    expect(root.findByProps({ testID: 'img-svg' })).toBeTruthy();
+    expect(root.findByProps({ testID: 'img-raster' })).toBeTruthy();
+    expect(root.findByProps({ testID: 'img-product' })).toBeTruthy();
+    expect(root.findByProps({ testID: 'img-ill' })).toBeTruthy();
+    expect(root.findByProps({ testID: 'img-icon' })).toBeTruthy();
+    expect(root.findByProps({ testID: 'img-remote' })).toBeTruthy();
+
+    ReactTestRenderer.act(() => {
+      renderer.unmount();
+    });
+  });
+});
