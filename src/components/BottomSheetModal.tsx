@@ -6,7 +6,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { ThemePalette } from '../theme';
+import { ThemePalette, useResponsive } from '../theme';
 import { QuickDropIcon } from './svg/QuickDropIcons';
 
 export interface BottomSheetModalProps {
@@ -32,9 +32,11 @@ export function BottomSheetModal({
   theme,
   testID,
   closeTestID,
-  maxHeightPct = '85%',
+  maxHeightPct,
   children,
 }: BottomSheetModalProps) {
+  const r = useResponsive();
+
   return (
     <Modal
       visible={visible}
@@ -49,7 +51,8 @@ export function BottomSheetModal({
             styles.sheet,
             {
               backgroundColor: theme.screenBg,
-              maxHeight: maxHeightPct,
+              maxHeight: maxHeightPct ?? r.sheetMaxHeight,
+              maxWidth: r.sheetMaxWidth,
             },
           ]}>
           <View style={styles.header}>
@@ -81,8 +84,10 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     justifyContent: 'flex-end',
+    alignItems: 'center',
   },
   sheet: {
+    width: '100%',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingTop: 18,

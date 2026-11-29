@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { QuickDropIcon, QuickDropIconName } from './svg/QuickDropIcons';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette, useResponsive } from '../theme';
 import { MainTab } from '../types/commerce';
 
 interface BottomTabBarProps {
@@ -18,6 +18,7 @@ const TABS: { id: MainTab; label: string; icon: QuickDropIconName }[] = [
 ];
 
 export function BottomTabBar({ theme, bottomInset }: BottomTabBarProps) {
+  const r = useResponsive();
   const { activeTab, setActiveTab, orders, totals, setCartOpen } =
     useAppStore();
   const liveOrdersCount = orders.filter(
@@ -35,6 +36,7 @@ export function BottomTabBar({ theme, bottomInset }: BottomTabBarProps) {
           paddingBottom: Math.max(bottomInset, 8),
         },
       ]}>
+      <View style={[styles.innerRow, { maxWidth: r.tabBarMaxWidth }]}>
       {TABS.map(tab => {
         const isActive = activeTab === tab.id;
         return (
@@ -79,6 +81,7 @@ export function BottomTabBar({ theme, bottomInset }: BottomTabBarProps) {
                 styles.label,
                 isActive ? styles.labelActive : styles.labelInactive,
                 {
+                  fontSize: r.tabLabelFontSize,
                   color: isActive ? theme.brandOrange : theme.textSecondary,
                 },
               ]}>
@@ -122,6 +125,7 @@ export function BottomTabBar({ theme, bottomInset }: BottomTabBarProps) {
             styles.label,
             totals.itemCount > 0 ? styles.labelActive : styles.labelInactive,
             {
+              fontSize: r.tabLabelFontSize,
               color:
                 totals.itemCount > 0 ? theme.brandOrange : theme.textSecondary,
             },
@@ -129,20 +133,25 @@ export function BottomTabBar({ theme, bottomInset }: BottomTabBarProps) {
           Cart
         </Text>
       </Pressable>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flexDirection: 'row',
     borderTopWidth: 1,
     paddingTop: 0,
+    alignItems: 'center',
     shadowColor: '#18181B',
     shadowOffset: { width: 0, height: -2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 8,
+  },
+  innerRow: {
+    flexDirection: 'row',
+    width: '100%',
   },
   tabItem: {
     flex: 1,

@@ -3,7 +3,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { QuickDropIcon } from './svg/QuickDropIcons';
 import { PASS_PLAN_PRICE } from '../data/mockCatalog';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette, useResponsive } from '../theme';
 
 interface PassModalProps {
   theme: ThemePalette;
@@ -17,6 +17,7 @@ const BENEFITS = [
 ];
 
 export function PassModal({ theme }: PassModalProps) {
+  const r = useResponsive();
   const {
     isPassModalOpen,
     setPassModalOpen,
@@ -37,7 +38,10 @@ export function PassModal({ theme }: PassModalProps) {
         ]}>
         <View
           testID="pass-modal"
-          style={[styles.card, { backgroundColor: theme.screenBg }]}>
+          style={[
+            styles.card,
+            { backgroundColor: theme.screenBg, maxWidth: r.dialogMaxWidth },
+          ]}>
           <View
             style={[styles.heroBanner, { backgroundColor: theme.heroOrange }]}>
             <View style={styles.heroTop}>

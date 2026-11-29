@@ -4,13 +4,14 @@ import { QuickDropIcon } from './svg/QuickDropIcons';
 import { MysteryBoxSvg } from './svg/QuickDropIllustrations';
 import { DAILY_REWARDS } from '../data/mockCatalog';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette, useResponsive } from '../theme';
 
 interface RewardsModalProps {
   theme: ThemePalette;
 }
 
 export function RewardsModal({ theme }: RewardsModalProps) {
+  const r = useResponsive();
   const {
     isRewardsModalOpen,
     setRewardsModalOpen,
@@ -32,7 +33,10 @@ export function RewardsModal({ theme }: RewardsModalProps) {
         ]}>
         <View
           testID="rewards-modal"
-          style={[styles.card, { backgroundColor: theme.screenBg }]}>
+          style={[
+            styles.card,
+            { backgroundColor: theme.screenBg, maxWidth: r.dialogMaxWidth },
+          ]}>
           <View
             style={[styles.hero, { backgroundColor: theme.heroOrange }]}>
             <View style={styles.heroTop}>

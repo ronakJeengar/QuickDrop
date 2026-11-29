@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { QuickDropIcon } from './svg/QuickDropIcons';
 import { LiveMapBackdropSvg } from './svg/QuickDropIllustrations';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette, useResponsive } from '../theme';
 import { OrderStage } from '../types/commerce';
 
 interface LiveDeliveryMapProps {
@@ -45,6 +45,7 @@ export function LiveDeliveryMap({
   autoSimulate,
   onToggleAutoSimulate,
 }: LiveDeliveryMapProps) {
+  const r = useResponsive();
   const [canvasWidth, setCanvasWidth] = useState(320);
   const targetProgress = STAGE_PROGRESS[stage] ?? 0.1;
 
@@ -143,9 +144,9 @@ export function LiveDeliveryMap({
         },
       ]}>
       {/* Stylized Neighbourhood SVG Map Canvas */}
-      <View style={styles.canvas}>
+      <View style={[styles.canvas, { height: r.mapCanvasHeight }]}>
         <View pointerEvents="none" style={styles.mapSvgLayer}>
-          <LiveMapBackdropSvg width={canvasWidth} height={192} />
+          <LiveMapBackdropSvg width={canvasWidth} height={r.mapCanvasHeight} />
         </View>
         <View style={styles.parkLabelRow}>
           <QuickDropIcon name="tree" size={11} color="#15803D" filled />

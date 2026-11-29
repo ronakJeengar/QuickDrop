@@ -24,7 +24,7 @@ import {
 import { LAUNCH_HUBS } from '../data/mockCatalog';
 import { formatIndianPhoneInput } from '../services/quickDropApi';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme';
+import { ThemePalette, useResponsive } from '../theme';
 import { AppImage } from './AppImage';
 import { QuickDropIcon } from './svg/QuickDropIcons';
 
@@ -33,6 +33,7 @@ interface AuthModalProps {
 }
 
 export function AuthModal({ theme }: AuthModalProps) {
+  const r = useResponsive();
   const {
     isAuthModalOpen,
     setAuthModalOpen,
@@ -270,7 +271,14 @@ export function AuthModal({ theme }: AuthModalProps) {
         style={[styles.backdrop, { backgroundColor: theme.overlayBackdrop }]}>
         <View
           testID="auth-modal"
-          style={[styles.sheet, { backgroundColor: theme.screenBg }]}>
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: theme.screenBg,
+              maxWidth: r.sheetMaxWidth,
+              maxHeight: r.sheetMaxHeight,
+            },
+          ]}>
           {/* Branded Deep Obsidian & Orange Header */}
           <View
             style={[styles.heroBanner, { backgroundColor: theme.heroDeep }]}>
@@ -1069,8 +1077,10 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     justifyContent: 'flex-end',
+    alignItems: 'center',
   },
   sheet: {
+    width: '100%',
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
     overflow: 'hidden',

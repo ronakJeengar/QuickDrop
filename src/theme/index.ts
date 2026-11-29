@@ -4,6 +4,17 @@ import { TYPOGRAPHY } from './typography';
 
 export { DARK_APP_THEME, FOOD_APP_THEME } from './colors';
 export type { ThemePalette } from './colors';
+export {
+  computeResponsiveMetrics,
+  getDeviceClass,
+  getGridCardWidth,
+  RESPONSIVE_BREAKPOINTS,
+  useResponsive,
+} from './responsive';
+export type {
+  ResponsiveDeviceClass,
+  ResponsiveMetrics,
+} from './responsive';
 export { RADII, SHADOWS, SPACING } from './spacing';
 export { TYPOGRAPHY } from './typography';
 

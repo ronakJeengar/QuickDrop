@@ -1,7 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme';
+import { ThemePalette, useResponsive } from '../theme';
 import { AppImage } from './AppImage';
 import { BottomSheetModal } from './BottomSheetModal';
 import { ProductCard } from './ProductCard';
@@ -11,6 +11,7 @@ interface FavoritesModalProps {
 }
 
 export function FavoritesModal({ theme }: FavoritesModalProps) {
+  const r = useResponsive();
   const {
     isFavoritesModalOpen,
     setFavoritesModalOpen,
@@ -19,6 +20,7 @@ export function FavoritesModal({ theme }: FavoritesModalProps) {
   } = useAppStore();
 
   const savedProducts = products.filter(p => favoriteIds.includes(p.id));
+  const cardWidth = r.sheetGridCardWidth(32);
 
   return (
     <BottomSheetModal
@@ -44,9 +46,14 @@ export function FavoritesModal({ theme }: FavoritesModalProps) {
             </Text>
           </View>
         ) : (
-          <View style={styles.grid}>
+          <View style={[styles.grid, { gap: r.gridGap }]}>
             {savedProducts.map(product => (
-              <ProductCard key={product.id} product={product} theme={theme} />
+              <ProductCard
+                key={product.id}
+                product={product}
+                theme={theme}
+                width={cardWidth}
+              />
             ))}
           </View>
         )}
@@ -63,7 +70,7 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
   },
   emptyBox: {
     alignItems: 'center',

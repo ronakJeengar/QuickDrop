@@ -9,13 +9,14 @@ import {
 } from 'react-native';
 import { QuickDropIcon } from './svg/QuickDropIcons';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette, useResponsive } from '../theme';
 
 interface InvoiceModalProps {
   theme: ThemePalette;
 }
 
 export function InvoiceModal({ theme }: InvoiceModalProps) {
+  const r = useResponsive();
   const { invoiceOrder, setInvoiceOrder, showToast } = useAppStore();
 
   if (!invoiceOrder) {
@@ -38,7 +39,14 @@ export function InvoiceModal({ theme }: InvoiceModalProps) {
         ]}>
         <View
           testID="invoice-modal"
-          style={[styles.sheet, { backgroundColor: theme.screenBg }]}>
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: theme.screenBg,
+              maxWidth: r.sheetMaxWidth,
+              maxHeight: r.sheetMaxHeight,
+            },
+          ]}>
           <View style={styles.header}>
             <View style={styles.headerMeta}>
               <Text style={[styles.title, { color: theme.textPrimary }]}>
@@ -263,8 +271,10 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     justifyContent: 'flex-end',
+    alignItems: 'center',
   },
   sheet: {
+    width: '100%',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '86%',

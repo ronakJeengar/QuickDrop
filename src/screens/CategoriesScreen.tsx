@@ -14,7 +14,7 @@ import {
 } from '../components/svg/QuickDropIllustrations';
 import { catalogService } from '../services/quickDropApi';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette, useResponsive } from '../theme';
 import { SortOption } from '../types/commerce';
 
 interface CategoriesScreenProps {
@@ -39,6 +39,7 @@ const SORTS: { id: SortOption; label: string }[] = [
 ];
 
 export function CategoriesScreen({ theme, topInset }: CategoriesScreenProps) {
+  const r = useResponsive();
   const {
     categories,
     products,
@@ -108,11 +109,17 @@ export function CategoriesScreen({ theme, topInset }: CategoriesScreenProps) {
           {
             backgroundColor: theme.heroOrange,
             paddingTop: topInset + 10,
+            paddingHorizontal: r.pagePaddingX,
           },
         ]}>
-        <View style={styles.headerRow}>
+        <View
+          style={[
+            styles.headerRow,
+            styles.responsiveShell,
+            { maxWidth: r.pageMaxWidth },
+          ]}>
           <View style={styles.headerMeta}>
-            <Text numberOfLines={1} style={styles.headerTitle}>
+            <Text numberOfLines={1} style={[styles.headerTitle, { fontSize: r.fs(19) }]}>
               {activeCategory.name}
             </Text>
             <Text numberOfLines={1} style={styles.headerSub}>
@@ -152,13 +159,20 @@ export function CategoriesScreen({ theme, topInset }: CategoriesScreenProps) {
       </View>
 
       {/* Dual-Pane Split */}
-      <View style={styles.splitBody}>
+      <View
+        style={[
+          styles.splitBody,
+          styles.responsiveShell,
+          { maxWidth: r.pageMaxWidth },
+        ]}>
         {/* Left Rail */}
         <ScrollView
           showsVerticalScrollIndicator={false}
           style={[
             styles.leftRail,
             {
+              width: r.categoriesRailWidth,
+              maxWidth: r.categoriesRailWidth,
               backgroundColor: theme.surfaceAlt,
               borderRightColor: theme.divider,
             },
@@ -209,7 +223,10 @@ export function CategoriesScreen({ theme, topInset }: CategoriesScreenProps) {
         <ScrollView
           showsVerticalScrollIndicator={false}
           style={styles.rightPane}
-          contentContainerStyle={styles.rightContent}>
+          contentContainerStyle={[
+            styles.rightContent,
+            { padding: r.categoriesPanePadding },
+          ]}>
           <View
             style={[
               styles.paneSummaryBar,
@@ -373,12 +390,13 @@ export function CategoriesScreen({ theme, topInset }: CategoriesScreenProps) {
               </Pressable>
             </View>
           ) : (
-            <View style={styles.grid}>
+            <View style={[styles.grid, { gap: r.gridGap }]}>
               {filteredProducts.map(product => (
                 <ProductCard
                   key={product.id}
                   product={product}
                   theme={theme}
+                  width={r.categoriesCardWidth}
                 />
               ))}
             </View>
@@ -448,6 +466,10 @@ const styles = StyleSheet.create({
   headerCartBadgeText: {
     fontSize: 9.5,
     fontWeight: '800',
+  },
+  responsiveShell: {
+    width: '100%',
+    alignSelf: 'center',
   },
   splitBody: {
     flex: 1,
@@ -566,7 +588,7 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
   },
   emptyBox: {
     alignItems: 'center',

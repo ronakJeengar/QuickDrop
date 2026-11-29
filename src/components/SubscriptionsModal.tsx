@@ -11,13 +11,14 @@ import { ProductSvgArt } from './svg/ProductSvgArt';
 import { QuickDropIcon } from './svg/QuickDropIcons';
 import { EmptyStateSvg } from './svg/QuickDropIllustrations';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette, useResponsive } from '../theme';
 
 interface SubscriptionsModalProps {
   theme: ThemePalette;
 }
 
 export function SubscriptionsModal({ theme }: SubscriptionsModalProps) {
+  const r = useResponsive();
   const {
     isSubscriptionsModalOpen,
     setSubscriptionsModalOpen,
@@ -40,7 +41,14 @@ export function SubscriptionsModal({ theme }: SubscriptionsModalProps) {
         ]}>
         <View
           testID="subscriptions-modal"
-          style={[styles.sheet, { backgroundColor: theme.screenBg }]}>
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: theme.screenBg,
+              maxWidth: r.sheetMaxWidth,
+              maxHeight: r.sheetMaxHeight,
+            },
+          ]}>
           <View style={styles.header}>
             <View style={styles.headerMeta}>
               <Text style={[styles.title, { color: theme.textPrimary }]}>
@@ -194,8 +202,10 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     justifyContent: 'flex-end',
+    alignItems: 'center',
   },
   sheet: {
+    width: '100%',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '84%',

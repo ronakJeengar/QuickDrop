@@ -23,7 +23,7 @@ import {
 } from '../data/mockCatalog';
 import { findBestCoupon } from '../services/quickDropApi';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette, useResponsive } from '../theme';
 
 interface CartScreenProps {
   theme: ThemePalette;
@@ -36,6 +36,7 @@ export function CartScreen({
   topInset,
   bottomInset,
 }: CartScreenProps) {
+  const r = useResponsive();
   const {
     isCartOpen,
     setCartOpen,
@@ -103,9 +104,15 @@ export function CartScreen({
             {
               backgroundColor: theme.heroOrange,
               paddingTop: topInset + 10,
+              paddingHorizontal: r.pagePaddingX,
             },
           ]}>
-          <View style={styles.headerRow}>
+          <View
+            style={[
+              styles.headerRow,
+              styles.responsiveShell,
+              { maxWidth: r.narrowMaxWidth },
+            ]}>
             <Pressable
               testID="close-cart-btn"
               onPress={() => setCartOpen(false)}
@@ -163,7 +170,11 @@ export function CartScreen({
           <>
             <ScrollView
               showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.scrollBody}>
+              contentContainerStyle={[
+                styles.scrollBody,
+                styles.responsiveShell,
+                { maxWidth: r.narrowMaxWidth, paddingHorizontal: r.pagePaddingX },
+              ]}>
               {!user.isLoggedIn ? (
                 <AuthPromptCard
                   theme={theme}
@@ -516,7 +527,7 @@ export function CartScreen({
                         key={product.id}
                         product={product}
                         theme={theme}
-                        width={148}
+                        width={r.compactRailCardWidth}
                       />
                     ))}
                   </ScrollView>
@@ -1239,9 +1250,11 @@ export function CartScreen({
                 {
                   backgroundColor: theme.screenBg,
                   borderTopColor: theme.divider,
+                  paddingHorizontal: r.pagePaddingX,
                   paddingBottom: Math.max(bottomInset, 12),
                 },
               ]}>
+              <View style={[styles.responsiveShell, { maxWidth: r.narrowMaxWidth }]}>
               <Pressable
                 onPress={() => setAddressModalOpen(true)}
                 style={styles.addrBar}>
@@ -1310,6 +1323,7 @@ export function CartScreen({
                   />
                 </Pressable>
               </View>
+              </View>
             </View>
           </>
         )}
@@ -1321,6 +1335,10 @@ export function CartScreen({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  responsiveShell: {
+    width: '100%',
+    alignSelf: 'center',
   },
   header: {
     paddingHorizontal: 14,

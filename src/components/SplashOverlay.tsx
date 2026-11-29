@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { APP_CONSTANTS, APP_STRINGS } from '../core/constants';
-import { ThemePalette } from '../theme';
+import { ThemePalette, useResponsive } from '../theme';
 import { AppImage } from './AppImage';
 
 interface SplashOverlayProps {
@@ -9,6 +9,7 @@ interface SplashOverlayProps {
 }
 
 export function SplashOverlay({ theme }: SplashOverlayProps) {
+  const r = useResponsive();
   const [done, setDone] = useState(false);
   const opacity = useRef(new Animated.Value(1)).current;
   const scale = useRef(new Animated.Value(0.94)).current;
@@ -66,8 +67,28 @@ export function SplashOverlay({ theme }: SplashOverlayProps) {
           opacity,
         },
       ]}>
-      <View pointerEvents="none" style={styles.ringLarge} />
-      <View pointerEvents="none" style={styles.ringSmall} />
+      <View
+        pointerEvents="none"
+        style={[
+          styles.ringLarge,
+          {
+            width: r.splashRingLarge,
+            height: r.splashRingLarge,
+            borderRadius: r.splashRingLarge / 2,
+          },
+        ]}
+      />
+      <View
+        pointerEvents="none"
+        style={[
+          styles.ringSmall,
+          {
+            width: r.splashRingSmall,
+            height: r.splashRingSmall,
+            borderRadius: r.splashRingSmall / 2,
+          },
+        ]}
+      />
       <Animated.View style={[styles.centerGroup, { transform: [{ scale }] }]}>
         <View style={styles.logoWrap}>
           <AppImage illustration="brandMarkWhite" size={92} />

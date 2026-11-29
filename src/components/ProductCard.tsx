@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { APP_STRINGS } from '../core/constants';
-import { ThemePalette } from '../theme';
+import { ThemePalette, useResponsive } from '../theme';
 import { Product } from '../types/commerce';
 import { useAppStore } from '../store/AppStore';
 import { AppImage } from './AppImage';
@@ -18,6 +18,7 @@ export const ProductCard = React.memo(function ProductCardInner({
   theme,
   width,
 }: ProductCardProps) {
+  const r = useResponsive();
   const {
     getItemQuantity,
     addToCart,
@@ -59,7 +60,8 @@ export const ProductCard = React.memo(function ProductCardInner({
         {
           backgroundColor: theme.cardBg,
           borderColor: theme.divider,
-          width: width ?? '48.5%',
+          width: width ?? r.productCardWidth,
+          padding: r.isCompact ? 8 : 9,
         },
         pressed && styles.pressedCard,
       ]}>
@@ -68,7 +70,10 @@ export const ProductCard = React.memo(function ProductCardInner({
         <View
           style={[
             styles.imageBox,
-            { backgroundColor: theme.surfaceAlt },
+            {
+              backgroundColor: theme.surfaceAlt,
+              height: r.productCardImageHeight,
+            },
             isOutOfStock && styles.imageOutOfStock,
           ]}>
           <View

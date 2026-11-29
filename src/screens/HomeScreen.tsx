@@ -22,7 +22,7 @@ import { APP_CONSTANTS, APP_STRINGS } from '../core/constants';
 import { formatCountdown, getInitials } from '../core/utils';
 import { COMBO_BUNDLES } from '../data/mockCatalog';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme';
+import { ThemePalette, useResponsive } from '../theme';
 
 interface HomeScreenProps {
   theme: ThemePalette;
@@ -82,6 +82,7 @@ const FlashDealCountdown = React.memo(function FlashDealCountdownInner({
 });
 
 export function HomeScreen({ theme, topInset }: HomeScreenProps) {
+  const r = useResponsive();
   const {
     categories,
     banners,
@@ -197,11 +198,13 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
           {
             backgroundColor: theme.heroOrange,
             paddingTop: topInset + 10,
+            paddingHorizontal: r.pagePaddingX,
           },
         ]}>
         <View pointerEvents="none" style={styles.heroGlowCircle} />
         <View pointerEvents="none" style={styles.heroGlowCircleSmall} />
 
+        <View style={[styles.responsiveContainer, { maxWidth: r.pageMaxWidth }]}>
         {/* Brand & ETA Bar */}
         <View style={styles.topBar}>
           <View style={styles.brandLeft}>
@@ -210,7 +213,9 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
             </View>
             <View style={styles.brandTextWrap}>
               <View style={styles.brandTitleRow}>
-                <Text style={styles.brandName}>{APP_STRINGS.brand.name}</Text>
+                <Text style={[styles.brandName, { fontSize: r.fs(18) }]}>
+                  {APP_STRINGS.brand.name}
+                </Text>
                 <View
                   style={[
                     styles.etaBadge,
@@ -377,10 +382,12 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
             </Text>
           </View>
         </View>
+        </View>
       </View>
 
       {/* Rounded White Sheet Body */}
       <View style={[styles.sheetBody, { backgroundColor: theme.screenBg }]}>
+        <View style={[styles.responsiveContainer, { maxWidth: r.pageMaxWidth }]}>
         {!user.isLoggedIn ? (
           <AuthPromptCard
             theme={theme}
@@ -512,7 +519,10 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
               onPress={() => openCategory(banner.categoryId)}
               style={[
                 styles.bannerCard,
-                { backgroundColor: banner.accentBg },
+                {
+                  backgroundColor: banner.accentBg,
+                  width: r.bannerCardWidth,
+                },
               ]}>
               <View pointerEvents="none" style={styles.bannerGlow} />
               <View style={styles.bannerTextCol}>
@@ -572,7 +582,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
               key={cat.id}
               testID={`home-cat-${cat.id}`}
               onPress={() => openCategory(cat.id)}
-              style={styles.catTile}>
+              style={[styles.catTile, { width: r.homeCategoryTileWidthPct }]}>
               <View
                 style={[styles.catIconBox, { backgroundColor: cat.tintBg }]}>
                 <CategorySvgIcon categoryId={cat.id} size={40} />
@@ -656,7 +666,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
               key={product.id}
               product={product}
               theme={theme}
-              width={156}
+              width={r.railCardWidth}
             />
           ))}
         </ScrollView>
@@ -667,7 +677,11 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
             Explore QuickDrop Stores
           </Text>
         </View>
-        <View style={styles.storesGrid}>
+        <View
+          style={[
+            styles.storesGrid,
+            { gap: r.gridGap, paddingHorizontal: r.pagePaddingX },
+          ]}>
           {collections.map(store => (
             <Pressable
               key={store.id}
@@ -677,6 +691,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
                 {
                   backgroundColor: store.tintBg,
                   borderColor: theme.divider,
+                  width: r.storeCardWidth,
                 },
               ]}>
               <View style={styles.storeTop}>
@@ -734,6 +749,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
                 {
                   backgroundColor: combo.tintBg,
                   borderColor: theme.divider,
+                  width: r.comboCardWidth,
                 },
               ]}>
               <View style={styles.comboTop}>
@@ -796,7 +812,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
               key={product.id}
               product={product}
               theme={theme}
-              width={156}
+              width={r.railCardWidth}
             />
           ))}
         </ScrollView>
@@ -816,7 +832,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
               key={product.id}
               product={product}
               theme={theme}
-              width={156}
+              width={r.railCardWidth}
             />
           ))}
         </ScrollView>
@@ -907,12 +923,17 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
         </ScrollView>
 
         {quickPickProducts.length > 0 ? (
-          <View style={styles.quickPickGrid}>
+          <View
+            style={[
+              styles.quickPickGrid,
+              { gap: r.gridGap, paddingHorizontal: r.pagePaddingX },
+            ]}>
             {quickPickProducts.map(product => (
               <ProductCard
                 key={product.id}
                 product={product}
                 theme={theme}
+                width={r.productCardWidth}
               />
             ))}
           </View>
@@ -978,7 +999,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
                   key={product.id}
                   product={product}
                   theme={theme}
-                  width={156}
+                  width={r.railCardWidth}
                 />
               ))}
             </ScrollView>
@@ -1010,6 +1031,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
             14 riders active nearby · Avg pack time 1m 40s · Cold-chain 4°C
           </Text>
         </View>
+        </View>
       </View>
     </ScrollView>
   );
@@ -1018,6 +1040,10 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
 const styles = StyleSheet.create({
   scrollContent: {
     paddingBottom: 28,
+  },
+  responsiveContainer: {
+    width: '100%',
+    alignSelf: 'center',
   },
   heroHeader: {
     paddingHorizontal: 16,
@@ -1544,7 +1570,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     paddingHorizontal: 16,
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
     rowGap: 10,
   },
   storeCard: {
@@ -1651,7 +1677,7 @@ const styles = StyleSheet.create({
   quickPickGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
     paddingHorizontal: 16,
   },
   rewardBanner: {

@@ -29,7 +29,12 @@ import {
   isValidIndianMobile,
   isValidReferralCode,
 } from '../src/core/utils';
-import { APP_THEME, DARK_APP_THEME, FOOD_APP_THEME } from '../src/theme';
+import {
+  APP_THEME,
+  computeResponsiveMetrics,
+  DARK_APP_THEME,
+  FOOD_APP_THEME,
+} from '../src/theme';
 
 describe('Core Constants, Theme, Utils & Unified AppImage', () => {
   test('exposes centralized constants, logos, strings, and theme tokens', () => {
@@ -166,5 +171,45 @@ describe('Core Constants, Theme, Utils & Unified AppImage', () => {
     await ReactTestRenderer.act(() => {
       renderer.unmount();
     });
+  });
+
+  test('computeResponsiveMetrics adapts across compact iPhone SE, standard phone, Surface Duo, and tablets', () => {
+    const se = computeResponsiveMetrics(320, 568);
+    expect(se.deviceClass).toBe('compact');
+    expect(se.isCompact).toBe(true);
+    expect(se.homeCategoryColumns).toBe(4);
+    expect(se.productGridColumns).toBe(2);
+    expect(se.categoriesColumns).toBe(2);
+    expect(se.categoriesCardWidth * 2 + se.gridGap).toBeLessThanOrEqual(
+      se.width - se.categoriesRailWidth,
+    );
+
+    const iphone = computeResponsiveMetrics(390, 844);
+    expect(iphone.deviceClass).toBe('phone');
+    expect(iphone.productGridColumns).toBe(2);
+    expect(iphone.storeColumns).toBe(2);
+    expect(iphone.pageMaxWidth).toBe(390);
+
+    const duo = computeResponsiveMetrics(540, 720);
+    expect(duo.deviceClass).toBe('duo');
+    expect(duo.isTabletOrDuo).toBe(true);
+    expect(duo.homeCategoryColumns).toBe(6);
+    expect(duo.productGridColumns).toBe(3);
+    expect(duo.storeColumns).toBe(3);
+
+    const ipadPortrait = computeResponsiveMetrics(768, 1024);
+    expect(ipadPortrait.deviceClass).toBe('tablet');
+    expect(ipadPortrait.isTablet).toBe(true);
+    expect(ipadPortrait.pageMaxWidth).toBe(768);
+    expect(ipadPortrait.narrowMaxWidth).toBe(680);
+    expect(ipadPortrait.sheetMaxWidth).toBe(560);
+
+    const ipadProLandscape = computeResponsiveMetrics(1194, 834);
+    expect(ipadProLandscape.deviceClass).toBe('largeTablet');
+    expect(ipadProLandscape.isLandscape).toBe(true);
+    expect(ipadProLandscape.productGridColumns).toBe(4);
+    expect(ipadProLandscape.storeColumns).toBe(4);
+    expect(ipadProLandscape.categoriesColumns).toBe(4);
+    expect(ipadProLandscape.pageMaxWidth).toBe(980);
   });
 });

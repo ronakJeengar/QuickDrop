@@ -11,7 +11,7 @@ import { ProductSvgArt } from '../components/svg/ProductSvgArt';
 import { QuickDropIcon } from '../components/svg/QuickDropIcons';
 import { APP_STRINGS } from '../core/constants';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme';
+import { ThemePalette, useResponsive } from '../theme';
 
 interface OrdersScreenProps {
   theme: ThemePalette;
@@ -21,6 +21,7 @@ interface OrdersScreenProps {
 type OrderFilter = 'all' | 'live' | 'delivered' | 'cancelled';
 
 export function OrdersScreen({ theme, topInset }: OrdersScreenProps) {
+  const r = useResponsive();
   const {
     orders,
     reorderOrder,
@@ -73,10 +74,15 @@ export function OrdersScreen({ theme, topInset }: OrdersScreenProps) {
           {
             backgroundColor: theme.heroOrange,
             paddingTop: topInset + 10,
+            paddingHorizontal: r.pagePaddingX,
           },
         ]}>
-        <Text style={styles.headerTitle}>{APP_STRINGS.orders.title}</Text>
-        <Text style={styles.headerSub}>{APP_STRINGS.orders.subtitle}</Text>
+        <View style={[styles.responsiveShell, { maxWidth: r.narrowMaxWidth }]}>
+          <Text style={[styles.headerTitle, { fontSize: r.fs(20) }]}>
+            {APP_STRINGS.orders.title}
+          </Text>
+          <Text style={styles.headerSub}>{APP_STRINGS.orders.subtitle}</Text>
+        </View>
       </View>
 
       {orders.length > 0 ? (
@@ -90,7 +96,11 @@ export function OrdersScreen({ theme, topInset }: OrdersScreenProps) {
               borderBottomColor: theme.divider,
             },
           ]}
-          contentContainerStyle={styles.filterBarContent}>
+          contentContainerStyle={[
+            styles.filterBarContent,
+            styles.responsiveShell,
+            { maxWidth: r.narrowMaxWidth, paddingHorizontal: r.pagePaddingX },
+          ]}>
           {filterTabs.map(tab => {
             const active = filter === tab.id;
             return (
@@ -128,7 +138,11 @@ export function OrdersScreen({ theme, topInset }: OrdersScreenProps) {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.list}>
+        contentContainerStyle={[
+          styles.list,
+          styles.responsiveShell,
+          { maxWidth: r.narrowMaxWidth, paddingHorizontal: r.pagePaddingX },
+        ]}>
         {filteredOrders.length === 0 ? (
           <View style={styles.emptyBox}>
             <View style={styles.emptySvgWrap}>
@@ -440,6 +454,10 @@ export function OrdersScreen({ theme, topInset }: OrdersScreenProps) {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  responsiveShell: {
+    width: '100%',
+    alignSelf: 'center',
   },
   header: {
     paddingHorizontal: 16,

@@ -18,7 +18,7 @@ import {
 import { TRENDING_SEARCHES } from '../data/mockCatalog';
 import { catalogService } from '../services/quickDropApi';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette, useResponsive } from '../theme';
 import { SortOption } from '../types/commerce';
 
 const SEARCH_SORTS: { id: SortOption; label: string }[] = [
@@ -39,6 +39,7 @@ export function SearchScreen({
   topInset,
   bottomInset,
 }: SearchScreenProps) {
+  const r = useResponsive();
   const {
     isSearchOpen,
     setSearchOpen,
@@ -80,9 +81,15 @@ export function SearchScreen({
             {
               backgroundColor: theme.heroOrange,
               paddingTop: topInset + 10,
+              paddingHorizontal: r.pagePaddingX,
             },
           ]}>
-          <View style={styles.searchBarRow}>
+          <View
+            style={[
+              styles.searchBarRow,
+              styles.responsiveShell,
+              { maxWidth: r.pageMaxWidth },
+            ]}>
             <Pressable
               testID="search-back-btn"
               onPress={() => setSearchOpen(false)}
@@ -135,7 +142,11 @@ export function SearchScreen({
         <ScrollView
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.body}>
+          contentContainerStyle={[
+            styles.body,
+            styles.responsiveShell,
+            { maxWidth: r.pageMaxWidth, paddingHorizontal: r.pagePaddingX },
+          ]}>
           {searchQuery.trim().length === 0 ? (
             <>
               {recentSearches.length > 0 ? (
@@ -326,12 +337,13 @@ export function SearchScreen({
               </Text>
             </View>
           ) : (
-            <View style={styles.grid}>
+            <View style={[styles.grid, { gap: r.gridGap }]}>
               {results.map(product => (
                 <ProductCard
                   key={product.id}
                   product={product}
                   theme={theme}
+                  width={r.productCardWidth}
                 />
               ))}
             </View>
@@ -448,10 +460,14 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     marginBottom: 12,
   },
+  responsiveShell: {
+    width: '100%',
+    alignSelf: 'center',
+  },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
   },
   emptyBox: {
     alignItems: 'center',

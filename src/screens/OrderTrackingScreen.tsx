@@ -18,7 +18,7 @@ import {
   TIP_AMOUNTS,
 } from '../data/mockCatalog';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette, useResponsive } from '../theme';
 import { OrderStage } from '../types/commerce';
 
 interface OrderTrackingScreenProps {
@@ -60,6 +60,7 @@ export function OrderTrackingScreen({
   topInset,
   bottomInset,
 }: OrderTrackingScreenProps) {
+  const r = useResponsive();
   const {
     activeTrackingOrder,
     setActiveTrackingOrderId,
@@ -158,8 +159,10 @@ export function OrderTrackingScreen({
             {
               backgroundColor: theme.heroOrange,
               paddingTop: topInset + 10,
+              paddingHorizontal: r.pagePaddingX,
             },
           ]}>
+          <View style={[styles.responsiveShell, { maxWidth: r.narrowMaxWidth }]}>
           <View style={styles.topRow}>
             <Pressable
               testID="close-tracking-btn"
@@ -200,7 +203,7 @@ export function OrderTrackingScreen({
             </View>
           </View>
 
-          <Text style={styles.etaHeadline}>
+          <Text style={[styles.etaHeadline, { fontSize: r.fs(24) }]}>
             {isCancelled
               ? 'Order Cancelled'
               : isDelivered
@@ -212,6 +215,7 @@ export function OrderTrackingScreen({
               ? activeTrackingOrder.cancelReason ?? 'Refund processed if prepaid'
               : STAGES[currentIdx]?.subtitle ?? 'Preparing your order'}
           </Text>
+          </View>
         </View>
 
         <ScrollView
@@ -219,7 +223,12 @@ export function OrderTrackingScreen({
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[
             styles.body,
-            { paddingBottom: Math.max(bottomInset, 16) + 16 },
+            styles.responsiveShell,
+            {
+              maxWidth: r.narrowMaxWidth,
+              paddingHorizontal: r.pagePaddingX,
+              paddingBottom: Math.max(bottomInset, 16) + 16,
+            },
           ]}>
           {/* Animated Live Delivery Map */}
           <LiveDeliveryMap
@@ -791,6 +800,10 @@ export function OrderTrackingScreen({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  responsiveShell: {
+    width: '100%',
+    alignSelf: 'center',
   },
   hero: {
     paddingHorizontal: 16,

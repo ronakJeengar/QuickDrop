@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { APP_STRINGS } from '../core/constants';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme';
+import { ThemePalette, useResponsive } from '../theme';
 import { AppImage } from './AppImage';
 import { QuickDropIcon } from './svg/QuickDropIcons';
 
@@ -11,6 +11,7 @@ interface FloatingCartBarProps {
 }
 
 export function FloatingCartBar({ theme }: FloatingCartBarProps) {
+  const r = useResponsive();
   const { totals, setCartOpen, cartItems, products } = useAppStore();
 
   if (totals.itemCount === 0) {
@@ -23,7 +24,14 @@ export function FloatingCartBar({ theme }: FloatingCartBarProps) {
     .filter((p): p is NonNullable<typeof p> => Boolean(p));
 
   return (
-    <View style={styles.wrapper}>
+    <View
+      style={[
+        styles.wrapper,
+        {
+          paddingHorizontal: Math.max(10, r.pagePaddingX - 2),
+          maxWidth: r.floatingBarMaxWidth,
+        },
+      ]}>
       <Pressable
         testID="floating-cart-bar"
         onPress={() => setCartOpen(true)}
@@ -98,6 +106,8 @@ const styles = StyleSheet.create({
   wrapper: {
     paddingHorizontal: 14,
     paddingBottom: 8,
+    width: '100%',
+    alignSelf: 'center',
   },
   bar: {
     borderRadius: 16,

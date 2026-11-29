@@ -13,7 +13,7 @@ import { APP_STRINGS } from '../core/constants';
 import { getInitials } from '../core/utils';
 import { formatIndianPhoneInput } from '../services/quickDropApi';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme';
+import { ThemePalette, useResponsive } from '../theme';
 
 interface AccountLinkRow {
   id: string;
@@ -47,6 +47,7 @@ interface AccountScreenProps {
 }
 
 export function AccountScreen({ theme, topInset }: AccountScreenProps) {
+  const r = useResponsive();
   const {
     user,
     orders,
@@ -98,11 +99,17 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
           {
             backgroundColor: theme.heroOrange,
             paddingTop: topInset + 14,
+            paddingHorizontal: r.pagePaddingX,
           },
         ]}>
         <View pointerEvents="none" style={styles.heroGlow} />
         <View pointerEvents="none" style={styles.heroGlowLeft} />
-        <View style={styles.profileRow}>
+        <View
+          style={[
+            styles.profileRow,
+            styles.responsiveShell,
+            { maxWidth: r.narrowMaxWidth },
+          ]}>
           <View style={styles.profileIdentity}>
             <View style={styles.avatarRing}>
               <Text style={styles.avatarMonogram}>
@@ -161,7 +168,15 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
       </View>
 
       {/* White Rounded Sheet */}
-      <View style={[styles.sheet, { backgroundColor: theme.surfaceAlt }]}>
+      <View
+        style={[
+          styles.sheet,
+          {
+            backgroundColor: theme.surfaceAlt,
+            paddingHorizontal: r.pagePaddingX,
+          },
+        ]}>
+        <View style={[styles.sheetInner, { maxWidth: r.narrowMaxWidth }]}>
         {!user.isLoggedIn ? (
           <AuthPromptCard
             theme={theme}
@@ -601,6 +616,7 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
             </Text>
           </Pressable>
         ) : null}
+        </View>
       </View>
     </ScrollView>
   );
@@ -609,6 +625,15 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
 const styles = StyleSheet.create({
   scrollContent: {
     paddingBottom: 32,
+  },
+  responsiveShell: {
+    width: '100%',
+    alignSelf: 'center',
+  },
+  sheetInner: {
+    width: '100%',
+    alignSelf: 'center',
+    gap: 14,
   },
   hero: {
     paddingHorizontal: 18,

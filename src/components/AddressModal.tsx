@@ -11,7 +11,7 @@ import {
 import { QuickDropIcon } from './svg/QuickDropIcons';
 import { LAUNCH_HUBS } from '../data/mockCatalog';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette, useResponsive } from '../theme';
 import { AddressLabel } from '../types/commerce';
 
 interface AddressModalProps {
@@ -21,6 +21,7 @@ interface AddressModalProps {
 const LABELS: AddressLabel[] = ['Home', 'Work', 'Other'];
 
 export function AddressModal({ theme }: AddressModalProps) {
+  const r = useResponsive();
   const {
     isAddressModalOpen,
     setAddressModalOpen,
@@ -68,7 +69,14 @@ export function AddressModal({ theme }: AddressModalProps) {
         ]}>
         <View
           testID="address-modal"
-          style={[styles.sheet, { backgroundColor: theme.screenBg }]}>
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: theme.screenBg,
+              maxWidth: r.sheetMaxWidth,
+              maxHeight: r.sheetMaxHeight,
+            },
+          ]}>
           <View style={styles.header}>
             <View style={styles.headerMeta}>
               <Text style={[styles.title, { color: theme.textPrimary }]}>
@@ -422,8 +430,10 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     justifyContent: 'flex-end',
+    alignItems: 'center',
   },
   sheet: {
+    width: '100%',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '85%',

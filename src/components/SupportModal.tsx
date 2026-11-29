@@ -11,13 +11,14 @@ import {
 import { QuickDropIcon } from './svg/QuickDropIcons';
 import { FAQ_ITEMS, SUPPORT_ISSUES } from '../data/mockCatalog';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette, useResponsive } from '../theme';
 
 interface SupportModalProps {
   theme: ThemePalette;
 }
 
 export function SupportModal({ theme }: SupportModalProps) {
+  const r = useResponsive();
   const {
     isSupportModalOpen,
     setSupportModalOpen,
@@ -54,7 +55,14 @@ export function SupportModal({ theme }: SupportModalProps) {
         ]}>
         <View
           testID="support-modal"
-          style={[styles.sheet, { backgroundColor: theme.screenBg }]}>
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: theme.screenBg,
+              maxWidth: r.sheetMaxWidth,
+              maxHeight: r.sheetMaxHeight,
+            },
+          ]}>
           <View style={styles.header}>
             <View style={styles.headerMeta}>
               <Text style={[styles.title, { color: theme.textPrimary }]}>
@@ -285,8 +293,10 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     justifyContent: 'flex-end',
+    alignItems: 'center',
   },
   sheet: {
+    width: '100%',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '88%',

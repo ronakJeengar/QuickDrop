@@ -11,13 +11,14 @@ import { ProductCard } from './ProductCard';
 import { ProductSvgArt } from './svg/ProductSvgArt';
 import { QuickDropIcon } from './svg/QuickDropIcons';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette, useResponsive } from '../theme';
 
 interface ProductDetailModalProps {
   theme: ThemePalette;
 }
 
 export function ProductDetailModal({ theme }: ProductDetailModalProps) {
+  const r = useResponsive();
   const {
     detailProduct,
     setDetailProduct,
@@ -102,7 +103,14 @@ export function ProductDetailModal({ theme }: ProductDetailModalProps) {
         ]}>
         <View
           testID="product-detail-modal"
-          style={[styles.sheet, { backgroundColor: theme.screenBg }]}>
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: theme.screenBg,
+              maxWidth: r.sheetMaxWidth,
+              maxHeight: r.sheetMaxHeight,
+            },
+          ]}>
           {/* Top Bar */}
           <View style={styles.topRow}>
             <View
@@ -153,12 +161,15 @@ export function ProductDetailModal({ theme }: ProductDetailModalProps) {
             <View
               style={[
                 styles.heroVisual,
-                { backgroundColor: theme.surfaceAlt },
+                {
+                  backgroundColor: theme.surfaceAlt,
+                  height: r.detailHeroHeight,
+                },
               ]}>
               <ProductSvgArt
                 productId={detailProduct.id}
                 categoryId={detailProduct.categoryId}
-                size={104}
+                size={r.detailHeroArtSize}
               />
               {discountPct > 0 ? (
                 <View
@@ -389,7 +400,7 @@ export function ProductDetailModal({ theme }: ProductDetailModalProps) {
                       key={item.id}
                       product={item}
                       theme={theme}
-                      width={148}
+                      width={r.compactRailCardWidth}
                     />
                   ))}
                 </ScrollView>
@@ -592,8 +603,10 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     justifyContent: 'flex-end',
+    alignItems: 'center',
   },
   sheet: {
+    width: '100%',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '86%',

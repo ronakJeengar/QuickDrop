@@ -11,13 +11,14 @@ import {
 import { QuickDropIcon } from './svg/QuickDropIcons';
 import { computeCouponDiscount } from '../services/quickDropApi';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette, useResponsive } from '../theme';
 
 interface CouponModalProps {
   theme: ThemePalette;
 }
 
 export function CouponModal({ theme }: CouponModalProps) {
+  const r = useResponsive();
   const {
     isCouponModalOpen,
     setCouponModalOpen,
@@ -60,7 +61,14 @@ export function CouponModal({ theme }: CouponModalProps) {
         ]}>
         <View
           testID="coupon-modal"
-          style={[styles.sheet, { backgroundColor: theme.screenBg }]}>
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: theme.screenBg,
+              maxWidth: r.sheetMaxWidth,
+              maxHeight: r.sheetMaxHeight,
+            },
+          ]}>
           <View style={styles.header}>
             <Text style={[styles.title, { color: theme.textPrimary }]}>
               Coupons & Offers
@@ -201,8 +209,10 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     justifyContent: 'flex-end',
+    alignItems: 'center',
   },
   sheet: {
+    width: '100%',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '80%',

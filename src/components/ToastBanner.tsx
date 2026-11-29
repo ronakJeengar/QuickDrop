@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useToastMessage } from '../presentation/state';
-import { ThemePalette } from '../theme';
+import { ThemePalette, useResponsive } from '../theme';
 import { QuickDropIcon } from './svg/QuickDropIcons';
 
 interface ToastBannerProps {
@@ -13,6 +13,7 @@ export const ToastBanner = React.memo(function ToastBannerInner({
   theme,
   topInset,
 }: ToastBannerProps) {
+  const r = useResponsive();
   const toastMessage = useToastMessage();
 
   if (!toastMessage) {
@@ -23,7 +24,10 @@ export const ToastBanner = React.memo(function ToastBannerInner({
     <View
       pointerEvents="none"
       testID="toast-banner"
-      style={[styles.container, { top: topInset + 12 }]}>
+      style={[
+        styles.container,
+        { top: topInset + 12, maxWidth: r.narrowMaxWidth },
+      ]}>
       <View style={[styles.pill, { backgroundColor: theme.brandDeep }]}>
         <QuickDropIcon
           name="check"
@@ -42,6 +46,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 16,
     right: 16,
+    alignSelf: 'center',
     zIndex: 60,
     alignItems: 'center',
   },
