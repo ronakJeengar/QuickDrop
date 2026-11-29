@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { AppContainer } from '../../core/di/container';
 import { Product } from '../../domain/entities/commerce';
 
@@ -28,6 +28,12 @@ export function useCatalogState(
   ]);
   const [notifyMeIds, setNotifyMeIds] = useState<string[]>([]);
 
+  const productById = useMemo(
+    () => new Map(products.map(p => [p.id, p])),
+    [products],
+  );
+  const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
+
   const addRecentSearch = (term: string) => {
     const clean = term.trim();
     if (!clean) {
@@ -52,15 +58,21 @@ export function useCatalogState(
     );
   };
 
-  const toggleFavorite = (productId: string) => {
-    const already = favoriteIds.includes(productId);
-    setFavoriteIds(prev =>
-      already ? prev.filter(id => id !== productId) : [productId, ...prev],
-    );
-    showToast(already ? 'Removed from Saved Items' : 'Saved to Favourites');
-  };
+  const toggleFavorite = useCallback(
+    (productId: string) => {
+      const already = favoriteSet.has(productId);
+      setFavoriteIds(prev =>
+        already ? prev.filter(id => id !== productId) : [productId, ...prev],
+      );
+      showToast(already ? 'Removed from Saved Items' : 'Saved to Favourites');
+    },
+    [favoriteSet, showToast],
+  );
 
-  const isFavorite = (productId: string) => favoriteIds.includes(productId);
+  const isFavorite = useCallback(
+    (productId: string) => favoriteSet.has(productId),
+    [favoriteSet],
+  );
 
   const toggleNotifyMe = (productId: string) => {
     const active = notifyMeIds.includes(productId);
@@ -91,6 +103,7 @@ export function useCatalogState(
     bundles: initialCatalog.bundles,
     coupons: initialCatalog.coupons,
     products,
+    productById,
     searchQuery,
     setSearchQuery,
     recentSearches,

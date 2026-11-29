@@ -14,6 +14,7 @@ import { AddressModal } from './src/components/AddressModal';
 import { AuthModal } from './src/components/AuthModal';
 import { BottomTabBar } from './src/components/BottomTabBar';
 import { CouponModal } from './src/components/CouponModal';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { FavoritesModal } from './src/components/FavoritesModal';
 import { FloatingCartBar } from './src/components/FloatingCartBar';
 import { InvoiceModal } from './src/components/InvoiceModal';
@@ -34,23 +35,24 @@ import { OrdersScreen } from './src/screens/OrdersScreen';
 import { OrderTrackingScreen } from './src/screens/OrderTrackingScreen';
 import { SearchScreen } from './src/screens/SearchScreen';
 import { AppStoreProvider, useAppStore } from './src/store/AppStore';
-import { FOOD_APP_THEME } from './src/theme/colors';
+import { DARK_APP_THEME, FOOD_APP_THEME } from './src/theme';
 
 function App() {
   return (
     <SafeAreaProvider>
-      <StatusBar barStyle="light-content" />
-      <AppStoreProvider>
-        <AppShell />
-      </AppStoreProvider>
+      <ErrorBoundary>
+        <AppStoreProvider>
+          <AppShell />
+        </AppStoreProvider>
+      </ErrorBoundary>
     </SafeAreaProvider>
   );
 }
 
 function AppShell() {
   const safeAreaInsets = useSafeAreaInsets();
-  const theme = FOOD_APP_THEME;
-  const { activeTab } = useAppStore();
+  const { activeTab, isDarkMode } = useAppStore();
+  const theme = isDarkMode ? DARK_APP_THEME : FOOD_APP_THEME;
 
   return (
     <View
@@ -62,6 +64,7 @@ function AppShell() {
           paddingRight: safeAreaInsets.right,
         },
       ]}>
+      <StatusBar barStyle="light-content" />
       <View style={styles.content}>
         {activeTab === 'home' ? (
           <HomeScreen theme={theme} topInset={safeAreaInsets.top} />

@@ -1,15 +1,8 @@
 import React from 'react';
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { QuickDropIcon } from './svg/QuickDropIcons';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette } from '../theme';
+import { BottomSheetModal } from './BottomSheetModal';
 
 interface WalletModalProps {
   theme: ThemePalette;
@@ -27,43 +20,18 @@ export function WalletModal({ theme }: WalletModalProps) {
   } = useAppStore();
 
   return (
-    <Modal
+    <BottomSheetModal
       visible={isWalletModalOpen}
-      transparent
-      animationType="slide"
-      onRequestClose={() => setWalletModalOpen(false)}>
-      <View
-        style={[
-          styles.backdrop,
-          { backgroundColor: theme.overlayBackdrop },
-        ]}>
-        <View
-          testID="wallet-modal"
-          style={[styles.sheet, { backgroundColor: theme.screenBg }]}>
-          <View style={styles.header}>
-            <View>
-              <Text style={[styles.title, { color: theme.textPrimary }]}>
-                QuickDrop Wallet
-              </Text>
-              <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-                1-tap instant payments & cancellation refunds
-              </Text>
-            </View>
-            <Pressable
-              testID="close-wallet-modal"
-              onPress={() => setWalletModalOpen(false)}
-              style={[styles.closeBtn, { backgroundColor: theme.chipBg }]}>
-              <QuickDropIcon
-                name="close"
-                size={15}
-                color={theme.textPrimary}
-              />
-            </Pressable>
-          </View>
-
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.body}>
+      onClose={() => setWalletModalOpen(false)}
+      title="QuickDrop Wallet"
+      subtitle="1-tap instant payments & cancellation refunds"
+      theme={theme}
+      testID="wallet-modal"
+      closeTestID="close-wallet-modal"
+      maxHeightPct="85%">
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.body}>
             {/* Balance Banner */}
             <View
               style={[
@@ -170,45 +138,11 @@ export function WalletModal({ theme }: WalletModalProps) {
               })}
             </View>
           </ScrollView>
-        </View>
-      </View>
-    </Modal>
+    </BottomSheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    maxHeight: '85%',
-    paddingTop: 18,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    marginBottom: 14,
-  },
-  title: {
-    fontSize: 19,
-    fontWeight: '800',
-  },
-  subtitle: {
-    fontSize: 12.5,
-    marginTop: 2,
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   body: {
     paddingHorizontal: 18,
     paddingBottom: 28,

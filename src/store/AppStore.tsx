@@ -22,13 +22,14 @@ import {
   WalletTransaction,
 } from '../domain/entities/commerce';
 import {
+  ToastProvider,
   useAccountState,
   useAuthController,
   useCartController,
   useCatalogState,
   useNavigationState,
   useOrdersController,
-  useToastController,
+  useToastDispatch,
 } from '../presentation/state';
 
 export interface AppStoreValue {
@@ -148,7 +149,6 @@ export interface AppStoreValue {
   }) => SupportTicket;
   notificationPrefs: NotificationPrefs;
   toggleNotificationPref: (key: keyof NotificationPrefs) => void;
-  toastMessage: string | null;
   showToast: (msg: string) => void;
   addComboToCart: (comboId: string) => void;
   notifyMeIds: string[];
@@ -185,6 +185,8 @@ export interface AppStoreValue {
   setSubscriptionsModalOpen: (open: boolean) => void;
   isRewardsModalOpen: boolean;
   setRewardsModalOpen: (open: boolean) => void;
+  isDarkMode: boolean;
+  toggleDarkMode: () => void;
 }
 
 const AppStoreContext = createContext<AppStoreValue | null>(null);
@@ -198,7 +200,21 @@ export function AppStoreProvider({
   children,
   container = appContainer,
 }: AppStoreProviderProps) {
-  const { toastMessage, showToast } = useToastController();
+  return (
+    <ToastProvider>
+      <AppStoreInner container={container}>{children}</AppStoreInner>
+    </ToastProvider>
+  );
+}
+
+function AppStoreInner({
+  children,
+  container,
+}: {
+  children: React.ReactNode;
+  container: AppContainer;
+}) {
+  const showToast = useToastDispatch();
   const catalogState = useCatalogState(container, TRENDING_SEARCHES, showToast);
   const navState = useNavigationState(catalogState.categories[0].id);
 
@@ -294,10 +310,9 @@ export function AppStoreProvider({
   const detailProduct = useMemo(
     () =>
       navState.detailProductId
-        ? catalogState.products.find(p => p.id === navState.detailProductId) ??
-          null
+        ? catalogState.productById.get(navState.detailProductId) ?? null
         : null,
-    [navState.detailProductId, catalogState.products],
+    [navState.detailProductId, catalogState.productById],
   );
 
   const setDetailProduct = (product: Product | null) => {
@@ -408,7 +423,6 @@ export function AppStoreProvider({
     createSupportTicket: accountState.createSupportTicket,
     notificationPrefs: accountState.notificationPrefs,
     toggleNotificationPref: accountState.toggleNotificationPref,
-    toastMessage,
     showToast,
     addComboToCart: cartState.addComboToCart,
     notifyMeIds: catalogState.notifyMeIds,
@@ -441,6 +455,8 @@ export function AppStoreProvider({
     setSubscriptionsModalOpen: navState.setSubscriptionsModalOpen,
     isRewardsModalOpen: navState.isRewardsModalOpen,
     setRewardsModalOpen: navState.setRewardsModalOpen,
+    isDarkMode: navState.isDarkMode,
+    toggleDarkMode: navState.toggleDarkMode,
   };
 
   return (

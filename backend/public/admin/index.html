@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>QuickDrop CMS &amp; Order CRM</title>
+    <link rel="stylesheet" href="/admin/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-badge" aria-hidden="true">⚡</div>
+        <div>
+          <h1>QuickDrop Command Center</h1>
+          <p class="subtitle">PostgreSQL CMS (Catalog &amp; Promos) + Order CRM</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="db-health-pill" class="health-pill">Checking DB…</span>
+        <button type="button" id="refresh-all-btn" class="btn btn-ghost">
+          Refresh Data
+        </button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- KPI Overview Cards -->
+      <section class="kpi-grid" aria-label="Operations Summary">
+        <article class="kpi-card">
+          <span class="kpi-label">Total Revenue</span>
+          <strong id="kpi-revenue" class="kpi-value">₹0</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Live Orders</span>
+          <strong id="kpi-live" class="kpi-value accent">0</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Open Support Tickets</span>
+          <strong id="kpi-tickets" class="kpi-value warn">0</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Low Stock SKUs (&le;5)</span>
+          <strong id="kpi-lowstock" class="kpi-value danger">0</strong>
+        </article>
+      </section>
+
+      <!-- Workspace Navigation Tabs -->
+      <nav class="tabs-bar" aria-label="Console Sections">
+        <button type="button" class="tab-btn active" data-tab="orders">
+          Order CRM
+        </button>
+        <button type="button" class="tab-btn" data-tab="cms">
+          Catalog &amp; Banners CMS
+        </button>
+        <button type="button" class="tab-btn" data-tab="coupons">
+          Promo Coupons
+        </button>
+        <button type="button" class="tab-btn" data-tab="customers">
+          Customers CRM
+        </button>
+        <button type="button" class="tab-btn" data-tab="tickets">
+          Support Tickets
+        </button>
+      </nav>
+
+      <!-- TAB 1: ORDER CRM -->
+      <section id="tab-orders" class="panel active">
+        <div class="toolbar">
+          <div class="filter-pills" id="order-stage-filters">
+            <button type="button" class="pill active" data-stage="all">All</button>
+            <button type="button" class="pill" data-stage="live">Live</button>
+            <button type="button" class="pill" data-stage="confirmed">Confirmed</button>
+            <button type="button" class="pill" data-stage="packing">Packing</button>
+            <button type="button" class="pill" data-stage="out_for_delivery">Out for Delivery</button>
+            <button type="button" class="pill" data-stage="delivered">Delivered</button>
+            <button type="button" class="pill" data-stage="cancelled">Cancelled</button>
+          </div>
+          <input
+            type="search"
+            id="order-search-input"
+            class="search-input"
+            placeholder="Search QD-order #, customer, phone..."
+            aria-label="Search orders"
+          />
+        </div>
+
+        <div
+          tabindex="0"
+          role="region"
+          aria-labelledby="orders-table-caption"
+          class="table-wrapper">
+          <table class="crm-table" id="orders-table">
+            <caption id="orders-table-caption" class="sr-only">
+              QuickDrop Order CRM Pipeline
+            </caption>
+            <thead>
+              <tr>
+                <th>Order #</th>
+                <th>Customer</th>
+                <th>Hub</th>
+                <th>Total</th>
+                <th>Rider</th>
+                <th>Stage</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="orders-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 2: CATALOG & BANNERS CMS -->
+      <section id="tab-cms" class="panel">
+        <div class="toolbar">
+          <h2>Products &amp; Inventory CMS</h2>
+          <div class="toolbar-right">
+            <button type="button" id="open-product-dialog-btn" class="btn btn-primary">
+              + Add Product
+            </button>
+          </div>
+        </div>
+
+        <div
+          tabindex="0"
+          role="region"
+          aria-labelledby="products-table-caption"
+          class="table-wrapper">
+          <table class="crm-table" id="products-table">
+            <caption id="products-table-caption" class="sr-only">
+              QuickDrop CMS Product Catalog
+            </caption>
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Category</th>
+                <th>Variants / Price</th>
+                <th>Stock</th>
+                <th>Published</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="products-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="split-cms-grid">
+          <div class="subcard">
+            <div class="toolbar">
+              <h3>Categories</h3>
+            </div>
+            <div id="categories-list" class="stack-list"></div>
+          </div>
+          <div class="subcard">
+            <div class="toolbar">
+              <h3>Hero Banners</h3>
+            </div>
+            <div id="banners-list" class="stack-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: PROMO COUPONS CMS -->
+      <section id="tab-coupons" class="panel">
+        <div class="toolbar">
+          <h2>Active Coupons &amp; Promo Engine</h2>
+          <button type="button" id="open-coupon-dialog-btn" class="btn btn-primary">
+            + Add Coupon
+          </button>
+        </div>
+        <div
+          tabindex="0"
+          role="region"
+          aria-labelledby="coupons-table-caption"
+          class="table-wrapper">
+          <table class="crm-table" id="coupons-table">
+            <caption id="coupons-table-caption" class="sr-only">
+              Promo Coupons Table
+            </caption>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Offer</th>
+                <th>Min Order</th>
+                <th>Type</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="coupons-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 4: CUSTOMERS CRM -->
+      <section id="tab-customers" class="panel">
+        <div class="toolbar">
+          <h2>Customer Profiles &amp; Lifetime Value</h2>
+        </div>
+        <div
+          tabindex="0"
+          role="region"
+          aria-labelledby="customers-table-caption"
+          class="table-wrapper">
+          <table class="crm-table" id="customers-table">
+            <caption id="customers-table-caption" class="sr-only">
+              Customer Directory
+            </caption>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Contact</th>
+                <th>Hub</th>
+                <th>Wallet / Coins</th>
+                <th>Orders</th>
+                <th>Total Spend</th>
+              </tr>
+            </thead>
+            <tbody id="customers-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 5: SUPPORT TICKETS CRM -->
+      <section id="tab-tickets" class="panel">
+        <div class="toolbar">
+          <h2>Customer Support Escalations</h2>
+        </div>
+        <div id="tickets-list" class="stack-list"></div>
+      </section>
+    </main>
+
+    <!-- ORDER DETAIL & DISPATCH DIALOG -->
+    <dialog id="order-detail-dialog" aria-labelledby="order-dialog-title">
+      <div class="dialog-header">
+        <h1 id="order-dialog-title">Order Details</h1>
+        <form method="dialog">
+          <button type="submit" class="close-btn" aria-label="Close dialog">✕</button>
+        </form>
+      </div>
+      <div id="order-dialog-body" class="dialog-body"></div>
+    </dialog>
+
+    <!-- ADD / EDIT PRODUCT CMS DIALOG -->
+    <dialog id="product-cms-dialog" aria-labelledby="product-dialog-title">
+      <div class="dialog-header">
+        <h1 id="product-dialog-title">Save Product SKU</h1>
+        <form method="dialog">
+          <button type="submit" class="close-btn" aria-label="Close dialog">✕</button>
+        </form>
+      </div>
+      <form id="product-cms-form" class="dialog-body form-grid">
+        <label>
+          <span>Product ID (slug)</span>
+          <input name="id" required placeholder="prod-cold-brew" autofocus />
+        </label>
+        <label>
+          <span>Category</span>
+          <select name="categoryId" id="cms-category-select" required></select>
+        </label>
+        <label>
+          <span>Sub-category</span>
+          <input name="subCategory" required placeholder="Cold Coffee & Tea" />
+        </label>
+        <label>
+          <span>Product Name</span>
+          <input name="name" required placeholder="Artisan Cold Brew Bottle" />
+        </label>
+        <label>
+          <span>Brand</span>
+          <input name="brand" required placeholder="Blue Tokai" />
+        </label>
+        <label>
+          <span>Emoji</span>
+          <input name="emoji" value="🥤" />
+        </label>
+        <label>
+          <span>Primary Variant Label</span>
+          <input name="variantLabel" required value="250 ml" />
+        </label>
+        <label>
+          <span>Selling Price (₹)</span>
+          <input name="price" type="number" min="1" required value="99" />
+        </label>
+        <label>
+          <span>MRP (₹)</span>
+          <input name="mrp" type="number" min="1" required value="120" />
+        </label>
+        <label>
+          <span>Initial Stock</span>
+          <input name="stockLeft" type="number" min="0" value="15" />
+        </label>
+        <div class="dialog-actions full-span">
+          <button type="button" id="cancel-product-dialog" class="btn btn-ghost">
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary">Save to PostgreSQL</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- ADD COUPON CMS DIALOG -->
+    <dialog id="coupon-cms-dialog" aria-labelledby="coupon-dialog-title">
+      <div class="dialog-header">
+        <h1 id="coupon-dialog-title">Create Promo Coupon</h1>
+        <form method="dialog">
+          <button type="submit" class="close-btn" aria-label="Close dialog">✕</button>
+        </form>
+      </div>
+      <form id="coupon-cms-form" class="dialog-body form-grid">
+        <label>
+          <span>Promo Code</span>
+          <input name="code" required placeholder="FLASH75" autofocus />
+        </label>
+        <label>
+          <span>Title</span>
+          <input name="title" required placeholder="Flat ₹75 OFF" />
+        </label>
+        <label class="full-span">
+          <span>Description</span>
+          <input name="description" required placeholder="Valid on orders above ₹349" />
+        </label>
+        <label>
+          <span>Discount Type</span>
+          <select name="discountType">
+            <option value="flat">Flat (₹)</option>
+            <option value="percent">Percentage (%)</option>
+          </select>
+        </label>
+        <label>
+          <span>Discount Value</span>
+          <input name="discountValue" type="number" min="1" required value="75" />
+        </label>
+        <label>
+          <span>Min Order (₹)</span>
+          <input name="minOrder" type="number" min="0" required value="349" />
+        </label>
+        <div class="dialog-actions full-span">
+          <button type="button" id="cancel-coupon-dialog" class="btn btn-ghost">
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary">Publish Coupon</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="toast-bar" class="toast-bar" hidden></div>
+    <script src="/admin/app.js"></script>
+  </body>
+</html>

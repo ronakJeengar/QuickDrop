@@ -73,66 +73,56 @@ Always pass `theme: ThemePalette` (`FOOD_APP_THEME`) rather than hardcoding bran
 
 ```text
 QuickDrop/
-├── App.tsx                          # Root shell: SafeAreaProvider, AppStoreProvider, 4-tab view + modals + Toast + Splash
+├── .github/workflows/ci.yml         # CI pipeline (typecheck, ESLint, Jest)
+├── App.tsx                          # Root shell: SafeAreaProvider, ErrorBoundary, AppStoreProvider, dynamic light/dark theme
 ├── metro.config.js                  # Metro config with react-native-svg-transformer for *.svg imports
 ├── jest.config.js                   # Jest preset + *.svg moduleNameMapper
 ├── __mocks__/
 │   └── svgMock.js                   # Jest mock component for imported *.svg assets
 ├── __tests__/
-│   ├── App.test.tsx                 # End-to-end Jest + ReactTestRenderer test suite (9 scenarios)
-│   └── commerceEngine.test.ts       # Unit tests for pricing, coupons, stock caps & catalog engine
+│   ├── App.test.tsx                 # End-to-end Jest + ReactTestRenderer tests (commerce, cart, auth & navigation flows)
+│   ├── architecture.test.ts         # Clean Architecture DI & UseCase unit tests
+│   ├── commerceEngine.test.ts       # Unit tests for pricing, coupons, stock caps & catalog engine
+│   └── coreAndUiKit.test.tsx        # Constants, theme, validators, formatters & AppImage tests
 └── src/
-    ├── assets/
-    │   ├── app-icon.png
-    │   ├── brand-mark.png
-    │   └── svg/                     # Custom QuickDrop vector SVG assets
-    │       ├── delivery-scooter-hero.svg
-    │       ├── empty-orders-box.svg
-    │       ├── mystery-reward-box.svg
-    │       ├── quickdrop-app-icon.svg
-    │       └── quickdrop-logo.svg
-    ├── theme/
-    │   └── colors.ts                # ThemePalette & FOOD_APP_THEME
-    ├── types/
-    │   ├── commerce.ts              # All TypeScript domain interfaces & union types
-    │   └── svg.d.ts                 # TypeScript module declaration for *.svg imports
+    ├── assets/                      # Custom SVG & PNG assets
+    ├── core/
+    │   ├── config/apiConfig.ts      # Runtime API mode & base URL config
+    │   ├── constants/               # appConstants.ts, logos.ts, strings.ts
+    │   ├── di/container.ts          # DI wiring RemoteDataSources -> RepositoryImpls -> UseCases
+    │   ├── errors/AppError.ts       # Typed domain/network error hierarchy
+    │   ├── types/Result.ts          # Result<T> / AsyncResult<T> helpers
+    │   └── utils/                   # Shared formatters & validators
+    ├── domain/
+    │   ├── entities/commerce.ts     # Pure domain entities (re-exported via src/types/commerce.ts)
+    │   ├── repositories/            # Repository interfaces (Catalog, Cart, Order, Auth, Account)
+    │   └── usecases/                # Business UseCases (Catalog, Cart, Order, Auth, Account)
     ├── data/
-    │   └── mockCatalog.ts           # Static catalog (12 categories, 39 products), combos, coupons, 3 free gift tiers, hubs
+    │   ├── datasources/             # RemoteDataSources + Dummy*RemoteDataSource implementations
+    │   ├── models/                  # API DTO models & mappers (CatalogMapper, OrderMapper, AccountMapper)
+    │   ├── repositories/            # *RepositoryImpl implementations
+    │   └── mockCatalog.ts           # Static catalog, combos, coupons, hubs & initial seed data
+    ├── presentation/
+    │   ├── components/              # Presentation component barrel exports
+    │   └── state/                   # Modular state hooks (Catalog, Cart, Order, Auth, Account, Nav, Toast)
+    ├── theme/
+    │   ├── colors.ts                # ThemePalette, FOOD_APP_THEME & DARK_APP_THEME
+    │   ├── spacing.ts               # SPACING, RADII & SHADOWS tokens
+    │   ├── typography.ts            # TYPOGRAPHY scale
+    │   └── index.ts                 # Unified APP_THEME export
     ├── services/
-    │   └── quickDropApi.ts          # Backend integration boundary + pure pricing, stock-cap, coupon & sorting helpers
+    │   └── quickDropApi.ts          # Compatibility facade delegating to appContainer UseCases
     ├── store/
-    │   └── AppStore.tsx             # Global React Context state & actions (useAppStore)
+    │   └── AppStore.tsx             # Global React Context composition root (useAppStore)
     ├── components/
-    │   ├── svg/                     # Custom QuickDrop SVG icon, illustration & product art library
-    │   │   ├── ProductSvgArt.tsx    # Bespoke SVG artwork for all 27 catalog products
-    │   │   ├── QuickDropIcons.tsx   # Unified vector icon set (tabs, actions, badges, telemetry)
-    │   │   └── QuickDropIllustrations.tsx # Brand mark, categories, stores, combos, banners, empty states & map canvas
-    │   ├── AddressModal.tsx         # Saved addresses + grouped new address form with LAUNCH_HUBS chips
-    │   ├── AuthModal.tsx            # +91 phone formatting & 4-digit OTP demo profile/login modal
-    │   ├── BottomTabBar.tsx         # 4-tab navigation bar (Home, Categories, Orders, Account)
-    │   ├── CouponModal.tsx          # Promo code validation & selectable offers list
-    │   ├── FavoritesModal.tsx       # Saved wishlist items modal
-    │   ├── FloatingCartBar.tsx      # Sticky orange cart bar with emoji stack & savings
-    │   ├── InvoiceModal.tsx         # GSTIN/HSN tax invoice & gift note modal
-    │   ├── LiveDeliveryMap.tsx      # Animated GPS route canvas with pulsing scooter pin & telemetry
-    │   ├── PassModal.tsx            # QuickDrop Pass subscription toggle (₹49/mo -> ₹99 free delivery)
-    │   ├── ProductCard.tsx          # Reusable 2-col / rail product card
-    │   ├── ProductDetailModal.tsx   # Variant switcher, highlights, daily subscribe, & "Pairs Well With"
-    │   ├── RewardsModal.tsx         # Daily Mystery Box Spin/Scratch reward modal
-    │   ├── ShoppingListsModal.tsx   # Pre-built baskets & "Save Current Cart as List"
-    │   ├── SplashOverlay.tsx        # Animated QuickDrop brand splash overlay
-    │   ├── SubscriptionsModal.tsx   # Manage daily 7 AM subscriptions (Pause/Resume/Cancel)
-    │   ├── SupportModal.tsx         # 24x7 issue ticket creator & FAQs
-    │   ├── ToastBanner.tsx          # Global floating confirmation toast
-    │   └── WalletModal.tsx          # QuickDrop Cash balance, quick top-up, & passbook ledger
-    └── screens/
-        ├── HomeScreen.tsx           # Hero, shortcuts, promo carousel, categories, combos, flash deals, quick picks, recently viewed
-        ├── CategoriesScreen.tsx     # Left category rail + right sub-category/filter/sort 2-column grid
-        ├── SearchScreen.tsx         # Full-screen search modal with recent/trending chips & sort pills
-        ├── CartScreen.tsx           # Free delivery + 2-tier gift bar, Save for Later, slots, eco-bag, QuickCoins, gift note, split CTA
-        ├── OrdersScreen.tsx         # Live order telemetry strip, expandable items, cancel, reorder, & tax invoice
-        ├── OrderTrackingScreen.tsx  # LiveDeliveryMap, auto-track simulation, rider chat, call, mid-order instructions, tips, 5-star rating
-        └── AccountScreen.tsx        # Profile, Wallet/Orders/QuickCoins stats, Refer & Earn, settings, & notification switches
+    │   ├── svg/                     # Custom QuickDrop SVG icons, illustrations & ProductSvgArt
+    │   ├── AppImage.tsx             # Single unified image/SVG/product/icon component with fallback
+    │   ├── AuthModal.tsx            # Login, Sign Up (+ referral bonus) & Profile Edit modal sheet
+    │   ├── AuthPromptCard.tsx       # Reusable Guest Login / Sign Up banner card
+    │   ├── BottomSheetModal.tsx     # Shared slide-up modal sheet wrapper
+    │   ├── ErrorBoundary.tsx        # App-wide React render error boundary with reload CTA
+    │   └── ...                      # BottomTabBar, FloatingCartBar, ProductCard, LiveDeliveryMap, feature modals
+    └── screens/                     # HomeScreen, CategoriesScreen, SearchScreen, CartScreen, OrdersScreen, OrderTrackingScreen, AccountScreen
 ```
 
 ---

@@ -30,7 +30,7 @@ export interface AuthPromptCardProps {
 /**
  * Shared dark obsidian Guest Login / Sign Up callout card used across Home, Account, and Checkout.
  */
-export function AuthPromptCard({
+export const AuthPromptCard = React.memo(function AuthPromptCardInner({
   theme,
   eyebrow,
   title,
@@ -112,7 +112,7 @@ export function AuthPromptCard({
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {

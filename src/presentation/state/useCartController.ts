@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppContainer } from '../../core/di/container';
 import {
   CartItem,
@@ -87,25 +87,37 @@ export function useCartController(params: {
     }
   }, [appliedCouponCode, coupons, totals.itemTotal, showToast]);
 
-  const getItemQuantity = (productId: string, variantId?: string): number => {
-    if (variantId) {
-      return (
-        cartItems.find(
-          item => item.productId === productId && item.variantId === variantId,
-        )?.quantity ?? 0
-      );
+  const productById = useMemo(
+    () => new Map(products.map(p => [p.id, p])),
+    [products],
+  );
+
+  const { variantQtyMap, productQtyMap } = useMemo(() => {
+    const vMap = new Map<string, number>();
+    const pMap = new Map<string, number>();
+    for (const item of cartItems) {
+      vMap.set(`${item.productId}::${item.variantId}`, item.quantity);
+      pMap.set(item.productId, (pMap.get(item.productId) ?? 0) + item.quantity);
     }
-    return cartItems
-      .filter(item => item.productId === productId)
-      .reduce((sum, item) => sum + item.quantity, 0);
-  };
+    return { variantQtyMap: vMap, productQtyMap: pMap };
+  }, [cartItems]);
+
+  const getItemQuantity = useCallback(
+    (productId: string, variantId?: string): number => {
+      if (variantId) {
+        return variantQtyMap.get(`${productId}::${variantId}`) ?? 0;
+      }
+      return productQtyMap.get(productId) ?? 0;
+    },
+    [variantQtyMap, productQtyMap],
+  );
 
   const addToCart = (
     productId: string,
     variantId?: string,
     quantity = 1,
   ) => {
-    const product = products.find(p => p.id === productId);
+    const product = productById.get(productId);
     if (!product || quantity <= 0) {
       return;
     }
@@ -113,9 +125,7 @@ export function useCartController(params: {
       showToast(`${product.name} is currently out of stock`);
       return;
     }
-    const currentTotalForProduct = cartItems
-      .filter(item => item.productId === productId)
-      .reduce((sum, item) => sum + item.quantity, 0);
+    const currentTotalForProduct = productQtyMap.get(productId) ?? 0;
     if (
       typeof product.stockLeft === 'number' &&
       currentTotalForProduct >= product.stockLeft

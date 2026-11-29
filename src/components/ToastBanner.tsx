@@ -1,16 +1,19 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useToastMessage } from '../presentation/state';
+import { ThemePalette } from '../theme';
 import { QuickDropIcon } from './svg/QuickDropIcons';
-import { useAppStore } from '../store/AppStore';
-import { ThemePalette } from '../theme/colors';
 
 interface ToastBannerProps {
   theme: ThemePalette;
   topInset: number;
 }
 
-export function ToastBanner({ theme, topInset }: ToastBannerProps) {
-  const { toastMessage } = useAppStore();
+export const ToastBanner = React.memo(function ToastBannerInner({
+  theme,
+  topInset,
+}: ToastBannerProps) {
+  const toastMessage = useToastMessage();
 
   if (!toastMessage) {
     return null;
@@ -32,7 +35,7 @@ export function ToastBanner({ theme, topInset }: ToastBannerProps) {
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

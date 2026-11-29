@@ -1,0 +1,616 @@
+import { QueryResultRow } from 'pg';
+import { DbExecutor } from '../db/pool';
+import { HttpError } from '../middleware/errorHandler';
+import {
+  CrmDashboardStats,
+  CustomerSummaryRecord,
+  OrderRecord,
+  OrderStage,
+  SupportTicketRecord,
+} from '../types/domain';
+
+const STAGE_TELEMETRY: Record<
+  OrderStage,
+  { distanceKm: number; checkpoint: string; defaultEta: number }
+> = {
+  confirmed: {
+    distanceKm: 1.8,
+    checkpoint: 'Dark Store Dispatch Bay',
+    defaultEta: 10,
+  },
+  packing: {
+    distanceKm: 1.5,
+    checkpoint: 'Items packed & sealed at Dark Store',
+    defaultEta: 8,
+  },
+  assigned: {
+    distanceKm: 1.1,
+    checkpoint: 'Rider picked up bag · Heading out',
+    defaultEta: 6,
+  },
+  out_for_delivery: {
+    distanceKm: 0.4,
+    checkpoint: 'Turning onto main road · Almost there',
+    defaultEta: 3,
+  },
+  delivered: {
+    distanceKm: 0,
+    checkpoint: 'Handed over at doorstep',
+    defaultEta: 0,
+  },
+  cancelled: {
+    distanceKm: 0,
+    checkpoint: 'Order cancelled',
+    defaultEta: 0,
+  },
+};
+
+interface OrderRow extends QueryResultRow {
+  id: string;
+  order_number: string;
+  user_id: string | null;
+  customer_name: string;
+  customer_phone: string;
+  hub_name: string;
+  address_summary: string;
+  item_total: number;
+  handling_fee: number;
+  delivery_fee: number;
+  discount: number;
+  tip: number;
+  grand_total: number;
+  savings: number;
+  payment_method: 'upi' | 'wallet' | 'card' | 'cod';
+  coupon_code: string | null;
+  stage: OrderStage;
+  rider_name: string;
+  rider_phone: string;
+  rider_rating: string;
+  rider_vehicle: string | null;
+  rider_distance_km: string | number;
+  rider_checkpoint: string;
+  otp: string;
+  eta_mins: number;
+  delivery_note: string | null;
+  delivery_slot: string | null;
+  cancel_reason: string | null;
+  rating_given: number | null;
+  created_at: Date | string;
+}
+
+interface OrderItemRow extends QueryResultRow {
+  id: number;
+  order_id: string;
+  product_id: string;
+  variant_id: string;
+  name: string;
+  brand: string;
+  variant_label: string;
+  price: number;
+  mrp: number;
+  quantity: number;
+}
+
+interface OrderMessageRow extends QueryResultRow {
+  id: string;
+  order_id: string;
+  sender: 'user' | 'rider' | 'crm_agent';
+  text: string;
+  created_at: Date | string;
+}
+
+interface TicketRow extends QueryResultRow {
+  id: string;
+  order_number: string;
+  customer_name: string;
+  issue_type: string;
+  message: string;
+  status: 'Open' | 'Resolved';
+  resolution_note: string | null;
+  created_at: Date | string;
+}
+
+function mapOrder(row: OrderRow): OrderRecord {
+  return {
+    id: row.id,
+    orderNumber: row.order_number,
+    userId: row.user_id,
+    customerName: row.customer_name,
+    customerPhone: row.customer_phone,
+    hubName: row.hub_name,
+    addressSummary: row.address_summary,
+    itemTotal: row.item_total,
+    handlingFee: row.handling_fee,
+    deliveryFee: row.delivery_fee,
+    discount: row.discount,
+    tip: row.tip,
+    grandTotal: row.grand_total,
+    savings: row.savings,
+    paymentMethod: row.payment_method,
+    couponCode: row.coupon_code,
+    stage: row.stage,
+    riderName: row.rider_name,
+    riderPhone: row.rider_phone,
+    riderRating: row.rider_rating,
+    riderVehicle: row.rider_vehicle,
+    riderDistanceKm: Number(row.rider_distance_km ?? 0),
+    riderCheckpoint: row.rider_checkpoint,
+    otp: row.otp,
+    etaMins: row.eta_mins,
+    deliveryNote: row.delivery_note,
+    deliverySlot: row.delivery_slot,
+    cancelReason: row.cancel_reason,
+    ratingGiven: row.rating_given,
+    createdAt:
+      row.created_at instanceof Date
+        ? row.created_at.toISOString()
+        : String(row.created_at),
+  };
+}
+
+export class CrmRepository {
+  constructor(private readonly db: DbExecutor) {}
+
+  async getDashboardStats(): Promise<CrmDashboardStats> {
+    const res = await this.db.query<{
+      total_revenue: string;
+      total_orders: string;
+      live_orders: string;
+      delivered_orders: string;
+      cancelled_orders: string;
+      open_tickets: string;
+      low_stock_products: string;
+      published_products: string;
+    }>(`
+      SELECT
+        COALESCE((SELECT SUM(grand_total) FROM orders WHERE stage <> 'cancelled'), 0)::text AS total_revenue,
+        COALESCE((SELECT COUNT(*) FROM orders), 0)::text AS total_orders,
+        COALESCE((SELECT COUNT(*) FROM orders WHERE stage NOT IN ('delivered', 'cancelled')), 0)::text AS live_orders,
+        COALESCE((SELECT COUNT(*) FROM orders WHERE stage = 'delivered'), 0)::text AS delivered_orders,
+        COALESCE((SELECT COUNT(*) FROM orders WHERE stage = 'cancelled'), 0)::text AS cancelled_orders,
+        COALESCE((SELECT COUNT(*) FROM support_tickets WHERE status = 'Open'), 0)::text AS open_tickets,
+        COALESCE((SELECT COUNT(*) FROM products WHERE stock_left IS NOT NULL AND stock_left <= 5), 0)::text AS low_stock_products,
+        COALESCE((SELECT COUNT(*) FROM products WHERE is_published = TRUE), 0)::text AS published_products
+    `);
+
+    const row = res.rows[0];
+    return {
+      totalRevenue: Number(row.total_revenue),
+      totalOrders: Number(row.total_orders),
+      liveOrders: Number(row.live_orders),
+      deliveredOrders: Number(row.delivered_orders),
+      cancelledOrders: Number(row.cancelled_orders),
+      openTickets: Number(row.open_tickets),
+      lowStockProducts: Number(row.low_stock_products),
+      publishedProducts: Number(row.published_products),
+    };
+  }
+
+  async listOrders(filters?: {
+    stage?: string;
+    query?: string;
+  }): Promise<OrderRecord[]> {
+    const clauses: string[] = [];
+    const params: unknown[] = [];
+
+    if (filters?.stage && filters.stage !== 'all') {
+      if (filters.stage === 'live') {
+        clauses.push(`stage NOT IN ('delivered', 'cancelled')`);
+      } else {
+        params.push(filters.stage);
+        clauses.push(`stage = $${params.length}`);
+      }
+    }
+
+    if (filters?.query?.trim()) {
+      params.push(`%${filters.query.trim()}%`);
+      const idx = params.length;
+      clauses.push(
+        `(order_number ILIKE $${idx} OR customer_name ILIKE $${idx} OR customer_phone ILIKE $${idx} OR hub_name ILIKE $${idx})`,
+      );
+    }
+
+    const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+    const res = await this.db.query<OrderRow>(
+      `SELECT * FROM orders ${where} ORDER BY created_at DESC`,
+      params,
+    );
+    return res.rows.map(mapOrder);
+  }
+
+  async getOrderDetail(orderId: string): Promise<OrderRecord> {
+    const [orderRes, itemsRes, msgRes] = await Promise.all([
+      this.db.query<OrderRow>('SELECT * FROM orders WHERE id = $1', [orderId]),
+      this.db.query<OrderItemRow>(
+        'SELECT * FROM order_items WHERE order_id = $1 ORDER BY id ASC',
+        [orderId],
+      ),
+      this.db.query<OrderMessageRow>(
+        'SELECT * FROM order_messages WHERE order_id = $1 ORDER BY created_at ASC',
+        [orderId],
+      ),
+    ]);
+
+    if (orderRes.rows.length === 0) {
+      throw new HttpError(404, `Order ${orderId} not found`, 'NOT_FOUND');
+    }
+
+    const order = mapOrder(orderRes.rows[0]);
+    order.items = itemsRes.rows.map(i => ({
+      id: Number(i.id),
+      productId: i.product_id,
+      variantId: i.variant_id,
+      name: i.name,
+      brand: i.brand,
+      variantLabel: i.variant_label,
+      price: i.price,
+      mrp: i.mrp,
+      quantity: i.quantity,
+    }));
+    order.messages = msgRes.rows.map(m => ({
+      id: m.id,
+      sender: m.sender,
+      text: m.text,
+      createdAt:
+        m.created_at instanceof Date
+          ? m.created_at.toISOString()
+          : String(m.created_at),
+    }));
+    return order;
+  }
+
+  async createOrder(input: {
+    userId?: string;
+    customerName: string;
+    customerPhone: string;
+    hubName: string;
+    addressSummary: string;
+    paymentMethod: 'upi' | 'wallet' | 'card' | 'cod';
+    couponCode?: string | null;
+    tip?: number;
+    deliveryNote?: string;
+    items: { productId: string; variantId: string; quantity: number }[];
+  }): Promise<OrderRecord> {
+    return this.db.withTransaction(async client => {
+      let itemTotal = 0;
+      let mrpTotal = 0;
+      const resolvedItems: {
+        productId: string;
+        variantId: string;
+        name: string;
+        brand: string;
+        variantLabel: string;
+        price: number;
+        mrp: number;
+        quantity: number;
+      }[] = [];
+
+      for (const reqItem of input.items) {
+        const res = await client.query<{
+          product_id: string;
+          name: string;
+          brand: string;
+          stock_left: number | null;
+          variant_id: string;
+          label: string;
+          price: number;
+          mrp: number;
+        }>(
+          `SELECT p.id AS product_id, p.name, p.brand, p.stock_left,
+                  v.id AS variant_id, v.label, v.price, v.mrp
+           FROM products p
+           JOIN product_variants v ON v.product_id = p.id
+           WHERE p.id = $1 AND v.id = $2`,
+          [reqItem.productId, reqItem.variantId],
+        );
+        if (res.rows.length === 0) {
+          throw new HttpError(
+            404,
+            `Product variant ${reqItem.productId}/${reqItem.variantId} not found`,
+            'NOT_FOUND',
+          );
+        }
+        const row = res.rows[0];
+        if (row.stock_left !== null && row.stock_left < reqItem.quantity) {
+          throw new HttpError(
+            409,
+            `Insufficient stock for ${row.name} (${row.stock_left} left)`,
+            'INSUFFICIENT_STOCK',
+          );
+        }
+
+        if (row.stock_left !== null) {
+          await client.query(
+            'UPDATE products SET stock_left = GREATEST(0, stock_left - $1), updated_at = NOW() WHERE id = $2',
+            [reqItem.quantity, row.product_id],
+          );
+        }
+
+        itemTotal += row.price * reqItem.quantity;
+        mrpTotal += row.mrp * reqItem.quantity;
+        resolvedItems.push({
+          productId: row.product_id,
+          variantId: row.variant_id,
+          name: row.name,
+          brand: row.brand,
+          variantLabel: row.label,
+          price: row.price,
+          mrp: row.mrp,
+          quantity: reqItem.quantity,
+        });
+      }
+
+      const handlingFee = 4;
+      const deliveryFee = itemTotal >= 199 ? 0 : 25;
+      const tip = input.tip ?? 0;
+      const discount = 0;
+      const grandTotal = itemTotal + handlingFee + deliveryFee + tip - discount;
+      const savings = Math.max(0, mrpTotal - itemTotal) + (deliveryFee === 0 ? 25 : 0);
+
+      const orderId = `ord-${Date.now()}`;
+      const orderNumber = `QD-${Math.floor(10000 + Math.random() * 89999)}`;
+      const otp = String(Math.floor(1000 + Math.random() * 9000));
+
+      await client.query(
+        `INSERT INTO orders (
+           id, order_number, user_id, customer_name, customer_phone, hub_name, address_summary,
+           item_total, handling_fee, delivery_fee, discount, tip, grand_total, savings,
+           payment_method, coupon_code, stage, otp, eta_mins, delivery_note
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'confirmed',$17,10,$18)`,
+        [
+          orderId,
+          orderNumber,
+          input.userId ?? null,
+          input.customerName,
+          input.customerPhone,
+          input.hubName,
+          input.addressSummary,
+          itemTotal,
+          handlingFee,
+          deliveryFee,
+          discount,
+          tip,
+          grandTotal,
+          savings,
+          input.paymentMethod,
+          input.couponCode ?? null,
+          otp,
+          input.deliveryNote ?? null,
+        ],
+      );
+
+      for (const item of resolvedItems) {
+        await client.query(
+          `INSERT INTO order_items (order_id, product_id, variant_id, name, brand, variant_label, price, mrp, quantity)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+          [
+            orderId,
+            item.productId,
+            item.variantId,
+            item.name,
+            item.brand,
+            item.variantLabel,
+            item.price,
+            item.mrp,
+            item.quantity,
+          ],
+        );
+      }
+
+      return orderId;
+    }).then(orderId => this.getOrderDetail(orderId));
+  }
+
+  async updateOrderCrm(
+    orderId: string,
+    patch: {
+      stage?: OrderStage;
+      riderName?: string;
+      riderPhone?: string;
+      etaMins?: number;
+      riderCheckpoint?: string;
+      cancelReason?: string;
+    },
+  ): Promise<OrderRecord> {
+    await this.db.withTransaction(async client => {
+      const currentRes = await client.query<OrderRow>(
+        'SELECT * FROM orders WHERE id = $1',
+        [orderId],
+      );
+      if (currentRes.rows.length === 0) {
+        throw new HttpError(404, `Order ${orderId} not found`, 'NOT_FOUND');
+      }
+      const current = currentRes.rows[0];
+      const nextStage = patch.stage ?? current.stage;
+
+      // Restore product stock atomically when transitioning into cancelled state
+      if (nextStage === 'cancelled' && current.stage !== 'cancelled') {
+        const itemsRes = await client.query<{
+          product_id: string;
+          quantity: number;
+        }>('SELECT product_id, quantity FROM order_items WHERE order_id = $1', [
+          orderId,
+        ]);
+        for (const item of itemsRes.rows) {
+          await client.query(
+            'UPDATE products SET stock_left = stock_left + $1, updated_at = NOW() WHERE id = $2 AND stock_left IS NOT NULL',
+            [item.quantity, item.product_id],
+          );
+        }
+      }
+
+      const telemetry = STAGE_TELEMETRY[nextStage];
+      const nextEta =
+        patch.etaMins ??
+        (patch.stage ? telemetry.defaultEta : current.eta_mins);
+      const nextCheckpoint =
+        patch.riderCheckpoint ??
+        (patch.stage ? telemetry.checkpoint : current.rider_checkpoint);
+      const nextDist = patch.stage
+        ? telemetry.distanceKm
+        : Number(current.rider_distance_km);
+
+      await client.query(
+        `UPDATE orders
+         SET stage = $1,
+             rider_name = $2,
+             rider_phone = $3,
+             eta_mins = $4,
+             rider_checkpoint = $5,
+             rider_distance_km = $6,
+             cancel_reason = COALESCE($7, cancel_reason),
+             updated_at = NOW()
+         WHERE id = $8`,
+        [
+          nextStage,
+          patch.riderName ?? current.rider_name,
+          patch.riderPhone ?? current.rider_phone,
+          nextEta,
+          nextCheckpoint,
+          nextDist,
+          patch.cancelReason ?? null,
+          orderId,
+        ],
+      );
+    });
+
+    return this.getOrderDetail(orderId);
+  }
+
+  async addOrderMessage(
+    orderId: string,
+    sender: 'user' | 'rider' | 'crm_agent',
+    text: string,
+  ) {
+    const id = `msg-${Date.now()}`;
+    await this.db.query(
+      `INSERT INTO order_messages (id, order_id, sender, text)
+       VALUES ($1, $2, $3, $4)`,
+      [id, orderId, sender, text.trim()],
+    );
+    return this.getOrderDetail(orderId);
+  }
+
+  async listCustomers(): Promise<CustomerSummaryRecord[]> {
+    const res = await this.db.query<{
+      id: string;
+      full_name: string;
+      phone: string;
+      email: string;
+      wallet_balance: number;
+      loyalty_coins: number;
+      is_pass_member: boolean;
+      preferred_hub: string | null;
+      order_count: string;
+      total_spent: string;
+    }>(`
+      SELECT u.*,
+             COUNT(o.id)::text AS order_count,
+             COALESCE(SUM(CASE WHEN o.stage <> 'cancelled' THEN o.grand_total ELSE 0 END), 0)::text AS total_spent
+      FROM users u
+      LEFT JOIN orders o ON o.user_id = u.id
+      GROUP BY u.id
+      ORDER BY total_spent DESC, u.created_at DESC
+    `);
+
+    return res.rows.map(r => ({
+      id: r.id,
+      fullName: r.full_name,
+      phone: r.phone,
+      email: r.email,
+      walletBalance: r.wallet_balance,
+      loyaltyCoins: r.loyalty_coins,
+      isPassMember: r.is_pass_member,
+      preferredHub: r.preferred_hub,
+      orderCount: Number(r.order_count),
+      totalSpent: Number(r.total_spent),
+    }));
+  }
+
+  async listSupportTickets(status?: string): Promise<SupportTicketRecord[]> {
+    const sql =
+      status && status !== 'all'
+        ? 'SELECT * FROM support_tickets WHERE status = $1 ORDER BY created_at DESC'
+        : 'SELECT * FROM support_tickets ORDER BY created_at DESC';
+    const res = await this.db.query<TicketRow>(
+      sql,
+      status && status !== 'all' ? [status] : undefined,
+    );
+    return res.rows.map(r => ({
+      id: r.id,
+      orderNumber: r.order_number,
+      customerName: r.customer_name,
+      issueType: r.issue_type,
+      message: r.message,
+      status: r.status,
+      resolutionNote: r.resolution_note,
+      createdAt:
+        r.created_at instanceof Date
+          ? r.created_at.toISOString()
+          : String(r.created_at),
+    }));
+  }
+
+  async createSupportTicket(input: {
+    orderNumber: string;
+    customerName?: string;
+    issueType: string;
+    message: string;
+  }): Promise<SupportTicketRecord> {
+    const id = `QD-SUP-${Math.floor(1000 + Math.random() * 9000)}`;
+    const res = await this.db.query<TicketRow>(
+      `INSERT INTO support_tickets (id, order_number, customer_name, issue_type, message, status)
+       VALUES ($1,$2,$3,$4,$5,'Open') RETURNING *`,
+      [
+        id,
+        input.orderNumber,
+        input.customerName ?? 'QuickDrop Customer',
+        input.issueType,
+        input.message,
+      ],
+    );
+    const r = res.rows[0];
+    return {
+      id: r.id,
+      orderNumber: r.order_number,
+      customerName: r.customer_name,
+      issueType: r.issue_type,
+      message: r.message,
+      status: r.status,
+      resolutionNote: r.resolution_note,
+      createdAt:
+        r.created_at instanceof Date
+          ? r.created_at.toISOString()
+          : String(r.created_at),
+    };
+  }
+
+  async resolveSupportTicket(
+    ticketId: string,
+    resolutionNote: string,
+  ): Promise<SupportTicketRecord> {
+    const res = await this.db.query<TicketRow>(
+      `UPDATE support_tickets
+       SET status = 'Resolved', resolution_note = $1, updated_at = NOW()
+       WHERE id = $2 RETURNING *`,
+      [resolutionNote.trim() || 'Resolved by CRM support agent', ticketId],
+    );
+    if (res.rows.length === 0) {
+      throw new HttpError(404, `Ticket ${ticketId} not found`, 'NOT_FOUND');
+    }
+    const r = res.rows[0];
+    return {
+      id: r.id,
+      orderNumber: r.order_number,
+      customerName: r.customer_name,
+      issueType: r.issue_type,
+      message: r.message,
+      status: r.status,
+      resolutionNote: r.resolution_note,
+      createdAt:
+        r.created_at instanceof Date
+          ? r.created_at.toISOString()
+          : String(r.created_at),
+    };
+  }
+}

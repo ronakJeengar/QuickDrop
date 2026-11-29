@@ -94,20 +94,62 @@ export class CartRepositoryImpl implements CartRepository {
     products: Product[],
     entries: { productId: string; variantId?: string; quantity?: number }[],
   ): { nextItems: CartItem[]; skippedCount: number } {
-    let nextItems = [...items];
+    const productById = new Map(products.map(p => [p.id, p]));
+    const totalByProduct = new Map<string, number>();
+    const indexByKey = new Map<string, number>();
+    const nextItems = items.map((item, idx) => {
+      totalByProduct.set(
+        item.productId,
+        (totalByProduct.get(item.productId) ?? 0) + item.quantity,
+      );
+      indexByKey.set(`${item.productId}::${item.variantId}`, idx);
+      return { ...item };
+    });
+
     let skippedCount = 0;
     for (const entry of entries) {
-      const requested = entry.quantity ?? 1;
-      const outcome = this.mergeItemWithStock(
-        nextItems,
-        products,
-        entry.productId,
-        entry.variantId,
-        requested,
-      );
-      nextItems = outcome.nextItems;
-      if (outcome.addedQty < requested) {
+      const requested = Math.floor(entry.quantity ?? 1);
+      const product = productById.get(entry.productId);
+      if (!product || requested <= 0) {
+        if (requested > 0) {
+          skippedCount += 1;
+        }
+        continue;
+      }
+      const targetVariant =
+        (entry.variantId
+          ? product.variants.find(v => v.id === entry.variantId)
+          : undefined) ?? product.variants[0];
+      if (!targetVariant) {
         skippedCount += 1;
+        continue;
+      }
+
+      const currentProductQty = totalByProduct.get(product.id) ?? 0;
+      const allowedDelta =
+        typeof product.stockLeft === 'number'
+          ? Math.max(0, Math.min(requested, product.stockLeft - currentProductQty))
+          : requested;
+
+      if (allowedDelta < requested) {
+        skippedCount += 1;
+      }
+      if (allowedDelta <= 0) {
+        continue;
+      }
+
+      totalByProduct.set(product.id, currentProductQty + allowedDelta);
+      const key = `${product.id}::${targetVariant.id}`;
+      const existingIdx = indexByKey.get(key);
+      if (existingIdx === undefined) {
+        indexByKey.set(key, nextItems.length);
+        nextItems.push({
+          productId: product.id,
+          variantId: targetVariant.id,
+          quantity: allowedDelta,
+        });
+      } else {
+        nextItems[existingIdx].quantity += allowedDelta;
       }
     }
     return { nextItems, skippedCount };
@@ -166,13 +208,19 @@ export class CartRepositoryImpl implements CartRepository {
     items: { productId: string; quantity: number }[],
     direction: -1 | 1,
   ): Product[] {
+    const qtyByProduct = new Map<string, number>();
+    for (const item of items) {
+      qtyByProduct.set(
+        item.productId,
+        (qtyByProduct.get(item.productId) ?? 0) + item.quantity,
+      );
+    }
+
     return products.map(product => {
       if (typeof product.stockLeft !== 'number') {
         return product;
       }
-      const deltaQty = items
-        .filter(i => i.productId === product.id)
-        .reduce((sum, i) => sum + i.quantity, 0);
+      const deltaQty = qtyByProduct.get(product.id) ?? 0;
       if (deltaQty <= 0) {
         return product;
       }
@@ -258,12 +306,13 @@ export class CartRepositoryImpl implements CartRepository {
       availableCoins = 0,
     } = params;
 
+    const productById = new Map(products.map(p => [p.id, p]));
     let itemCount = 0;
     let itemTotal = 0;
     let mrpTotal = 0;
 
     for (const item of cartItems) {
-      const product = products.find(p => p.id === item.productId);
+      const product = productById.get(item.productId);
       const variant = product?.variants.find(v => v.id === item.variantId);
       if (!product || !variant) {
         continue;

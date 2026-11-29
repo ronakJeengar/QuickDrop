@@ -75,9 +75,10 @@ export class OrderRepositoryImpl implements OrderRepository {
   }
 
   buildOrderFromCart(params: BuildOrderParams): Order {
+    const productById = new Map(params.products.map(p => [p.id, p]));
     const snapshots: OrderItemSnapshot[] = [];
     for (const item of params.cartItems) {
-      const product = params.products.find(p => p.id === item.productId);
+      const product = productById.get(item.productId);
       const variant = product?.variants.find(v => v.id === item.variantId);
       if (!product || !variant) {
         continue;

@@ -1,6 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import { APP_CONSTANTS } from '../../core/constants';
 
-export function useToastController(durationMs = 2200) {
+const ToastMessageContext = createContext<string | null>(null);
+const ToastDispatchContext = createContext<(msg: string) => void>(() => {});
+
+export function useToastController(
+  durationMs = APP_CONSTANTS.TOAST_DURATION_MS,
+) {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -30,4 +43,30 @@ export function useToastController(durationMs = 2200) {
   }, []);
 
   return { toastMessage, showToast };
+}
+
+/**
+ * Isolated toast provider splitting dispatch (`showToast`) from message state
+ * so showing/dismissing a toast never triggers tree-wide store re-renders.
+ */
+export function ToastProvider({ children }: { children: React.ReactNode }) {
+  const { toastMessage, showToast } = useToastController();
+
+  return React.createElement(
+    ToastDispatchContext.Provider,
+    { value: showToast },
+    React.createElement(
+      ToastMessageContext.Provider,
+      { value: toastMessage },
+      children,
+    ),
+  );
+}
+
+export function useToastDispatch(): (msg: string) => void {
+  return useContext(ToastDispatchContext);
+}
+
+export function useToastMessage(): string | null {
+  return useContext(ToastMessageContext);
 }

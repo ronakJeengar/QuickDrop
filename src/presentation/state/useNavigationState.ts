@@ -27,6 +27,11 @@ export function useNavigationState(initialCategoryId: string) {
   const [isSubscriptionsModalOpen, setSubscriptionsModalOpen] = useState(false);
   const [isRewardsModalOpen, setRewardsModalOpen] = useState(false);
   const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
+  const [isDarkMode, setIsDarkMode] = useState(false);
+
+  const toggleDarkMode = () => {
+    setIsDarkMode(prev => !prev);
+  };
 
   const openCategory = (categoryId: string) => {
     setSelectedCategoryId(categoryId);
@@ -90,6 +95,9 @@ export function useNavigationState(initialCategoryId: string) {
     setRewardsModalOpen,
     invoiceOrder,
     setInvoiceOrder,
+    isDarkMode,
+    setIsDarkMode,
+    toggleDarkMode,
     closeAllOverlays,
   };
 }

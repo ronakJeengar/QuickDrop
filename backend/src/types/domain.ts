@@ -1,0 +1,157 @@
+export type OrderStage =
+  | 'confirmed'
+  | 'packing'
+  | 'assigned'
+  | 'out_for_delivery'
+  | 'delivered'
+  | 'cancelled';
+
+export interface ProductVariantDto {
+  id: string;
+  label: string;
+  price: number;
+  mrp: number;
+}
+
+export interface ProductRecord {
+  id: string;
+  categoryId: string;
+  subCategory: string;
+  name: string;
+  brand: string;
+  emoji: string;
+  badgeText?: string | null;
+  deliveryMins: number;
+  isVeg: boolean;
+  rating: number;
+  ratingCount: string;
+  description: string;
+  highlights: string[];
+  shelfLife: string;
+  tags: string[];
+  stockLeft?: number | null;
+  isPublished: boolean;
+  variants: ProductVariantDto[];
+  updatedAt: string;
+}
+
+export interface CategoryRecord {
+  id: string;
+  name: string;
+  shortName: string;
+  emoji: string;
+  tintBg: string;
+  tagline: string;
+  subCategories: string[];
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface BannerRecord {
+  id: string;
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  ctaText: string;
+  categoryId: string;
+  accentBg: string;
+  emoji: string;
+  isActive: boolean;
+  sortOrder: number;
+}
+
+export interface CouponRecord {
+  code: string;
+  title: string;
+  description: string;
+  minOrder: number;
+  discountType: 'flat' | 'percent';
+  discountValue: number;
+  maxDiscount?: number | null;
+  isActive: boolean;
+}
+
+export interface OrderRecord {
+  id: string;
+  orderNumber: string;
+  userId?: string | null;
+  customerName: string;
+  customerPhone: string;
+  hubName: string;
+  addressSummary: string;
+  itemTotal: number;
+  handlingFee: number;
+  deliveryFee: number;
+  discount: number;
+  tip: number;
+  grandTotal: number;
+  savings: number;
+  paymentMethod: 'upi' | 'wallet' | 'card' | 'cod';
+  couponCode?: string | null;
+  stage: OrderStage;
+  riderName: string;
+  riderPhone: string;
+  riderRating: string;
+  riderVehicle?: string | null;
+  riderDistanceKm: number;
+  riderCheckpoint: string;
+  otp: string;
+  etaMins: number;
+  deliveryNote?: string | null;
+  deliverySlot?: string | null;
+  cancelReason?: string | null;
+  ratingGiven?: number | null;
+  createdAt: string;
+  items?: {
+    id: number;
+    productId: string;
+    variantId: string;
+    name: string;
+    brand: string;
+    variantLabel: string;
+    price: number;
+    mrp: number;
+    quantity: number;
+  }[];
+  messages?: {
+    id: string;
+    sender: 'user' | 'rider' | 'crm_agent';
+    text: string;
+    createdAt: string;
+  }[];
+}
+
+export interface CustomerSummaryRecord {
+  id: string;
+  fullName: string;
+  phone: string;
+  email: string;
+  walletBalance: number;
+  loyaltyCoins: number;
+  isPassMember: boolean;
+  preferredHub?: string | null;
+  orderCount: number;
+  totalSpent: number;
+}
+
+export interface SupportTicketRecord {
+  id: string;
+  orderNumber: string;
+  customerName: string;
+  issueType: string;
+  message: string;
+  status: 'Open' | 'Resolved';
+  resolutionNote?: string | null;
+  createdAt: string;
+}
+
+export interface CrmDashboardStats {
+  totalRevenue: number;
+  totalOrders: number;
+  liveOrders: number;
+  deliveredOrders: number;
+  cancelledOrders: number;
+  openTickets: number;
+  lowStockProducts: number;
+  publishedProducts: number;
+}

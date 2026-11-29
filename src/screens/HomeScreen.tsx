@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -33,6 +33,58 @@ interface HomeScreenProps {
   topInset: number;
 }
 
+const PROTEIN_PICK_IDS = new Set([
+  'prod-farm-eggs',
+  'prod-paneer',
+  'prod-amul-milk',
+  'prod-avocado',
+  'prod-peanut-butter',
+  'prod-greek-yogurt',
+  'prod-rolled-oats',
+]);
+
+/**
+ * Isolated flash countdown badge so 1-second ticks only re-render the badge text,
+ * never the parent HomeScreen or product rails.
+ */
+const FlashDealCountdown = React.memo(function FlashDealCountdownInner({
+  theme,
+}: {
+  theme: ThemePalette;
+}) {
+  const [secondsLeft, setSecondsLeft] = useState<number>(
+    APP_CONSTANTS.FLASH_DEAL_INITIAL_SECONDS,
+  );
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setSecondsLeft(prev =>
+        prev > 0 ? prev - 1 : APP_CONSTANTS.FLASH_DEAL_INITIAL_SECONDS,
+      );
+    }, 1000);
+    if (
+      typeof interval === 'object' &&
+      interval !== null &&
+      'unref' in interval
+    ) {
+      (interval as { unref: () => void }).unref();
+    }
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <View
+      style={[
+        styles.timerBadge,
+        { backgroundColor: theme.badgeYellowBg },
+      ]}>
+      <Text style={[styles.timerText, { color: theme.badgeYellowText }]}>
+        ENDS IN {formatCountdown(secondsLeft)}
+      </Text>
+    </View>
+  );
+});
+
 export function HomeScreen({ theme, topInset }: HomeScreenProps) {
   const {
     categories,
@@ -61,76 +113,76 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
     user,
   } = useAppStore();
 
-  const [flashSeconds, setFlashSeconds] = useState<number>(
-    APP_CONSTANTS.FLASH_DEAL_INITIAL_SECONDS,
-  );
   const [quickTag, setQuickTag] = useState<
     'all' | 'under49' | 'protein' | 'chilled' | 'toprated' | 'wellness'
   >('all');
 
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setFlashSeconds(prev =>
-        prev > 0 ? prev - 1 : APP_CONSTANTS.FLASH_DEAL_INITIAL_SECONDS,
-      );
-    }, 1000);
-    if (typeof interval === 'object' && interval !== null && 'unref' in interval) {
-      (interval as { unref: () => void }).unref();
+  const visibleProducts = useMemo(
+    () => (vegOnly ? products.filter(p => p.isVeg) : products),
+    [products, vegOnly],
+  );
+
+  const visibleProductMap = useMemo(
+    () => new Map(visibleProducts.map(p => [p.id, p])),
+    [visibleProducts],
+  );
+
+  const bestsellers = useMemo(
+    () => visibleProducts.filter(p => p.tags.includes('bestseller')),
+    [visibleProducts],
+  );
+  const deals = useMemo(
+    () => visibleProducts.filter(p => p.tags.includes('deal')),
+    [visibleProducts],
+  );
+  const breakfast = useMemo(
+    () => visibleProducts.filter(p => p.tags.includes('breakfast')),
+    [visibleProducts],
+  );
+  const recentlyViewed = useMemo(
+    () =>
+      recentlyViewedIds
+        .map(id => visibleProductMap.get(id))
+        .filter((p): p is NonNullable<typeof p> => Boolean(p)),
+    [recentlyViewedIds, visibleProductMap],
+  );
+
+  const quickPickProducts = useMemo(() => {
+    switch (quickTag) {
+      case 'under49':
+        return visibleProducts.filter(p => p.variants[0].price <= 49);
+      case 'protein':
+        return visibleProducts.filter(p => PROTEIN_PICK_IDS.has(p.id));
+      case 'chilled':
+        return visibleProducts.filter(
+          p =>
+            p.categoryId === 'cold-drinks' ||
+            p.id === 'prod-ice-cream' ||
+            p.id === 'prod-greek-yogurt',
+        );
+      case 'toprated':
+        return visibleProducts.filter(p => p.rating >= 4.8);
+      case 'wellness':
+        return visibleProducts.filter(
+          p =>
+            p.categoryId === 'pharma-wellness' ||
+            p.categoryId === 'electronics-stationery',
+        );
+      default:
+        return [];
     }
-    return () => clearInterval(interval);
-  }, []);
+  }, [quickTag, visibleProducts]);
 
-  const visibleProducts = vegOnly
-    ? products.filter(p => p.isVeg)
-    : products;
-
-  const bestsellers = visibleProducts.filter(p =>
-    p.tags.includes('bestseller'),
+  const liveOrder = useMemo(
+    () =>
+      orders.find(o => o.stage !== 'delivered' && o.stage !== 'cancelled') ??
+      null,
+    [orders],
   );
-  const deals = visibleProducts.filter(p => p.tags.includes('deal'));
-  const breakfast = visibleProducts.filter(p =>
-    p.tags.includes('breakfast'),
+  const lastDeliveredOrder = useMemo(
+    () => orders.find(o => o.stage === 'delivered') ?? null,
+    [orders],
   );
-  const recentlyViewed = recentlyViewedIds
-    .map(id => visibleProducts.find(p => p.id === id))
-    .filter((p): p is NonNullable<typeof p> => Boolean(p));
-
-  const quickPickProducts =
-    quickTag === 'under49'
-      ? visibleProducts.filter(p => p.variants[0].price <= 49)
-      : quickTag === 'protein'
-        ? visibleProducts.filter(
-            p =>
-              p.id === 'prod-farm-eggs' ||
-              p.id === 'prod-paneer' ||
-              p.id === 'prod-amul-milk' ||
-              p.id === 'prod-avocado' ||
-              p.id === 'prod-peanut-butter' ||
-              p.id === 'prod-greek-yogurt' ||
-              p.id === 'prod-rolled-oats',
-          )
-        : quickTag === 'chilled'
-          ? visibleProducts.filter(
-              p =>
-                p.categoryId === 'cold-drinks' ||
-                p.id === 'prod-ice-cream' ||
-                p.id === 'prod-greek-yogurt',
-            )
-          : quickTag === 'toprated'
-            ? visibleProducts.filter(p => p.rating >= 4.8)
-            : quickTag === 'wellness'
-              ? visibleProducts.filter(
-                  p =>
-                    p.categoryId === 'pharma-wellness' ||
-                    p.categoryId === 'electronics-stationery',
-                )
-              : [];
-
-  const liveOrder =
-    orders.find(o => o.stage !== 'delivered' && o.stage !== 'cancelled') ??
-    null;
-  const lastDeliveredOrder =
-    orders.find(o => o.stage === 'delivered') ?? null;
 
   const initials = getInitials(user.fullName);
 
@@ -714,16 +766,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
             <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
               Crazy Flash Deals
             </Text>
-            <View
-              style={[
-                styles.timerBadge,
-                { backgroundColor: theme.badgeYellowBg },
-              ]}>
-              <Text
-                style={[styles.timerText, { color: theme.badgeYellowText }]}>
-                ENDS IN {formatCountdown(flashSeconds)}
-              </Text>
-            </View>
+            <FlashDealCountdown theme={theme} />
           </View>
           <Pressable onPress={() => openCategory('fruits-veg')}>
             <Text style={[styles.seeAll, { color: theme.brandOrange }]}>

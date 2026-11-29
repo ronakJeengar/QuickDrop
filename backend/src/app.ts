@@ -1,0 +1,51 @@
+import path from 'node:path';
+import cors from 'cors';
+import express from 'express';
+import { ENV } from './config/env';
+import { DbExecutor } from './db/pool';
+import { errorHandler } from './middleware/errorHandler';
+import { CmsRepository } from './repositories/CmsRepository';
+import { CrmRepository } from './repositories/CrmRepository';
+import { createCmsRouter } from './routes/cmsRoutes';
+import { createCrmRouter } from './routes/crmRoutes';
+import { createStorefrontRouter } from './routes/storefrontRoutes';
+
+export function createApp(db: DbExecutor) {
+  const app = express();
+  const cmsRepo = new CmsRepository(db);
+  const crmRepo = new CrmRepository(db);
+
+  app.use(cors({ origin: ENV.CORS_ORIGIN }));
+  app.use(express.json({ limit: '1mb' }));
+
+  app.get('/api/health', async (_req, res) => {
+    try {
+      await db.query('SELECT 1');
+      res.json({
+        status: 'ok',
+        service: 'quickdrop-backend',
+        database: 'postgresql',
+        timestamp: new Date().toISOString(),
+      });
+    } catch (err) {
+      res.status(503).json({
+        status: 'degraded',
+        database: 'disconnected',
+        message: err instanceof Error ? err.message : 'DB unreachable',
+      });
+    }
+  });
+
+  app.use('/api/v1', createStorefrontRouter(cmsRepo, crmRepo));
+  app.use('/api/cms', createCmsRouter(cmsRepo));
+  app.use('/api/crm', createCrmRouter(crmRepo));
+
+  const adminPublicDir = path.resolve(__dirname, '../public/admin');
+  app.use('/admin', express.static(adminPublicDir));
+  app.get('/', (_req, res) => {
+    res.redirect('/admin');
+  });
+
+  app.use(errorHandler);
+  return app;
+}

@@ -1,0 +1,465 @@
+import { QueryResultRow } from 'pg';
+import { DbExecutor } from '../db/pool';
+import { HttpError } from '../middleware/errorHandler';
+import {
+  BannerRecord,
+  CategoryRecord,
+  CouponRecord,
+  ProductRecord,
+  ProductVariantDto,
+} from '../types/domain';
+
+interface CategoryRow extends QueryResultRow {
+  id: string;
+  name: string;
+  short_name: string;
+  emoji: string;
+  tint_bg: string;
+  tagline: string;
+  sub_categories: string[];
+  sort_order: number;
+  is_active: boolean;
+}
+
+interface ProductRow extends QueryResultRow {
+  id: string;
+  category_id: string;
+  sub_category: string;
+  name: string;
+  brand: string;
+  emoji: string;
+  badge_text: string | null;
+  delivery_mins: number;
+  is_veg: boolean;
+  rating: string | number;
+  rating_count: string;
+  description: string;
+  highlights: string[];
+  shelf_life: string;
+  tags: string[];
+  stock_left: number | null;
+  is_published: boolean;
+  updated_at: Date | string;
+}
+
+interface VariantRow extends QueryResultRow {
+  id: string;
+  product_id: string;
+  label: string;
+  price: number;
+  mrp: number;
+}
+
+interface BannerRow extends QueryResultRow {
+  id: string;
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  cta_text: string;
+  category_id: string;
+  accent_bg: string;
+  emoji: string;
+  is_active: boolean;
+  sort_order: number;
+}
+
+interface CouponRow extends QueryResultRow {
+  code: string;
+  title: string;
+  description: string;
+  min_order: number;
+  discount_type: 'flat' | 'percent';
+  discount_value: number;
+  max_discount: number | null;
+  is_active: boolean;
+}
+
+function mapCategory(row: CategoryRow): CategoryRecord {
+  return {
+    id: row.id,
+    name: row.name,
+    shortName: row.short_name,
+    emoji: row.emoji,
+    tintBg: row.tint_bg,
+    tagline: row.tagline,
+    subCategories: Array.isArray(row.sub_categories) ? row.sub_categories : [],
+    sortOrder: row.sort_order,
+    isActive: row.is_active,
+  };
+}
+
+function mapProduct(
+  row: ProductRow,
+  variants: ProductVariantDto[],
+): ProductRecord {
+  return {
+    id: row.id,
+    categoryId: row.category_id,
+    subCategory: row.sub_category,
+    name: row.name,
+    brand: row.brand,
+    emoji: row.emoji,
+    badgeText: row.badge_text,
+    deliveryMins: row.delivery_mins,
+    isVeg: row.is_veg,
+    rating: Number(row.rating),
+    ratingCount: row.rating_count,
+    description: row.description,
+    highlights: Array.isArray(row.highlights) ? row.highlights : [],
+    shelfLife: row.shelf_life,
+    tags: Array.isArray(row.tags) ? row.tags : [],
+    stockLeft: row.stock_left,
+    isPublished: row.is_published,
+    variants,
+    updatedAt:
+      row.updated_at instanceof Date
+        ? row.updated_at.toISOString()
+        : String(row.updated_at),
+  };
+}
+
+export class CmsRepository {
+  constructor(private readonly db: DbExecutor) {}
+
+  async listCategories(onlyActive = false): Promise<CategoryRecord[]> {
+    const sql = onlyActive
+      ? 'SELECT * FROM categories WHERE is_active = TRUE ORDER BY sort_order ASC, name ASC'
+      : 'SELECT * FROM categories ORDER BY sort_order ASC, name ASC';
+    const res = await this.db.query<CategoryRow>(sql);
+    return res.rows.map(mapCategory);
+  }
+
+  async upsertCategory(input: CategoryRecord): Promise<CategoryRecord> {
+    const res = await this.db.query<CategoryRow>(
+      `INSERT INTO categories (id, name, short_name, emoji, tint_bg, tagline, sub_categories, sort_order, is_active, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, NOW())
+       ON CONFLICT (id) DO UPDATE SET
+         name = EXCLUDED.name,
+         short_name = EXCLUDED.short_name,
+         emoji = EXCLUDED.emoji,
+         tint_bg = EXCLUDED.tint_bg,
+         tagline = EXCLUDED.tagline,
+         sub_categories = EXCLUDED.sub_categories,
+         sort_order = EXCLUDED.sort_order,
+         is_active = EXCLUDED.is_active,
+         updated_at = NOW()
+       RETURNING *`,
+      [
+        input.id,
+        input.name,
+        input.shortName,
+        input.emoji,
+        input.tintBg,
+        input.tagline,
+        JSON.stringify(input.subCategories),
+        input.sortOrder,
+        input.isActive,
+      ],
+    );
+    return mapCategory(res.rows[0]);
+  }
+
+  async listProducts(filters?: {
+    onlyPublished?: boolean;
+    categoryId?: string;
+    query?: string;
+  }): Promise<ProductRecord[]> {
+    const clauses: string[] = [];
+    const params: unknown[] = [];
+
+    if (filters?.onlyPublished) {
+      clauses.push('is_published = TRUE');
+    }
+    if (filters?.categoryId) {
+      params.push(filters.categoryId);
+      clauses.push(`category_id = $${params.length}`);
+    }
+    if (filters?.query?.trim()) {
+      params.push(`%${filters.query.trim()}%`);
+      const idx = params.length;
+      clauses.push(
+        `(name ILIKE $${idx} OR brand ILIKE $${idx} OR sub_category ILIKE $${idx})`,
+      );
+    }
+
+    const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+    const [prodRes, varRes] = await Promise.all([
+      this.db.query<ProductRow>(
+        `SELECT * FROM products ${where} ORDER BY updated_at DESC, name ASC`,
+        params,
+      ),
+      this.db.query<VariantRow>(
+        'SELECT * FROM product_variants ORDER BY sort_order ASC, price ASC',
+      ),
+    ]);
+
+    const variantsByProd = new Map<string, ProductVariantDto[]>();
+    for (const v of varRes.rows) {
+      const list = variantsByProd.get(v.product_id) ?? [];
+      list.push({
+        id: v.id,
+        label: v.label,
+        price: v.price,
+        mrp: v.mrp,
+      });
+      variantsByProd.set(v.product_id, list);
+    }
+
+    return prodRes.rows.map(row =>
+      mapProduct(row, variantsByProd.get(row.id) ?? []),
+    );
+  }
+
+  async saveProduct(input: {
+    id: string;
+    categoryId: string;
+    subCategory: string;
+    name: string;
+    brand: string;
+    emoji?: string;
+    badgeText?: string | null;
+    deliveryMins?: number;
+    isVeg?: boolean;
+    description?: string;
+    highlights?: string[];
+    shelfLife?: string;
+    tags?: string[];
+    stockLeft?: number | null;
+    isPublished?: boolean;
+    variants: ProductVariantDto[];
+  }): Promise<ProductRecord> {
+    return this.db.withTransaction(async client => {
+      const prodRes = await client.query<ProductRow>(
+        `INSERT INTO products (
+           id, category_id, sub_category, name, brand, emoji, badge_text,
+           delivery_mins, is_veg, description, highlights, shelf_life, tags,
+           stock_left, is_published, updated_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13::jsonb,$14,$15,NOW())
+         ON CONFLICT (id) DO UPDATE SET
+           category_id = EXCLUDED.category_id,
+           sub_category = EXCLUDED.sub_category,
+           name = EXCLUDED.name,
+           brand = EXCLUDED.brand,
+           emoji = EXCLUDED.emoji,
+           badge_text = EXCLUDED.badge_text,
+           delivery_mins = EXCLUDED.delivery_mins,
+           is_veg = EXCLUDED.is_veg,
+           description = EXCLUDED.description,
+           highlights = EXCLUDED.highlights,
+           shelf_life = EXCLUDED.shelf_life,
+           tags = EXCLUDED.tags,
+           stock_left = EXCLUDED.stock_left,
+           is_published = EXCLUDED.is_published,
+           updated_at = NOW()
+         RETURNING *`,
+        [
+          input.id,
+          input.categoryId,
+          input.subCategory,
+          input.name,
+          input.brand,
+          input.emoji ?? '📦',
+          input.badgeText ?? null,
+          input.deliveryMins ?? 10,
+          input.isVeg ?? true,
+          input.description ?? '',
+          JSON.stringify(input.highlights ?? []),
+          input.shelfLife ?? '3 days',
+          JSON.stringify(input.tags ?? []),
+          input.stockLeft ?? null,
+          input.isPublished ?? true,
+        ],
+      );
+
+      await client.query(
+        'DELETE FROM product_variants WHERE product_id = $1',
+        [input.id],
+      );
+
+      const savedVariants: ProductVariantDto[] = [];
+      for (let i = 0; i < input.variants.length; i += 1) {
+        const v = input.variants[i];
+        await client.query(
+          `INSERT INTO product_variants (id, product_id, label, price, mrp, sort_order)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [v.id, input.id, v.label, v.price, v.mrp, i],
+        );
+        savedVariants.push(v);
+      }
+
+      return mapProduct(prodRes.rows[0], savedVariants);
+    });
+  }
+
+  async updateProductStockOrPublish(
+    productId: string,
+    patch: { stockLeft?: number | null; isPublished?: boolean },
+  ): Promise<ProductRecord> {
+    const sets: string[] = [];
+    const params: unknown[] = [];
+
+    if (patch.stockLeft !== undefined) {
+      params.push(patch.stockLeft);
+      sets.push(`stock_left = $${params.length}`);
+    }
+    if (patch.isPublished !== undefined) {
+      params.push(patch.isPublished);
+      sets.push(`is_published = $${params.length}`);
+    }
+    if (sets.length === 0) {
+      throw new HttpError(400, 'No fields provided to update');
+    }
+
+    params.push(productId);
+    const res = await this.db.query<ProductRow>(
+      `UPDATE products SET ${sets.join(', ')}, updated_at = NOW() WHERE id = $${params.length} RETURNING *`,
+      params,
+    );
+    if (res.rows.length === 0) {
+      throw new HttpError(404, `Product ${productId} not found`, 'NOT_FOUND');
+    }
+
+    const varRes = await this.db.query<VariantRow>(
+      'SELECT * FROM product_variants WHERE product_id = $1 ORDER BY sort_order ASC',
+      [productId],
+    );
+    return mapProduct(
+      res.rows[0],
+      varRes.rows.map(v => ({
+        id: v.id,
+        label: v.label,
+        price: v.price,
+        mrp: v.mrp,
+      })),
+    );
+  }
+
+  async deleteProduct(productId: string): Promise<void> {
+    const res = await this.db.query(
+      'DELETE FROM products WHERE id = $1',
+      [productId],
+    );
+    if ((res.rowCount ?? 0) === 0) {
+      throw new HttpError(404, `Product ${productId} not found`, 'NOT_FOUND');
+    }
+  }
+
+  async listBanners(onlyActive = false): Promise<BannerRecord[]> {
+    const sql = onlyActive
+      ? 'SELECT * FROM cms_banners WHERE is_active = TRUE ORDER BY sort_order ASC'
+      : 'SELECT * FROM cms_banners ORDER BY sort_order ASC';
+    const res = await this.db.query<BannerRow>(sql);
+    return res.rows.map(row => ({
+      id: row.id,
+      eyebrow: row.eyebrow,
+      title: row.title,
+      subtitle: row.subtitle,
+      ctaText: row.cta_text,
+      categoryId: row.category_id,
+      accentBg: row.accent_bg,
+      emoji: row.emoji,
+      isActive: row.is_active,
+      sortOrder: row.sort_order,
+    }));
+  }
+
+  async saveBanner(input: BannerRecord): Promise<BannerRecord> {
+    const res = await this.db.query<BannerRow>(
+      `INSERT INTO cms_banners (id, eyebrow, title, subtitle, cta_text, category_id, accent_bg, emoji, is_active, sort_order, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NOW())
+       ON CONFLICT (id) DO UPDATE SET
+         eyebrow = EXCLUDED.eyebrow,
+         title = EXCLUDED.title,
+         subtitle = EXCLUDED.subtitle,
+         cta_text = EXCLUDED.cta_text,
+         category_id = EXCLUDED.category_id,
+         accent_bg = EXCLUDED.accent_bg,
+         emoji = EXCLUDED.emoji,
+         is_active = EXCLUDED.is_active,
+         sort_order = EXCLUDED.sort_order,
+         updated_at = NOW()
+       RETURNING *`,
+      [
+        input.id,
+        input.eyebrow,
+        input.title,
+        input.subtitle,
+        input.ctaText,
+        input.categoryId,
+        input.accentBg,
+        input.emoji,
+        input.isActive,
+        input.sortOrder,
+      ],
+    );
+    const row = res.rows[0];
+    return {
+      id: row.id,
+      eyebrow: row.eyebrow,
+      title: row.title,
+      subtitle: row.subtitle,
+      ctaText: row.cta_text,
+      categoryId: row.category_id,
+      accentBg: row.accent_bg,
+      emoji: row.emoji,
+      isActive: row.is_active,
+      sortOrder: row.sort_order,
+    };
+  }
+
+  async listCoupons(onlyActive = false): Promise<CouponRecord[]> {
+    const sql = onlyActive
+      ? 'SELECT * FROM coupons WHERE is_active = TRUE ORDER BY min_order ASC'
+      : 'SELECT * FROM coupons ORDER BY min_order ASC';
+    const res = await this.db.query<CouponRow>(sql);
+    return res.rows.map(r => ({
+      code: r.code,
+      title: r.title,
+      description: r.description,
+      minOrder: r.min_order,
+      discountType: r.discount_type,
+      discountValue: r.discount_value,
+      maxDiscount: r.max_discount,
+      isActive: r.is_active,
+    }));
+  }
+
+  async saveCoupon(input: CouponRecord): Promise<CouponRecord> {
+    const normalized = input.code.trim().toUpperCase();
+    const res = await this.db.query<CouponRow>(
+      `INSERT INTO coupons (code, title, description, min_order, discount_type, discount_value, max_discount, is_active, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NOW())
+       ON CONFLICT (code) DO UPDATE SET
+         title = EXCLUDED.title,
+         description = EXCLUDED.description,
+         min_order = EXCLUDED.min_order,
+         discount_type = EXCLUDED.discount_type,
+         discount_value = EXCLUDED.discount_value,
+         max_discount = EXCLUDED.max_discount,
+         is_active = EXCLUDED.is_active,
+         updated_at = NOW()
+       RETURNING *`,
+      [
+        normalized,
+        input.title,
+        input.description,
+        input.minOrder,
+        input.discountType,
+        input.discountValue,
+        input.maxDiscount ?? null,
+        input.isActive,
+      ],
+    );
+    const r = res.rows[0];
+    return {
+      code: r.code,
+      title: r.title,
+      description: r.description,
+      minOrder: r.min_order,
+      discountType: r.discount_type,
+      discountValue: r.discount_value,
+      maxDiscount: r.max_discount,
+      isActive: r.is_active,
+    };
+  }
+}

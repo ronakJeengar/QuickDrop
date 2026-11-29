@@ -1,6 +1,18 @@
 import React from 'react';
+import { Text } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
+import App from '../App';
 import { AppImage } from '../src/components/AppImage';
+import { ErrorBoundary } from '../src/components/ErrorBoundary';
+
+jest.mock('react-native-safe-area-context', () => {
+  const actual = jest.requireActual('react-native-safe-area-context');
+  return {
+    ...actual,
+    SafeAreaProvider: ({ children }: { children: React.ReactNode }) => children,
+    useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+  };
+});
 import {
   APP_CONSTANTS,
   APP_RASTER_LOGOS,
@@ -83,6 +95,75 @@ describe('Core Constants, Theme, Utils & Unified AppImage', () => {
     expect(root.findByProps({ testID: 'img-remote' })).toBeTruthy();
 
     ReactTestRenderer.act(() => {
+      renderer.unmount();
+    });
+  });
+
+  test('ErrorBoundary catches render crash and recovers when Reload Screen is pressed', () => {
+    let shouldThrow = true;
+    function BuggyWidget() {
+      if (shouldThrow) {
+        throw new Error('Simulated render crash');
+      }
+      return <Text testID="recovered-child">Recovered</Text>;
+    }
+
+    const consoleSpy = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    ReactTestRenderer.act(() => {
+      renderer = ReactTestRenderer.create(
+        <ErrorBoundary>
+          <BuggyWidget />
+        </ErrorBoundary>,
+      );
+    });
+
+    expect(
+      renderer.root.findByProps({ testID: 'app-error-boundary' }),
+    ).toBeTruthy();
+
+    shouldThrow = false;
+    ReactTestRenderer.act(() => {
+      renderer.root
+        .findByProps({ testID: 'error-boundary-retry-btn' })
+        .props.onPress();
+    });
+    expect(renderer.root.findByProps({ testID: 'recovered-child' })).toBeTruthy();
+
+    consoleSpy.mockRestore();
+    ReactTestRenderer.act(() => {
+      renderer.unmount();
+    });
+  });
+
+  test('Dark Mode switch toggles live dark palette in AccountScreen', async () => {
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(() => {
+      renderer = ReactTestRenderer.create(<App />);
+    });
+
+    await ReactTestRenderer.act(() => {
+      renderer.root.findByProps({ testID: 'tab-account' }).props.onPress();
+    });
+
+    const toggle = renderer.root.findByProps({
+      testID: 'account-dark-mode-switch',
+    });
+    expect(toggle.props.value).toBe(false);
+
+    await ReactTestRenderer.act(() => {
+      toggle.props.onValueChange(true);
+    });
+
+    expect(
+      renderer.root.findByProps({ testID: 'account-dark-mode-switch' }).props
+        .value,
+    ).toBe(true);
+
+    await ReactTestRenderer.act(() => {
       renderer.unmount();
     });
   });

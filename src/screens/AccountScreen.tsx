@@ -29,6 +29,7 @@ interface AccountLinkRow {
 interface AccountSwitchRow {
   id: string;
   kind: 'switch';
+  testID?: string;
   icon: QuickDropIconName;
   iconBg: string;
   iconColor: string;
@@ -71,6 +72,8 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
     setActiveTab,
     vegOnly,
     setVegOnly,
+    isDarkMode,
+    toggleDarkMode,
     logout,
   } = useAppStore();
 
@@ -316,6 +319,18 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
                 onValueChange: setVegOnly,
               },
               {
+                id: 'dark-mode-switch',
+                kind: 'switch',
+                testID: 'account-dark-mode-switch',
+                icon: 'sparkles',
+                iconBg: theme.accentSoft,
+                iconColor: theme.brandOrange,
+                title: 'Dark Mode',
+                sub: isDarkMode ? 'Obsidian dark theme active' : 'Switch to dark slate theme',
+                value: isDarkMode,
+                onValueChange: toggleDarkMode,
+              },
+              {
                 id: 'wallet',
                 kind: 'link',
                 testID: 'account-wallet-row',
@@ -424,6 +439,7 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
                     </Text>
                   </View>
                   <Switch
+                    testID={entry.testID}
                     value={entry.value}
                     onValueChange={entry.onValueChange}
                     trackColor={{

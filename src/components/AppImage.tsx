@@ -66,7 +66,7 @@ export interface AppImageProps {
  * Supports remote URIs (with graceful vector fallback), local PNGs,
  * brand SVGs, product SVG artwork, illustrations, and UI icons.
  */
-export function AppImage({
+export const AppImage = React.memo(function AppImageInner({
   source,
   svgLogo,
   rasterLogo,
@@ -186,7 +186,7 @@ export function AppImage({
       {renderContent()}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

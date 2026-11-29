@@ -1,0 +1,244 @@
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import test from 'node:test';
+import { createApp } from '../src/app';
+import type { DbClient, DbExecutor } from '../src/db/pool';
+
+function createMockDb(
+  handler: (sql: string, params?: unknown[]) => { rows: unknown[]; rowCount?: number },
+): DbExecutor {
+  const client: DbClient = {
+    async query(text: string, params?: unknown[]) {
+      const res = handler(text, params);
+      return {
+        rows: res.rows,
+        rowCount: res.rowCount ?? res.rows.length,
+        command: 'SELECT',
+        oid: 0,
+        fields: [],
+      } as never;
+    },
+  };
+
+  return {
+    ...client,
+    async withTransaction<R>(fn: (c: DbClient) => Promise<R>): Promise<R> {
+      return fn(client);
+    },
+  };
+}
+
+async function withServer(
+  db: DbExecutor,
+  run: (baseUrl: string) => Promise<void>,
+) {
+  const app = createApp(db);
+  const server = http.createServer(app);
+  await new Promise<void>(resolve => server.listen(0, resolve));
+  const addr = server.address();
+  assert(addr && typeof addr === 'object');
+  const baseUrl = `http://127.0.0.1:${addr.port}`;
+  try {
+    await run(baseUrl);
+  } finally {
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+}
+
+test('GET /api/health confirms PostgreSQL readiness', async () => {
+  const db = createMockDb(() => ({ rows: [{ '?column?': 1 }] }));
+  await withServer(db, async baseUrl => {
+    const res = await fetch(`${baseUrl}/api/health`);
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { status: string; database: string };
+    assert.equal(body.status, 'ok');
+    assert.equal(body.database, 'postgresql');
+  });
+});
+
+test('CMS /api/cms/products supports listing, saving, and validation', async () => {
+  const queries: string[] = [];
+  const db = createMockDb((sql, params) => {
+    queries.push(sql);
+    if (sql.includes('FROM products')) {
+      return {
+        rows: [
+          {
+            id: 'prod-amul-milk',
+            category_id: 'dairy-bread',
+            sub_category: 'Milk & Curd',
+            name: 'Amul Milk',
+            brand: 'Amul',
+            emoji: '🥛',
+            badge_text: 'BESTSELLER',
+            delivery_mins: 10,
+            is_veg: true,
+            rating: '4.9',
+            rating_count: '10k+',
+            description: 'Fresh milk',
+            highlights: [],
+            shelf_life: '2 days',
+            tags: ['bestseller'],
+            stock_left: 25,
+            is_published: true,
+            updated_at: '2026-11-29T00:00:00.000Z',
+          },
+        ],
+      };
+    }
+    if (sql.includes('FROM product_variants')) {
+      return {
+        rows: [
+          {
+            id: 'v-amul-500',
+            product_id: 'prod-amul-milk',
+            label: '500 ml',
+            price: 27,
+            mrp: 29,
+          },
+        ],
+      };
+    }
+    if (sql.includes('INSERT INTO products')) {
+      return {
+        rows: [
+          {
+            id: params?.[0],
+            category_id: params?.[1],
+            sub_category: params?.[2],
+            name: params?.[3],
+            brand: params?.[4],
+            emoji: params?.[5],
+            badge_text: null,
+            delivery_mins: 10,
+            is_veg: true,
+            rating: '4.7',
+            rating_count: '1k+',
+            description: '',
+            highlights: [],
+            shelf_life: '3 days',
+            tags: [],
+            stock_left: 15,
+            is_published: true,
+            updated_at: '2026-11-29T00:00:00.000Z',
+          },
+        ],
+      };
+    }
+    return { rows: [] };
+  });
+
+  await withServer(db, async baseUrl => {
+    const listRes = await fetch(`${baseUrl}/api/cms/products`);
+    assert.equal(listRes.status, 200);
+    const listed = (await listRes.json()) as { data: { name: string; variants: unknown[] }[] };
+    assert.equal(listed.data.length, 1);
+    assert.equal(listed.data[0].name, 'Amul Milk');
+    assert.equal(listed.data[0].variants.length, 1);
+
+    // Invalid payload rejected by Zod
+    const badRes = await fetch(`${baseUrl}/api/cms/products`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Missing fields' }),
+    });
+    assert.equal(badRes.status, 400);
+
+    // Valid CMS product upsert
+    const okRes = await fetch(`${baseUrl}/api/cms/products`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: 'prod-oat-milk',
+        categoryId: 'dairy-bread',
+        subCategory: 'Milk & Curd',
+        name: 'Oat Milk Barista',
+        brand: 'AltCo',
+        variants: [{ id: 'v-oat-1l', label: '1 L', price: 185, mrp: 210 }],
+      }),
+    });
+    assert.equal(okRes.status, 201);
+    assert(queries.some(q => q.includes('INSERT INTO products')));
+  });
+});
+
+test('CRM /api/crm/orders/:id supports cancellation with PostgreSQL stock restoration', async () => {
+  const executedSql: string[] = [];
+  const db = createMockDb((sql, params) => {
+    executedSql.push(sql);
+    if (sql.startsWith('SELECT * FROM orders WHERE id = $1')) {
+      return {
+        rows: [
+          {
+            id: 'ord-2001',
+            order_number: 'QD-90412',
+            user_id: 'usr-rohan',
+            customer_name: 'Rohan Verma',
+            customer_phone: '9876543210',
+            hub_name: 'Indiranagar Dark Store',
+            address_summary: 'Home',
+            item_total: 195,
+            handling_fee: 4,
+            delivery_fee: 0,
+            discount: 0,
+            tip: 0,
+            grand_total: 199,
+            savings: 45,
+            payment_method: 'upi',
+            coupon_code: null,
+            stage: executedSql.some(s => s.includes('UPDATE orders'))
+              ? 'cancelled'
+              : 'confirmed',
+            rider_name: 'Vikram K.',
+            rider_phone: '+91 98112 34560',
+            rider_rating: '4.9',
+            rider_vehicle: 'EV Scooter',
+            rider_distance_km: 0,
+            rider_checkpoint: 'Order cancelled',
+            otp: '4821',
+            eta_mins: 0,
+            delivery_note: null,
+            delivery_slot: 'Instant',
+            cancel_reason: (params?.[6] as string) ?? null,
+            rating_given: null,
+            created_at: '2026-11-29T00:00:00.000Z',
+          },
+        ],
+      };
+    }
+    if (sql.includes('SELECT product_id, quantity FROM order_items')) {
+      return { rows: [{ product_id: 'prod-momos', quantity: 2 }] };
+    }
+    return { rows: [] };
+  });
+
+  await withServer(db, async baseUrl => {
+    const res = await fetch(`${baseUrl}/api/crm/orders/ord-2001`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        stage: 'cancelled',
+        cancelReason: 'Customer requested cancellation',
+      }),
+    });
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { data: { stage: string } };
+    assert.equal(body.data.stage, 'cancelled');
+    assert(
+      executedSql.some(sql =>
+        sql.includes('UPDATE products SET stock_left = stock_left + $1'),
+      ),
+    );
+  });
+});
+
+test('GET /admin serves QuickDrop CMS & Order CRM web console', async () => {
+  const db = createMockDb(() => ({ rows: [] }));
+  await withServer(db, async baseUrl => {
+    const res = await fetch(`${baseUrl}/admin/`);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert(html.includes('QuickDrop Command Center'));
+    assert(html.includes('order-detail-dialog'));
+  });
+});
