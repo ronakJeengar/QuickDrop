@@ -30,7 +30,7 @@ class SceneDelegate: RCTDefaultReactNativeFactoryDelegate, UIWindowSceneDelegate
     #endif
     
     reactNativeFactory?.startReactNative(
-      withModuleName: "DemoApp",
+      withModuleName: "QuickDrop",
       in: window,
       connectionOptions: connectionOptions
     )

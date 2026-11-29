@@ -231,7 +231,7 @@ export function AddressModal({ theme }: AddressModalProps) {
                 </Pressable>
               </>
             ) : (
-              /* Add New Address Form (DemoApp grouped style) */
+              /* Add New Address Form (QuickDrop grouped style) */
               <View>
                 <View style={styles.labelChipsRow}>
                   {LABELS.map(item => {

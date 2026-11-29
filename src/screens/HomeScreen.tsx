@@ -201,7 +201,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
       showsVerticalScrollIndicator={false}
       style={{ backgroundColor: theme.screenBg }}
       contentContainerStyle={styles.scrollContent}>
-      {/* Orange Hero Header — aligned with QuickDrop DemoApp UI */}
+      {/* Orange Hero Header — aligned with QuickDrop Storefront UI */}
       <View
         style={[
           styles.heroHeader,
