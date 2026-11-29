@@ -60,8 +60,6 @@ function AppShell() {
         styles.root,
         {
           backgroundColor: theme.screenBg,
-          paddingLeft: safeAreaInsets.left,
-          paddingRight: safeAreaInsets.right,
         },
       ]}>
       <StatusBar barStyle="light-content" />

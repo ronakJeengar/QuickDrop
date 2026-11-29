@@ -208,7 +208,8 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
           {
             backgroundColor: theme.heroOrange,
             paddingTop: topInset + 10,
-            paddingHorizontal: r.pagePaddingX,
+            paddingLeft: r.pagePaddingX + r.safeLeft,
+            paddingRight: r.pagePaddingX + r.safeRight,
           },
         ]}>
         <View pointerEvents="none" style={styles.heroGlowCircle} />
@@ -398,7 +399,15 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
       </View>
 
       {/* Rounded White Sheet Body */}
-      <View style={[styles.sheetBody, { backgroundColor: theme.screenBg }]}>
+      <View
+        style={[
+          styles.sheetBody,
+          {
+            backgroundColor: theme.screenBg,
+            paddingLeft: r.safeLeft,
+            paddingRight: r.safeRight,
+          },
+        ]}>
         <View style={[styles.responsiveContainer, { maxWidth: r.pageMaxWidth }]}>
         {products.length === 0 && (isCatalogLoading || apiSyncError) ? (
           <View
@@ -616,7 +625,11 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
           </Pressable>
         </View>
 
-        <View style={styles.categoryGrid}>
+        <View
+          style={[
+            styles.categoryGrid,
+            { paddingHorizontal: Math.max(8, r.pagePaddingX - 4) },
+          ]}>
           {categories.map(cat => (
             <Pressable
               key={cat.id}

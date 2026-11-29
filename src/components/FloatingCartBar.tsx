@@ -28,7 +28,8 @@ export function FloatingCartBar({ theme }: FloatingCartBarProps) {
       style={[
         styles.wrapper,
         {
-          paddingHorizontal: Math.max(10, r.pagePaddingX - 2),
+          paddingLeft: Math.max(10, r.pagePaddingX - 2) + r.safeLeft,
+          paddingRight: Math.max(10, r.pagePaddingX - 2) + r.safeRight,
           maxWidth: r.floatingBarMaxWidth,
         },
       ]}>

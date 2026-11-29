@@ -97,7 +97,8 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
           {
             backgroundColor: theme.heroOrange,
             paddingTop: topInset + 14,
-            paddingHorizontal: r.pagePaddingX,
+            paddingLeft: r.pagePaddingX + r.safeLeft,
+            paddingRight: r.pagePaddingX + r.safeRight,
           },
         ]}>
         <View pointerEvents="none" style={styles.heroGlow} />
@@ -171,7 +172,8 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
           styles.sheet,
           {
             backgroundColor: theme.surfaceAlt,
-            paddingHorizontal: r.pagePaddingX,
+            paddingLeft: r.pagePaddingX + r.safeLeft,
+            paddingRight: r.pagePaddingX + r.safeRight,
           },
         ]}>
         <View style={[styles.sheetInner, { maxWidth: r.narrowMaxWidth }]}>

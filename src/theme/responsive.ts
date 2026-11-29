@@ -20,6 +20,8 @@ export const RESPONSIVE_BREAKPOINTS = {
 export interface ResponsiveMetrics {
   width: number;
   height: number;
+  safeLeft: number;
+  safeRight: number;
   usableWidth: number;
   isLandscape: boolean;
   isShortHeight: boolean;
@@ -125,19 +127,13 @@ export function computeResponsiveMetrics(
   const isTabletOrDuo = usableWidth > RESPONSIVE_BREAKPOINTS.phoneMax;
 
   const pageMaxWidth =
-    usableWidth >= 1024
-      ? Math.min(usableWidth, 980)
-      : usableWidth >= 768
-        ? Math.min(usableWidth, 820)
-        : usableWidth > RESPONSIVE_BREAKPOINTS.phoneMax
-          ? Math.min(usableWidth, 680)
-          : usableWidth;
+    usableWidth >= 1024 ? Math.min(usableWidth, 980) : usableWidth;
 
   const narrowMaxWidth =
-    usableWidth >= 768
-      ? 680
-      : usableWidth > RESPONSIVE_BREAKPOINTS.phoneMax
-        ? Math.min(usableWidth, 600)
+    usableWidth >= 900
+      ? Math.min(usableWidth, 760)
+      : usableWidth >= 768
+        ? 680
         : usableWidth;
 
   const sheetMaxWidth = isTabletOrDuo
@@ -149,13 +145,9 @@ export function computeResponsiveMetrics(
     isTablet ? 440 : 372,
   );
 
-  const tabBarMaxWidth = isTabletOrDuo
-    ? Math.min(usableWidth, 700)
-    : undefined;
+  const tabBarMaxWidth = usableWidth >= 1024 ? 760 : undefined;
 
-  const floatingBarMaxWidth = isTabletOrDuo
-    ? Math.min(usableWidth - 28, 660)
-    : undefined;
+  const floatingBarMaxWidth = usableWidth >= 1024 ? 720 : undefined;
 
   const pagePaddingX = isCompact ? 12 : isTabletOrDuo ? 20 : 16;
   const gridGap = isCompact ? 8 : isTabletOrDuo ? 12 : 10;
@@ -164,8 +156,10 @@ export function computeResponsiveMetrics(
   const contentInnerWidth = Math.max(240, contentWidth - pagePaddingX * 2);
 
   const homeCategoryColumns = usableWidth >= 540 ? 6 : 4;
-  const homeCategoryTileWidthPct =
-    `${Number((100 / homeCategoryColumns).toFixed(4))}%` as `${number}%`;
+  // Keep sum strictly below 100% so Android/iOS subpixel rounding never wraps the 6th tile onto a new line
+  const homeCategoryTileWidthPct = `${
+    Math.floor((10000 - 25) / homeCategoryColumns) / 100
+  }%` as `${number}%`;
 
   const productGridColumns =
     usableWidth >= 900 ? 4 : usableWidth >= 540 ? 3 : 2;
@@ -263,6 +257,8 @@ export function computeResponsiveMetrics(
   return {
     width: safeWidth,
     height: safeHeight,
+    safeLeft,
+    safeRight,
     usableWidth,
     isLandscape,
     isShortHeight,

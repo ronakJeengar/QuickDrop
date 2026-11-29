@@ -34,6 +34,8 @@ export function BottomTabBar({ theme, bottomInset }: BottomTabBarProps) {
           backgroundColor: theme.screenBg,
           borderTopColor: theme.divider,
           paddingBottom: Math.max(bottomInset, 8),
+          paddingLeft: r.safeLeft,
+          paddingRight: r.safeRight,
         },
       ]}>
       <View style={[styles.innerRow, { maxWidth: r.tabBarMaxWidth }]}>

@@ -74,7 +74,8 @@ export function OrdersScreen({ theme, topInset }: OrdersScreenProps) {
           {
             backgroundColor: theme.heroOrange,
             paddingTop: topInset + 10,
-            paddingHorizontal: r.pagePaddingX,
+            paddingLeft: r.pagePaddingX + r.safeLeft,
+            paddingRight: r.pagePaddingX + r.safeRight,
           },
         ]}>
         <View style={[styles.responsiveShell, { maxWidth: r.narrowMaxWidth }]}>
@@ -141,7 +142,11 @@ export function OrdersScreen({ theme, topInset }: OrdersScreenProps) {
         contentContainerStyle={[
           styles.list,
           styles.responsiveShell,
-          { maxWidth: r.narrowMaxWidth, paddingHorizontal: r.pagePaddingX },
+          {
+            maxWidth: r.narrowMaxWidth,
+            paddingLeft: r.pagePaddingX + r.safeLeft,
+            paddingRight: r.pagePaddingX + r.safeRight,
+          },
         ]}>
         {filteredOrders.length === 0 ? (
           <View style={styles.emptyBox}>

@@ -116,7 +116,8 @@ export function CategoriesScreen({ theme, topInset }: CategoriesScreenProps) {
           {
             backgroundColor: theme.heroOrange,
             paddingTop: topInset + 10,
-            paddingHorizontal: r.pagePaddingX,
+            paddingLeft: r.pagePaddingX + r.safeLeft,
+            paddingRight: r.pagePaddingX + r.safeRight,
           },
         ]}>
         <View
@@ -170,7 +171,11 @@ export function CategoriesScreen({ theme, topInset }: CategoriesScreenProps) {
         style={[
           styles.splitBody,
           styles.responsiveShell,
-          { maxWidth: r.pageMaxWidth },
+          {
+            maxWidth: r.pageMaxWidth,
+            paddingLeft: r.safeLeft,
+            paddingRight: r.safeRight,
+          },
         ]}>
         {/* Left Rail */}
         <ScrollView
