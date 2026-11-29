@@ -30,6 +30,13 @@ export interface ThemePalette {
   nonVegRed: string;
   ratingGold: string;
   overlayBackdrop: string;
+  surfaceElevated: string;
+  heroDeep: string;
+  warning: string;
+  warningSoft: string;
+  goldSoft: string;
+  borderStrong: string;
+  shadowColor: string;
 }
 
 export const FOOD_APP_THEME: ThemePalette = {
@@ -40,22 +47,22 @@ export const FOOD_APP_THEME: ThemePalette = {
   badgeYellowBg: '#FDE047',
   badgeYellowText: '#422006',
   screenBg: '#FFFFFF',
-  surfaceAlt: '#F8F7F5',
+  surfaceAlt: '#F7F5F2',
   cardBg: '#FFFFFF',
   inputBg: '#FFFFFF',
   inputBorder: '#DCD9D3',
   inputBorderFocused: '#FC4C02',
   textPrimary: '#18181B',
-  textSecondary: '#635E59',
-  textMuted: '#A19C96',
+  textSecondary: '#5E5852',
+  textMuted: '#9B958E',
   buttonBg: '#FC4C02',
   buttonText: '#FFFFFF',
-  divider: '#EAE7E2',
-  accentSoft: '#FFF5EE',
+  divider: '#EBE7E0',
+  accentSoft: '#FFF4ED',
   accentBorder: '#FCD5BC',
-  chipBg: '#F7F5F2',
+  chipBg: '#F6F4F0',
   chipSelectedBg: '#FFF1E8',
-  chipBorder: '#E6E2DC',
+  chipBorder: '#E5E0D8',
   success: '#15803D',
   successSoft: '#DCFCE7',
   error: '#DC2626',
@@ -63,5 +70,12 @@ export const FOOD_APP_THEME: ThemePalette = {
   vegGreen: '#16A34A',
   nonVegRed: '#DC2626',
   ratingGold: '#EAB308',
-  overlayBackdrop: 'rgba(24, 24, 27, 0.52)',
+  overlayBackdrop: 'rgba(24, 24, 27, 0.56)',
+  surfaceElevated: '#FFFDFB',
+  heroDeep: '#241B17',
+  warning: '#B45309',
+  warningSoft: '#FEF3C7',
+  goldSoft: '#FEF9C3',
+  borderStrong: '#D3CCC3',
+  shadowColor: '#18181B',
 };

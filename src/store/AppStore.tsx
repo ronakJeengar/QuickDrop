@@ -37,6 +37,7 @@ import {
 import {
   Address,
   AddressLabel,
+  AuthMode,
   CartItem,
   Category,
   DailyReward,
@@ -78,6 +79,9 @@ interface AppStoreValue {
   setCouponModalOpen: (open: boolean) => void;
   isAuthModalOpen: boolean;
   setAuthModalOpen: (open: boolean) => void;
+  authModalMode: AuthMode;
+  setAuthModalMode: (mode: AuthMode) => void;
+  openAuthModal: (mode?: AuthMode) => void;
   isFavoritesModalOpen: boolean;
   setFavoritesModalOpen: (open: boolean) => void;
   isWalletModalOpen: boolean;
@@ -132,6 +136,20 @@ interface AppStoreValue {
   reorderOrder: (order: Order) => void;
   user: UserProfile;
   updateUserProfile: (patch: Partial<UserProfile>) => void;
+  loginUser: (input: {
+    fullName?: string;
+    phone?: string;
+    email?: string;
+    provider?: 'mobile' | 'email' | 'google';
+  }) => void;
+  signUpUser: (input: {
+    fullName: string;
+    phone: string;
+    email?: string;
+    preferredHub?: string;
+    referralCode?: string;
+    pureVeg?: boolean;
+  }) => { referralApplied: boolean };
   logout: () => void;
   vegOnly: boolean;
   setVegOnly: (veg: boolean) => void;
@@ -245,6 +263,11 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const [isAddressModalOpen, setAddressModalOpen] = useState(false);
   const [isCouponModalOpen, setCouponModalOpen] = useState(false);
   const [isAuthModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<AuthMode>('login');
+  const openAuthModal = (mode: AuthMode = 'login') => {
+    setAuthModalMode(mode);
+    setAuthModalOpen(true);
+  };
   const [isFavoritesModalOpen, setFavoritesModalOpen] = useState(false);
   const [isWalletModalOpen, setWalletModalOpen] = useState(false);
   const [isPassModalOpen, setPassModalOpen] = useState(false);
@@ -1093,6 +1116,100 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     setUser(prev => ({ ...prev, ...patch }));
   };
 
+  const loginUser = (input: {
+    fullName?: string;
+    phone?: string;
+    email?: string;
+    provider?: 'mobile' | 'email' | 'google';
+  }) => {
+    const cleanPhone = input.phone?.replace(/\D/g, '') || user.phone;
+    const cleanEmail = input.email?.trim() || user.email;
+    const cleanName =
+      input.fullName?.trim() ||
+      (user.fullName && user.fullName !== 'Guest Shopper'
+        ? user.fullName
+        : 'Rohan Verma');
+    setUser(prev => ({
+      ...prev,
+      fullName: cleanName,
+      phone: cleanPhone,
+      email: cleanEmail,
+      authProvider: input.provider ?? 'mobile',
+      isLoggedIn: true,
+    }));
+    showToast(`Welcome back, ${cleanName.split(' ')[0]}!`);
+  };
+
+  const signUpUser = (input: {
+    fullName: string;
+    phone: string;
+    email?: string;
+    preferredHub?: string;
+    referralCode?: string;
+    pureVeg?: boolean;
+  }) => {
+    const normalizedCode = input.referralCode?.trim().toUpperCase() ?? '';
+    const isValidReferral =
+      normalizedCode === 'QUICKREF50' || normalizedCode === 'WELCOME50';
+    const shouldAwardBonus = isValidReferral && !referralClaimed;
+    const cleanName = input.fullName.trim();
+    const cleanPhone = input.phone.replace(/\D/g, '');
+    const cleanEmail =
+      input.email?.trim() ||
+      `${cleanName.toLowerCase().replace(/\s+/g, '.')}@quickdrop.in`;
+
+    setUser(prev => ({
+      ...prev,
+      fullName: cleanName,
+      phone: cleanPhone,
+      email: cleanEmail,
+      preferredHub: input.preferredHub ?? prev.preferredHub,
+      authProvider: 'mobile',
+      joinedDate: 'Just now',
+      isLoggedIn: true,
+      walletBalance: shouldAwardBonus
+        ? prev.walletBalance + 50
+        : prev.walletBalance,
+      loyaltyCoins: prev.loyaltyCoins + (shouldAwardBonus ? 25 : 10),
+    }));
+
+    if (shouldAwardBonus) {
+      setReferralClaimed(true);
+      setWalletTransactions(prev => [
+        {
+          id: `wtx-signup-${Date.now()}`,
+          title: `Sign Up Bonus · ${normalizedCode}`,
+          subtitle: 'Welcome wallet credit + 25 QuickCoins',
+          amount: 50,
+          type: 'credit',
+          date: 'Just now',
+        },
+        ...prev,
+      ]);
+    }
+
+    if (typeof input.pureVeg === 'boolean') {
+      setVegOnly(input.pureVeg);
+    }
+
+    if (input.preferredHub) {
+      const matchedAddr = addresses.find(a =>
+        a.area.toLowerCase().includes(input.preferredHub!.split(',')[0].toLowerCase()),
+      );
+      if (matchedAddr) {
+        setSelectedAddressId(matchedAddr.id);
+      }
+    }
+
+    showToast(
+      shouldAwardBonus
+        ? `Account created! ₹50 bonus added for ${cleanName.split(' ')[0]}`
+        : `Welcome to QuickDrop, ${cleanName.split(' ')[0]}!`,
+    );
+
+    return { referralApplied: shouldAwardBonus };
+  };
+
   const logout = () => {
     setUser(prev => ({ ...prev, isLoggedIn: false }));
     showToast('Signed out');
@@ -1123,6 +1240,9 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     setCouponModalOpen,
     isAuthModalOpen,
     setAuthModalOpen,
+    authModalMode,
+    setAuthModalMode,
+    openAuthModal,
     isFavoritesModalOpen,
     setFavoritesModalOpen,
     isWalletModalOpen,
@@ -1168,6 +1288,8 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     reorderOrder,
     user,
     updateUserProfile,
+    loginUser,
+    signUpUser,
     logout,
     vegOnly,
     setVegOnly,

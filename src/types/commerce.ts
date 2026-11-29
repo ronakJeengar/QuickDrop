@@ -218,6 +218,8 @@ export interface DeliverySlotOption {
   isExpress?: boolean;
 }
 
+export type AuthMode = 'login' | 'signup' | 'edit';
+
 export interface UserProfile {
   fullName: string;
   phone: string;
@@ -226,6 +228,9 @@ export interface UserProfile {
   loyaltyCoins: number;
   isPassMember: boolean;
   isLoggedIn: boolean;
+  preferredHub?: string;
+  authProvider?: 'mobile' | 'email' | 'google';
+  joinedDate?: string;
 }
 
 export interface ApiResponse<T> {

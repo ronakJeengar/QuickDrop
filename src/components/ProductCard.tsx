@@ -70,6 +70,13 @@ export const ProductCard = React.memo(function ProductCardInner({
             { backgroundColor: theme.surfaceAlt },
             isOutOfStock && styles.imageOutOfStock,
           ]}>
+          <View
+            pointerEvents="none"
+            style={[
+              styles.artBackdrop,
+              { backgroundColor: theme.screenBg },
+            ]}
+          />
           <ProductSvgArt
             productId={product.id}
             categoryId={product.categoryId}
@@ -301,15 +308,15 @@ export const ProductCard = React.memo(function ProductCardInner({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
-    padding: 8,
-    marginBottom: 10,
+    padding: 9,
+    marginBottom: 11,
     shadowColor: '#18181B',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 3,
   },
   pressedCard: {
     opacity: 0.92,
@@ -319,11 +326,19 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   imageBox: {
-    height: 104,
-    borderRadius: 12,
+    height: 108,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+    overflow: 'hidden',
+  },
+  artBackdrop: {
+    position: 'absolute',
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    opacity: 0.72,
   },
   imageOutOfStock: {
     opacity: 0.65,

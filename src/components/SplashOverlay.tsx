@@ -65,13 +65,26 @@ export function SplashOverlay({ theme }: SplashOverlayProps) {
           opacity,
         },
       ]}>
+      <View pointerEvents="none" style={styles.ringLarge} />
+      <View pointerEvents="none" style={styles.ringSmall} />
       <Animated.View style={[styles.centerGroup, { transform: [{ scale }] }]}>
         <View style={styles.logoWrap}>
-          <QuickDropBrandMarkSvg size={88} variant="white" />
+          <QuickDropBrandMarkSvg size={92} variant="white" />
         </View>
         <Text style={styles.brandTitle}>QuickDrop</Text>
-        <Text style={styles.brandTagline}>Express delivery in 10 mins</Text>
+        <View
+          style={[
+            styles.promisePill,
+            { backgroundColor: theme.badgeYellowBg },
+          ]}>
+          <Text
+            style={[styles.promisePillText, { color: theme.badgeYellowText }]}>
+            10-MINUTE EXPRESS
+          </Text>
+        </View>
+        <Text style={styles.brandTagline}>Fresh groceries & daily essentials</Text>
       </Animated.View>
+      <Text style={styles.bottomStamp}>FAST · FRESH · HYPERLOCAL</Text>
     </Animated.View>
   );
 }
@@ -86,6 +99,25 @@ const styles = StyleSheet.create({
     zIndex: 50,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  ringLarge: {
+    position: 'absolute',
+    width: 340,
+    height: 340,
+    borderRadius: 170,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+  },
+  ringSmall: {
+    position: 'absolute',
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
   },
   centerGroup: {
     alignItems: 'center',
@@ -95,14 +127,33 @@ const styles = StyleSheet.create({
   },
   brandTitle: {
     color: '#FFFFFF',
-    fontSize: 30,
+    fontSize: 32,
     fontWeight: '800',
-    letterSpacing: -0.6,
-    marginBottom: 4,
+    letterSpacing: -0.7,
+    marginBottom: 8,
+  },
+  promisePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    marginBottom: 8,
+  },
+  promisePillText: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.9,
   },
   brandTagline: {
-    color: 'rgba(255, 255, 255, 0.9)',
+    color: 'rgba(255, 255, 255, 0.92)',
     fontSize: 14,
     fontWeight: '600',
+  },
+  bottomStamp: {
+    position: 'absolute',
+    bottom: 42,
+    color: 'rgba(255, 255, 255, 0.72)',
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 1.8,
   },
 });

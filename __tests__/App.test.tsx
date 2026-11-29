@@ -774,4 +774,105 @@ describe('QuickDrop Quick-Commerce App', () => {
       renderer.unmount();
     });
   });
+
+  test('supports Sign Out, Sign Up with referral bonus, and Login flows', async () => {
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+    await ReactTestRenderer.act(() => {
+      renderer = ReactTestRenderer.create(<App />);
+    });
+
+    const root = renderer.root;
+
+    // Go to Account & sign out
+    await ReactTestRenderer.act(() => {
+      root.findByProps({ testID: 'tab-account' }).props.onPress();
+    });
+    await ReactTestRenderer.act(() => {
+      root.findByProps({ testID: 'account-logout-btn' }).props.onPress();
+    });
+
+    expect(
+      root.findByProps({ testID: 'account-guest-auth-card' }),
+    ).toBeTruthy();
+
+    // Verify Home guest banner also shows when signed out
+    await ReactTestRenderer.act(() => {
+      root.findByProps({ testID: 'tab-home' }).props.onPress();
+    });
+    expect(root.findByProps({ testID: 'home-auth-banner' })).toBeTruthy();
+
+    // Open Sign Up from Home banner
+    await ReactTestRenderer.act(() => {
+      root.findByProps({ testID: 'home-signup-btn' }).props.onPress();
+    });
+    expect(root.findByProps({ testID: 'auth-modal' })).toBeTruthy();
+
+    // Fill Sign Up fields including QUICKREF50 referral code
+    await ReactTestRenderer.act(() => {
+      root
+        .findByProps({ testID: 'auth-name-input' })
+        .props.onChangeText('Aarav Mehta');
+      root
+        .findByProps({ testID: 'auth-phone-input' })
+        .props.onChangeText('9876543219');
+      root
+        .findByProps({ testID: 'auth-email-input' })
+        .props.onChangeText('aarav@quickdrop.in');
+      root
+        .findByProps({ testID: 'auth-referral-input' })
+        .props.onChangeText('QUICKREF50');
+    });
+
+    await ReactTestRenderer.act(() => {
+      root.findByProps({ testID: 'auth-submit-btn' }).props.onPress();
+    });
+
+    // Auto-fill OTP 1234 and complete Sign Up
+    await ReactTestRenderer.act(() => {
+      root.findByProps({ testID: 'auth-autofill-otp' }).props.onPress();
+    });
+    await ReactTestRenderer.act(() => {
+      root.findByProps({ testID: 'auth-submit-btn' }).props.onPress();
+    });
+
+    // Check Account reflects new user & ₹50 bonus (150 -> 200)
+    await ReactTestRenderer.act(() => {
+      root.findByProps({ testID: 'tab-account' }).props.onPress();
+    });
+    const acctText = collectText(root.findByProps({ testID: 'account-screen' }));
+    expect(acctText).toContain('Aarav Mehta');
+    expect(acctText).toContain('₹200');
+
+    // Sign out and test Email Passcode Login
+    await ReactTestRenderer.act(() => {
+      root.findByProps({ testID: 'account-logout-btn' }).props.onPress();
+    });
+    await ReactTestRenderer.act(() => {
+      root.findByProps({ testID: 'account-login-btn' }).props.onPress();
+    });
+    await ReactTestRenderer.act(() => {
+      root.findByProps({ testID: 'login-method-email' }).props.onPress();
+    });
+    await ReactTestRenderer.act(() => {
+      root
+        .findByProps({ testID: 'auth-email-input' })
+        .props.onChangeText('aarav@quickdrop.in');
+      root
+        .findByProps({ testID: 'auth-password-input' })
+        .props.onChangeText('pass1234');
+    });
+    await ReactTestRenderer.act(() => {
+      root.findByProps({ testID: 'auth-submit-btn' }).props.onPress();
+    });
+
+    const signedBackInText = collectText(
+      root.findByProps({ testID: 'account-screen' }),
+    );
+    expect(signedBackInText).toContain('Aarav Mehta');
+
+    await ReactTestRenderer.act(() => {
+      renderer.unmount();
+    });
+  });
 });

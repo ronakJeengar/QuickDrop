@@ -43,6 +43,16 @@ export function BottomTabBar({ theme, bottomInset }: BottomTabBarProps) {
             testID={`tab-${tab.id}`}
             onPress={() => setActiveTab(tab.id)}
             style={styles.tabItem}>
+            {isActive ? (
+              <View
+                style={[
+                  styles.activeTopIndicator,
+                  { backgroundColor: theme.brandOrange },
+                ]}
+              />
+            ) : (
+              <View style={styles.activeTopSpacer} />
+            )}
             <View
               style={[
                 styles.iconCapsule,
@@ -83,6 +93,7 @@ export function BottomTabBar({ theme, bottomInset }: BottomTabBarProps) {
         testID="tab-cart"
         onPress={() => setCartOpen(true)}
         style={styles.tabItem}>
+        <View style={styles.activeTopSpacer} />
         <View
           style={[
             styles.iconCapsule,
@@ -126,11 +137,11 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     borderTopWidth: 1,
-    paddingTop: 7,
+    paddingTop: 0,
     shadowColor: '#18181B',
     shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
     elevation: 8,
   },
   tabItem: {
@@ -138,6 +149,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingBottom: 2,
+  },
+  activeTopIndicator: {
+    width: 24,
+    height: 3,
+    borderBottomLeftRadius: 3,
+    borderBottomRightRadius: 3,
+    marginBottom: 4,
+  },
+  activeTopSpacer: {
+    height: 3,
+    marginBottom: 4,
   },
   iconCapsule: {
     position: 'relative',

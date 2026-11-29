@@ -72,6 +72,7 @@ export function CartScreen({
     setListsModalOpen,
     setWalletModalOpen,
     setPassModalOpen,
+    openAuthModal,
     placeOrder,
     user,
   } = useAppStore();
@@ -158,6 +159,56 @@ export function CartScreen({
             <ScrollView
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.scrollBody}>
+              {!user.isLoggedIn ? (
+                <View
+                  testID="cart-auth-nudge"
+                  style={[
+                    styles.authNudgeCard,
+                    {
+                      backgroundColor: theme.heroDeep,
+                      borderColor: theme.brandOrange,
+                    },
+                  ]}>
+                  <View style={styles.authNudgeTextCol}>
+                    <View style={styles.authNudgeEyebrowRow}>
+                      <QuickDropIcon
+                        name="shield"
+                        size={12}
+                        color={theme.badgeYellowBg}
+                        filled
+                      />
+                      <Text
+                        style={[
+                          styles.authNudgeEyebrow,
+                          { color: theme.badgeYellowBg },
+                        ]}>
+                        SAVE ORDER & EARN COINS
+                      </Text>
+                    </View>
+                    <Text style={styles.authNudgeTitle}>
+                      Login or Sign Up to earn +{totals.coinsEarned} QuickCoins
+                    </Text>
+                  </View>
+                  <View style={styles.authNudgeActions}>
+                    <Pressable
+                      testID="cart-login-btn"
+                      onPress={() => openAuthModal('login')}
+                      style={[
+                        styles.authNudgeBtn,
+                        { backgroundColor: theme.brandOrange },
+                      ]}>
+                      <Text style={styles.authNudgeBtnText}>Login</Text>
+                    </Pressable>
+                    <Pressable
+                      testID="cart-signup-btn"
+                      onPress={() => openAuthModal('signup')}
+                      style={styles.authNudgeGhostBtn}>
+                      <Text style={styles.authNudgeGhostText}>Sign Up</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ) : null}
+
               {/* Delivery SLA & Free Delivery Progress */}
               <View
                 style={[
@@ -1257,6 +1308,61 @@ export function CartScreen({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  authNudgeCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 13,
+    gap: 10,
+  },
+  authNudgeTextCol: {
+    gap: 3,
+  },
+  authNudgeEyebrowRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  authNudgeEyebrow: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
+  authNudgeTitle: {
+    color: '#FFFFFF',
+    fontSize: 13.5,
+    fontWeight: '800',
+  },
+  authNudgeActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  authNudgeBtn: {
+    flex: 1,
+    height: 36,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  authNudgeBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  authNudgeGhostBtn: {
+    flex: 1,
+    height: 36,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.3)',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  authNudgeGhostText: {
+    color: '#FFFFFF',
+    fontSize: 12.5,
+    fontWeight: '800',
   },
   header: {
     paddingHorizontal: 14,

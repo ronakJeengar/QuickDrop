@@ -36,7 +36,13 @@ export type QuickDropIconName =
   | 'tree'
   | 'play'
   | 'protein'
-  | 'bag';
+  | 'bag'
+  | 'shield'
+  | 'lock'
+  | 'mail'
+  | 'phone'
+  | 'sparkles'
+  | 'google';
 
 export interface QuickDropIconProps {
   name: QuickDropIconName;
@@ -737,6 +743,139 @@ export function QuickDropIcon({
             stroke={color}
             strokeWidth={strokeWidth}
             strokeLinecap="round"
+          />
+        </Svg>
+      );
+
+    case 'shield':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path
+            d="M12 3L4.5 6.2V11.8C4.5 16.4 7.7 20.1 12 21.4C16.3 20.1 19.5 16.4 19.5 11.8V6.2L12 3Z"
+            fill={filled ? color : 'none'}
+            fillOpacity={filled ? 0.16 : 0}
+            stroke={color}
+            strokeWidth={strokeWidth}
+            strokeLinejoin="round"
+          />
+          <Polyline
+            points="9 12.2 11 14.2 15.2 9.8"
+            stroke={color}
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </Svg>
+      );
+
+    case 'lock':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Rect
+            x="5"
+            y="10.5"
+            width="14"
+            height="10"
+            rx="2.6"
+            fill={filled ? color : 'none'}
+            fillOpacity={filled ? 0.16 : 0}
+            stroke={color}
+            strokeWidth={strokeWidth}
+          />
+          <Path
+            d="M8.5 10.5V7.8C8.5 5.8 10.1 4.2 12 4.2C13.9 4.2 15.5 5.8 15.5 7.8V10.5"
+            stroke={color}
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+          />
+          <Circle cx="12" cy="15.4" r="1.3" fill={color} />
+        </Svg>
+      );
+
+    case 'mail':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Rect
+            x="3.5"
+            y="5.5"
+            width="17"
+            height="13"
+            rx="2.6"
+            fill={filled ? color : 'none'}
+            fillOpacity={filled ? 0.14 : 0}
+            stroke={color}
+            strokeWidth={strokeWidth}
+          />
+          <Polyline
+            points="4.5 7.2 12 12.8 19.5 7.2"
+            stroke={color}
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </Svg>
+      );
+
+    case 'phone':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Rect
+            x="6.5"
+            y="2.8"
+            width="11"
+            height="18.4"
+            rx="2.5"
+            fill={filled ? color : 'none'}
+            fillOpacity={filled ? 0.15 : 0}
+            stroke={color}
+            strokeWidth={strokeWidth}
+          />
+          <Circle cx="12" cy="17.8" r="1" fill={color} />
+          <Path
+            d="M10.2 5.6H13.8"
+            stroke={color}
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+          />
+        </Svg>
+      );
+
+    case 'sparkles':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path
+            d="M12 3L13.7 8.3L19 10L13.7 11.7L12 17L10.3 11.7L5 10L10.3 8.3L12 3Z"
+            fill={filled ? color : 'none'}
+            fillOpacity={filled ? 0.22 : 0}
+            stroke={color}
+            strokeWidth={strokeWidth}
+            strokeLinejoin="round"
+          />
+          <Path
+            d="M18.5 15.5L19.2 17.5L21.2 18.2L19.2 18.9L18.5 20.9L17.8 18.9L15.8 18.2L17.8 17.5L18.5 15.5Z"
+            fill={color}
+          />
+        </Svg>
+      );
+
+    case 'google':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path
+            d="M20.4 12.2C20.4 11.5 20.3 10.9 20.2 10.3H12V13.9H16.7C16.5 15 15.8 15.9 14.8 16.5V18.8H17.8C19.5 17.2 20.4 14.9 20.4 12.2Z"
+            fill="#4285F4"
+          />
+          <Path
+            d="M12 20.8C14.4 20.8 16.4 20 17.8 18.8L14.8 16.5C14 17 13.1 17.4 12 17.4C9.7 17.4 7.8 15.9 7.1 13.8H4V16.2C5.5 19 8.5 20.8 12 20.8Z"
+            fill="#34A853"
+          />
+          <Path
+            d="M7.1 13.8C6.9 13.2 6.8 12.6 6.8 12C6.8 11.4 6.9 10.8 7.1 10.2V7.8H4C3.4 9.1 3 10.5 3 12C3 13.5 3.4 14.9 4 16.2L7.1 13.8Z"
+            fill="#FBBC05"
+          />
+          <Path
+            d="M12 6.6C13.3 6.6 14.5 7.1 15.4 7.9L18 5.3C16.4 3.9 14.4 3.2 12 3.2C8.5 3.2 5.5 5 4 7.8L7.1 10.2C7.8 8.1 9.7 6.6 12 6.6Z"
+            fill="#EA4335"
           />
         </Svg>
       );

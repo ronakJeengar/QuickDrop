@@ -61,6 +61,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
     setSubscriptionsModalOpen,
     setFavoritesModalOpen,
     setCartOpen,
+    openAuthModal,
     totals,
     user,
   } = useAppStore();
@@ -298,10 +299,83 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
             </Text>
           </Pressable>
         </View>
+
+        {/* Live Dark-Store Promise Strip */}
+        <View style={styles.slaHeroStrip}>
+          <View style={styles.slaHeroItem}>
+            <QuickDropIcon
+              name="shield"
+              size={12}
+              color={theme.badgeYellowBg}
+              filled
+            />
+            <Text style={styles.slaHeroText}>Cold-chain sealed</Text>
+          </View>
+          <View style={styles.slaHeroDot} />
+          <View style={styles.slaHeroItem}>
+            <QuickDropIcon
+              name="scooter"
+              size={12}
+              color={theme.badgeYellowBg}
+            />
+            <Text style={styles.slaHeroText}>
+              {selectedAddress.area.split(',')[0]} hub · 0.8 km
+            </Text>
+          </View>
+        </View>
       </View>
 
       {/* Rounded White Sheet Body */}
       <View style={[styles.sheetBody, { backgroundColor: theme.screenBg }]}>
+        {!user.isLoggedIn ? (
+          <View
+            testID="home-auth-banner"
+            style={[
+              styles.authWelcomeCard,
+              {
+                backgroundColor: theme.heroDeep,
+                borderColor: theme.brandOrange,
+              },
+            ]}>
+            <View style={styles.authWelcomeTextCol}>
+              <View style={styles.authWelcomeBadgeRow}>
+                <QuickDropIcon
+                  name="sparkles"
+                  size={12}
+                  color={theme.badgeYellowBg}
+                  filled
+                />
+                <Text
+                  style={[
+                    styles.authWelcomeEyebrow,
+                    { color: theme.badgeYellowBg },
+                  ]}>
+                  SIGN IN FOR EXPRESS PERKS
+                </Text>
+              </View>
+              <Text style={styles.authWelcomeTitle}>
+                Get ₹50 bonus + instant reorder
+              </Text>
+            </View>
+            <View style={styles.authWelcomeBtns}>
+              <Pressable
+                testID="home-login-btn"
+                onPress={() => openAuthModal('login')}
+                style={[
+                  styles.authWelcomePrimary,
+                  { backgroundColor: theme.brandOrange },
+                ]}>
+                <Text style={styles.authWelcomePrimaryText}>Login</Text>
+              </Pressable>
+              <Pressable
+                testID="home-signup-btn"
+                onPress={() => openAuthModal('signup')}
+                style={styles.authWelcomeSecondary}>
+                <Text style={styles.authWelcomeSecondaryText}>Sign Up</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
         {/* Quick Feature Shortcuts */}
         <ScrollView
           horizontal
@@ -1123,6 +1197,90 @@ const styles = StyleSheet.create({
   },
   vegPillTextInactive: {
     color: '#FFFFFF',
+  },
+  slaHeroStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 12,
+  },
+  slaHeroItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  slaHeroText: {
+    color: 'rgba(255, 255, 255, 0.92)',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  slaHeroDot: {
+    width: 3,
+    height: 3,
+    borderRadius: 1.5,
+    backgroundColor: 'rgba(255, 255, 255, 0.55)',
+  },
+  authWelcomeCard: {
+    marginHorizontal: 16,
+    marginBottom: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 13,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  authWelcomeTextCol: {
+    flex: 1,
+  },
+  authWelcomeBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginBottom: 2,
+  },
+  authWelcomeEyebrow: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
+  authWelcomeTitle: {
+    color: '#FFFFFF',
+    fontSize: 13.5,
+    fontWeight: '800',
+  },
+  authWelcomeBtns: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  authWelcomePrimary: {
+    paddingHorizontal: 12,
+    height: 34,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  authWelcomePrimaryText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  authWelcomeSecondary: {
+    paddingHorizontal: 11,
+    height: 34,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.28)',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  authWelcomeSecondaryText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
   },
   sheetBody: {
     marginTop: -18,

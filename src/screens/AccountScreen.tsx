@@ -25,7 +25,7 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
     favoriteIds,
     setAddressModalOpen,
     setCouponModalOpen,
-    setAuthModalOpen,
+    openAuthModal,
     setFavoritesModalOpen,
     setWalletModalOpen,
     setPassModalOpen,
@@ -47,6 +47,13 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
   } = useAppStore();
 
   const [infoNote, setInfoNote] = useState<string>('');
+  const initials = (user.fullName || 'QD')
+    .split(' ')
+    .filter(Boolean)
+    .map(p => p[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
     <ScrollView
@@ -64,38 +71,57 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
           },
         ]}>
         <View pointerEvents="none" style={styles.heroGlow} />
+        <View pointerEvents="none" style={styles.heroGlowLeft} />
         <View style={styles.profileRow}>
-          <View>
-            <View style={styles.nameRow}>
-              <Text style={styles.name}>
-                {user.isLoggedIn ? user.fullName : 'Guest Shopper'}
+          <View style={styles.profileIdentity}>
+            <View style={styles.avatarRing}>
+              <Text style={styles.avatarMonogram}>
+                {user.isLoggedIn ? initials || 'QD' : 'QD'}
               </Text>
-              {user.isPassMember ? (
-                <View
-                  style={[
-                    styles.passBadge,
-                    { backgroundColor: theme.badgeYellowBg },
-                  ]}>
-                  <Text
+            </View>
+            <View style={styles.profileTextCol}>
+              <View style={styles.nameRow}>
+                <Text numberOfLines={1} style={styles.name}>
+                  {user.isLoggedIn ? user.fullName : 'Guest Shopper'}
+                </Text>
+                {user.isLoggedIn && user.isPassMember ? (
+                  <View
                     style={[
-                      styles.passBadgeText,
-                      { color: theme.badgeYellowText },
+                      styles.passBadge,
+                      { backgroundColor: theme.badgeYellowBg },
                     ]}>
-                    PASS ACTIVE
+                    <Text
+                      style={[
+                        styles.passBadgeText,
+                        { color: theme.badgeYellowText },
+                      ]}>
+                      PASS ACTIVE
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              <Text numberOfLines={1} style={styles.contact}>
+                {user.isLoggedIn
+                  ? `+91 ${formatIndianPhoneInput(user.phone)} · ${user.email}`
+                  : 'Login or sign up to sync wallet & rewards'}
+              </Text>
+              {user.isLoggedIn ? (
+                <View style={styles.verifiedRow}>
+                  <QuickDropIcon name="shield" size={12} color="#FFFFFF" filled />
+                  <Text style={styles.verifiedText}>
+                    Verified QuickDrop Member
+                    {user.preferredHub
+                      ? ` · ${user.preferredHub.split(',')[0]}`
+                      : ''}
                   </Text>
                 </View>
               ) : null}
             </View>
-            <Text style={styles.contact}>
-              {user.isLoggedIn
-                ? `+91 ${formatIndianPhoneInput(user.phone)} · ${user.email}`
-                : 'Sign in to sync orders & wallet'}
-            </Text>
           </View>
 
           <Pressable
             testID="edit-profile-btn"
-            onPress={() => setAuthModalOpen(true)}
+            onPress={() => openAuthModal(user.isLoggedIn ? 'edit' : 'login')}
             style={styles.editBtn}>
             <Text style={styles.editBtnText}>
               {user.isLoggedIn ? 'Edit' : 'Sign In'}
@@ -106,6 +132,58 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
 
       {/* White Rounded Sheet */}
       <View style={[styles.sheet, { backgroundColor: theme.surfaceAlt }]}>
+        {!user.isLoggedIn ? (
+          <View
+            testID="account-guest-auth-card"
+            style={[
+              styles.guestCard,
+              {
+                backgroundColor: theme.heroDeep,
+                borderColor: theme.brandOrange,
+              },
+            ]}>
+            <View style={styles.guestCardTop}>
+              <View style={styles.guestBadge}>
+                <QuickDropIcon
+                  name="sparkles"
+                  size={12}
+                  color={theme.badgeYellowBg}
+                  filled
+                />
+                <Text
+                  style={[
+                    styles.guestBadgeText,
+                    { color: theme.badgeYellowBg },
+                  ]}>
+                  UNLOCK MEMBER PERKS
+                </Text>
+              </View>
+              <Text style={styles.guestTitle}>
+                Get groceries in 10 mins + ₹50 bonus
+              </Text>
+              <Text style={styles.guestSub}>
+                Track live riders, claim Daily Drop rewards & sync QuickDrop Cash
+              </Text>
+            </View>
+            <View style={styles.guestActions}>
+              <Pressable
+                testID="account-login-btn"
+                onPress={() => openAuthModal('login')}
+                style={[
+                  styles.guestPrimaryBtn,
+                  { backgroundColor: theme.brandOrange },
+                ]}>
+                <Text style={styles.guestPrimaryText}>Login</Text>
+              </Pressable>
+              <Pressable
+                testID="account-signup-btn"
+                onPress={() => openAuthModal('signup')}
+                style={styles.guestSecondaryBtn}>
+                <Text style={styles.guestSecondaryText}>Create Account</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
         {/* Wallet & Stats Strip */}
         <View
           style={[
@@ -509,6 +587,7 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
 
         {user.isLoggedIn ? (
           <Pressable
+            testID="account-logout-btn"
             onPress={logout}
             style={[
               styles.logoutBtn,
@@ -544,12 +623,47 @@ const styles = StyleSheet.create({
     width: 150,
     height: 150,
     borderRadius: 75,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+  },
+  heroGlowLeft: {
+    position: 'absolute',
+    bottom: -48,
+    left: -34,
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   profileRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
+  },
+  profileIdentity: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
+  },
+  avatarRing: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    borderWidth: 2,
+    borderColor: 'rgba(255, 255, 255, 0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarMonogram: {
+    color: '#FFFFFF',
+    fontSize: 17,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  profileTextCol: {
+    flex: 1,
   },
   nameRow: {
     flexDirection: 'row',
@@ -558,9 +672,10 @@ const styles = StyleSheet.create({
   },
   name: {
     color: '#FFFFFF',
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '800',
     letterSpacing: -0.4,
+    flexShrink: 1,
   },
   passBadge: {
     paddingHorizontal: 7,
@@ -573,10 +688,21 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   contact: {
-    color: 'rgba(255,255,255,0.9)',
-    fontSize: 12.5,
+    color: 'rgba(255,255,255,0.92)',
+    fontSize: 12,
     fontWeight: '500',
+    marginTop: 3,
+  },
+  verifiedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     marginTop: 4,
+  },
+  verifiedText: {
+    color: 'rgba(255,255,255,0.88)',
+    fontSize: 11,
+    fontWeight: '700',
   },
   editBtn: {
     paddingHorizontal: 14,
@@ -584,11 +710,72 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: 'rgba(255,255,255,0.2)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.34)',
+    borderColor: 'rgba(255,255,255,0.38)',
   },
   editBtnText: {
     color: '#FFFFFF',
     fontSize: 12.5,
+    fontWeight: '800',
+  },
+  guestCard: {
+    borderRadius: 18,
+    borderWidth: 1.5,
+    padding: 16,
+    gap: 14,
+  },
+  guestCardTop: {
+    gap: 4,
+  },
+  guestBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginBottom: 2,
+  },
+  guestBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.7,
+  },
+  guestTitle: {
+    color: '#FFFFFF',
+    fontSize: 17,
+    fontWeight: '800',
+  },
+  guestSub: {
+    color: 'rgba(255, 255, 255, 0.78)',
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  guestActions: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  guestPrimaryBtn: {
+    flex: 1,
+    height: 42,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guestPrimaryText: {
+    color: '#FFFFFF',
+    fontSize: 13.5,
+    fontWeight: '800',
+  },
+  guestSecondaryBtn: {
+    flex: 1,
+    height: 42,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.28)',
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guestSecondaryText: {
+    color: '#FFFFFF',
+    fontSize: 13.5,
     fontWeight: '800',
   },
   sheet: {
