@@ -49,7 +49,7 @@ export function ShoppingListsModal({ theme }: ShoppingListsModalProps) {
           testID="shopping-lists-modal"
           style={[styles.sheet, { backgroundColor: theme.screenBg }]}>
           <View style={styles.header}>
-            <View>
+            <View style={styles.headerMeta}>
               <Text style={[styles.title, { color: theme.textPrimary }]}>
                 Smart Shopping Lists
               </Text>
@@ -191,8 +191,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
+    gap: 10,
     paddingHorizontal: 18,
     marginBottom: 14,
+  },
+  headerMeta: {
+    flex: 1,
+    minWidth: 0,
   },
   title: {
     fontSize: 19,
@@ -208,6 +213,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   body: {
     paddingHorizontal: 18,

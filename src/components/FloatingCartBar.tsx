@@ -54,24 +54,26 @@ export function FloatingCartBar({ theme }: FloatingCartBarProps) {
               </View>
             ))}
           </View>
-          <View>
-            <Text style={styles.countText}>
+          <View style={styles.textCol}>
+            <Text numberOfLines={1} style={styles.countText}>
               {totals.itemCount} {totals.itemCount === 1 ? 'item' : 'items'} · ₹
               {totals.grandTotal}
             </Text>
             {totals.unlockedGift ? (
               <View style={styles.savingRow}>
                 <QuickDropIcon name="gift" size={12} color="#FFFFFF" />
-                <Text style={styles.savingText}>
+                <Text numberOfLines={1} style={styles.savingText}>
                   Free gift unlocked · Saved ₹{totals.totalSavings}
                 </Text>
               </View>
             ) : totals.totalSavings > 0 ? (
-              <Text style={styles.savingText}>
+              <Text numberOfLines={1} style={styles.savingText}>
                 You save ₹{totals.totalSavings}
               </Text>
             ) : (
-              <Text style={styles.savingText}>10-min express delivery</Text>
+              <Text numberOfLines={1} style={styles.savingText}>
+                10-min express delivery
+              </Text>
             )}
           </View>
         </View>
@@ -104,6 +106,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
     shadowColor: '#FC4C02',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.28,
@@ -117,10 +120,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    flex: 1,
+    minWidth: 0,
+  },
+  textCol: {
+    flex: 1,
+    minWidth: 0,
   },
   avatarStack: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
   },
   emojiCircle: {
     width: 34,
@@ -138,6 +148,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    minWidth: 0,
   },
   countText: {
     color: '#FFFFFF',
@@ -148,6 +159,7 @@ const styles = StyleSheet.create({
     color: 'rgba(255, 255, 255, 0.92)',
     fontSize: 11,
     fontWeight: '600',
+    flexShrink: 1,
   },
   ctaPill: {
     paddingHorizontal: 13,
@@ -156,6 +168,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    flexShrink: 0,
   },
   ctaText: {
     fontSize: 12.5,

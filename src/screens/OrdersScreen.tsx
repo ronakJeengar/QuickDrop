@@ -521,6 +521,7 @@ const styles = StyleSheet.create({
   },
   hubWrap: {
     flex: 1,
+    minWidth: 0,
     paddingRight: 8,
   },
   hubName: {
@@ -538,6 +539,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
+    flexShrink: 0,
   },
   statusText: {
     fontSize: 10,

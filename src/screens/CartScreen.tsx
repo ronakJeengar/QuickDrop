@@ -1339,6 +1339,8 @@ const styles = StyleSheet.create({
   },
   headerTitleWrap: {
     flex: 1,
+    minWidth: 0,
+    paddingRight: 8,
   },
   headerTitle: {
     color: '#FFFFFF',
@@ -1422,6 +1424,8 @@ const styles = StyleSheet.create({
   slaTitle: {
     fontSize: 15,
     fontWeight: '800',
+    flex: 1,
+    flexShrink: 1,
   },
   progressTrack: {
     height: 6,
@@ -1441,6 +1445,8 @@ const styles = StyleSheet.create({
   progressText: {
     fontSize: 12,
     fontWeight: '600',
+    flex: 1,
+    flexShrink: 1,
   },
   divider: {
     height: 1,
@@ -1460,6 +1466,7 @@ const styles = StyleSheet.create({
   },
   itemInfo: {
     flex: 1,
+    minWidth: 0,
   },
   itemName: {
     fontSize: 13.5,
@@ -1473,6 +1480,7 @@ const styles = StyleSheet.create({
   itemRight: {
     alignItems: 'flex-end',
     gap: 6,
+    flexShrink: 0,
   },
   stepper: {
     flexDirection: 'row',
@@ -1521,12 +1529,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
   },
   couponLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     flex: 1,
+    minWidth: 0,
   },
   couponIconBox: {
     width: 34,
@@ -1534,14 +1544,17 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   couponMetaWrap: {
     flex: 1,
+    minWidth: 0,
   },
   quickApplyBtn: {
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
+    flexShrink: 0,
   },
   quickApplyText: {
     color: '#FFFFFF',
@@ -1667,27 +1680,35 @@ const styles = StyleSheet.create({
   billLine: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 10,
     marginBottom: 6,
   },
   giftLineRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+    flex: 1,
+    minWidth: 0,
   },
   billLabel: {
     fontSize: 13,
+    flexShrink: 1,
   },
   billVal: {
     fontSize: 13,
     fontWeight: '700',
+    flexShrink: 0,
   },
   grandLabel: {
     fontSize: 15.5,
     fontWeight: '800',
+    flexShrink: 1,
   },
   grandVal: {
     fontSize: 16,
     fontWeight: '800',
+    flexShrink: 0,
   },
   savingsStrip: {
     marginTop: 8,
@@ -1710,16 +1731,19 @@ const styles = StyleSheet.create({
   },
   paymentInfo: {
     flex: 1,
+    minWidth: 0,
     paddingRight: 10,
   },
   paymentTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 6,
   },
   paymentTitle: {
     fontSize: 13.5,
     fontWeight: '700',
+    flexShrink: 1,
   },
   payBadge: {
     paddingHorizontal: 5,
@@ -1760,6 +1784,7 @@ const styles = StyleSheet.create({
   },
   addrBarLeft: {
     flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
@@ -1772,6 +1797,7 @@ const styles = StyleSheet.create({
   changeText: {
     fontSize: 12.5,
     fontWeight: '800',
+    flexShrink: 0,
   },
   placeOrderBtn: {
     flex: 1,
@@ -1805,6 +1831,8 @@ const styles = StyleSheet.create({
   giftMilestoneTitle: {
     fontSize: 12,
     fontWeight: '800',
+    flex: 1,
+    flexShrink: 1,
   },
   giftMilestoneSub: {
     fontSize: 11,
@@ -1821,6 +1849,7 @@ const styles = StyleSheet.create({
   headerActions: {
     flexDirection: 'row',
     gap: 14,
+    flexShrink: 0,
   },
   saveLaterLink: {
     fontSize: 11.5,
@@ -1835,6 +1864,7 @@ const styles = StyleSheet.create({
   },
   savedInfo: {
     flex: 1,
+    minWidth: 0,
   },
   savedName: {
     fontSize: 13,
@@ -1848,6 +1878,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 6,
+    flexShrink: 0,
   },
   moveBtnText: {
     fontSize: 11.5,
@@ -1861,6 +1892,7 @@ const styles = StyleSheet.create({
   },
   totalSummaryCol: {
     paddingRight: 4,
+    flexShrink: 0,
   },
   footerTotalAmt: {
     fontSize: 20,

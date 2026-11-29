@@ -645,6 +645,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     flex: 1,
+    minWidth: 0,
   },
   avatarRing: {
     width: 50,
@@ -655,6 +656,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.5)',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   avatarMonogram: {
     color: '#FFFFFF',
@@ -664,11 +666,13 @@ const styles = StyleSheet.create({
   },
   profileTextCol: {
     flex: 1,
+    minWidth: 0,
   },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flexWrap: 'wrap',
   },
   name: {
     color: '#FFFFFF',
@@ -814,6 +818,7 @@ const styles = StyleSheet.create({
   },
   referMeta: {
     flex: 1,
+    minWidth: 0,
   },
   referTitleRow: {
     flexDirection: 'row',
@@ -823,6 +828,7 @@ const styles = StyleSheet.create({
   referTitle: {
     fontSize: 13.5,
     fontWeight: '800',
+    flexShrink: 1,
   },
   referSub: {
     fontSize: 11.5,
@@ -834,6 +840,7 @@ const styles = StyleSheet.create({
     height: 36,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   referBtnText: {
     color: '#FFFFFF',

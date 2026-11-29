@@ -135,6 +135,7 @@ const styles = StyleSheet.create({
   },
   textColInline: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   eyebrowRow: {
@@ -168,6 +169,7 @@ const styles = StyleSheet.create({
   },
   actionsInline: {
     gap: 6,
+    flexShrink: 0,
   },
   primaryLarge: {
     flex: 1,

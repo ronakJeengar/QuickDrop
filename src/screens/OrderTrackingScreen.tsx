@@ -810,6 +810,7 @@ const styles = StyleSheet.create({
   },
   headerMeta: {
     flex: 1,
+    minWidth: 0,
   },
   orderCode: {
     color: '#FFFFFF',
@@ -825,6 +826,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 6,
     backgroundColor: 'rgba(255,255,255,0.2)',
+    flexShrink: 0,
   },
   shareBtnText: {
     color: '#FFFFFF',
@@ -835,6 +837,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: 6,
+    flexShrink: 0,
   },
   otpText: {
     fontSize: 11,
@@ -976,6 +979,7 @@ const styles = StyleSheet.create({
   },
   riderMeta: {
     flex: 1,
+    minWidth: 0,
   },
   riderName: {
     fontSize: 15,
@@ -986,9 +990,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     marginTop: 2,
+    minWidth: 0,
   },
   riderSub: {
     fontSize: 11.5,
+    flexShrink: 1,
   },
   chatToggleBtn: {
     borderWidth: 1,
@@ -997,6 +1003,7 @@ const styles = StyleSheet.create({
     height: 36,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   chatToggleText: {
     fontSize: 12.5,
@@ -1008,6 +1015,7 @@ const styles = StyleSheet.create({
     height: 36,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   callBtnText: {
     color: '#FFFFFF',
@@ -1109,6 +1117,7 @@ const styles = StyleSheet.create({
   },
   itemLeftRow: {
     flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -1121,6 +1130,7 @@ const styles = StyleSheet.create({
   itemCost: {
     fontSize: 13,
     fontWeight: '700',
+    flexShrink: 0,
   },
   totalRow: {
     borderTopWidth: 1,
@@ -1128,14 +1138,17 @@ const styles = StyleSheet.create({
     marginTop: 6,
     flexDirection: 'row',
     justifyContent: 'space-between',
+    gap: 10,
   },
   totalLabel: {
     fontSize: 14,
     fontWeight: '800',
+    flex: 1,
   },
   totalVal: {
     fontSize: 15,
     fontWeight: '800',
+    flexShrink: 0,
   },
   starsRow: {
     flexDirection: 'row',

@@ -112,7 +112,9 @@ export function CategoriesScreen({ theme, topInset }: CategoriesScreenProps) {
         ]}>
         <View style={styles.headerRow}>
           <View style={styles.headerMeta}>
-            <Text style={styles.headerTitle}>{activeCategory.name}</Text>
+            <Text numberOfLines={1} style={styles.headerTitle}>
+              {activeCategory.name}
+            </Text>
             <Text numberOfLines={1} style={styles.headerSub}>
               {activeCategory.tagline}
             </Text>
@@ -218,7 +220,9 @@ export function CategoriesScreen({ theme, topInset }: CategoriesScreenProps) {
             ]}>
             <View style={styles.paneSummaryLeft}>
               <CategorySvgIcon categoryId={activeCategory.id} size={20} />
-              <Text style={[styles.paneSummaryTitle, { color: theme.textPrimary }]}>
+              <Text
+                numberOfLines={1}
+                style={[styles.paneSummaryTitle, { color: theme.textPrimary }]}>
                 {activeCategory.shortName}
               </Text>
             </View>
@@ -397,10 +401,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
   },
   headerMeta: {
     flex: 1,
-    paddingRight: 10,
+    minWidth: 0,
+    paddingRight: 4,
   },
   headerTitle: {
     color: '#FFFFFF',
@@ -417,6 +423,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flexShrink: 0,
   },
   searchIconBtn: {
     width: 38,
@@ -490,7 +497,7 @@ const styles = StyleSheet.create({
   },
   rightContent: {
     padding: 10,
-    paddingBottom: 24,
+    paddingBottom: 88,
   },
   paneSummaryBar: {
     borderWidth: 1,
@@ -501,20 +508,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 6,
   },
   paneSummaryLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flex: 1,
+    minWidth: 0,
   },
   paneSummaryRight: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
+    flexShrink: 0,
   },
   paneSummaryTitle: {
     fontSize: 12.5,
     fontWeight: '800',
+    flexShrink: 1,
   },
   paneSummaryCount: {
     fontSize: 11,

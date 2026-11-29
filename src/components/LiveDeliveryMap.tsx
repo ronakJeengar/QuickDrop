@@ -384,7 +384,7 @@ const styles = StyleSheet.create({
   },
   parkLabelRow: {
     position: 'absolute',
-    top: 90,
+    top: 72,
     left: '40%',
     flexDirection: 'row',
     alignItems: 'center',
@@ -397,7 +397,7 @@ const styles = StyleSheet.create({
   },
   streetTagTop: {
     position: 'absolute',
-    top: 57,
+    top: 40,
     right: 12,
     fontSize: 8.5,
     fontWeight: '700',
@@ -406,8 +406,8 @@ const styles = StyleSheet.create({
   },
   streetTagBottom: {
     position: 'absolute',
-    top: 126,
-    left: 12,
+    bottom: 10,
+    left: 14,
     fontSize: 8.5,
     fontWeight: '700',
     color: '#A19C96',
@@ -532,6 +532,7 @@ const styles = StyleSheet.create({
   },
   telemetryLeft: {
     flex: 1,
+    minWidth: 0,
   },
   checkpointRow: {
     flexDirection: 'row',

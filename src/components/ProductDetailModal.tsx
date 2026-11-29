@@ -825,6 +825,7 @@ const styles = StyleSheet.create({
   },
   footerPriceCol: {
     flex: 1,
+    minWidth: 0,
   },
   footerPrice: {
     fontSize: 20,
@@ -837,6 +838,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flexShrink: 0,
   },
   preQtyStepper: {
     flexDirection: 'row',
@@ -890,6 +892,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flexShrink: 0,
   },
   viewCartChip: {
     borderWidth: 1.5,

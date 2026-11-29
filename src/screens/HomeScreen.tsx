@@ -372,7 +372,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
               size={12}
               color={theme.badgeYellowBg}
             />
-            <Text style={styles.slaHeroText}>
+            <Text numberOfLines={1} style={styles.slaHeroText}>
               {selectedAddress.area.split(',')[0]} hub · 0.8 km
             </Text>
           </View>
@@ -472,8 +472,9 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
                 ]}>
                 <Text style={styles.liveBadgeText}>LIVE</Text>
               </View>
-              <View>
+              <View style={styles.liveTextCol}>
                 <Text
+                  numberOfLines={1}
                   style={[styles.liveTitle, { color: theme.textPrimary }]}>
                   Order #{liveOrder.orderNumber} arriving in {liveOrder.etaMins}{' '}
                   mins
@@ -611,6 +612,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
               </View>
               <View style={styles.reorderMeta}>
                 <Text
+                  numberOfLines={1}
                   style={[styles.reorderTitle, { color: theme.textPrimary }]}>
                   Order Again · ₹{lastDeliveredOrder.itemTotal}
                 </Text>
@@ -685,6 +687,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
                     { backgroundColor: theme.screenBg },
                   ]}>
                   <Text
+                    numberOfLines={1}
                     style={[
                       styles.storeBadgeText,
                       { color: theme.brandOrangeDark },
@@ -693,7 +696,9 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
                   </Text>
                 </View>
               </View>
-              <Text style={[styles.storeTitle, { color: theme.textPrimary }]}>
+              <Text
+                numberOfLines={1}
+                style={[styles.storeTitle, { color: theme.textPrimary }]}>
                 {store.title}
               </Text>
               <Text
@@ -818,7 +823,13 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
 
         {/* Quick Discovery Pills + Instant Grid */}
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+          <Text
+            numberOfLines={1}
+            style={[
+              styles.sectionTitle,
+              styles.sectionTitleFlex,
+              { color: theme.textPrimary },
+            ]}>
             Quick Picks For You
           </Text>
           <Pressable onPress={() => setListsModalOpen(true)}>
@@ -1034,11 +1045,13 @@ const styles = StyleSheet.create({
   },
   brandTextWrap: {
     flex: 1,
+    minWidth: 0,
   },
   heroRightActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flexShrink: 0,
   },
   walletPill: {
     paddingHorizontal: 9,
@@ -1092,6 +1105,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     flex: 1,
+    minWidth: 0,
     paddingRight: 10,
   },
   markBox: {
@@ -1108,6 +1122,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flexWrap: 'wrap',
   },
   brandName: {
     color: '#FFFFFF',
@@ -1122,6 +1137,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
+    flexShrink: 0,
   },
   etaBadgeText: {
     fontSize: 9.5,
@@ -1133,11 +1149,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    flexShrink: 1,
   },
   locationText: {
     color: 'rgba(255, 255, 255, 0.94)',
     fontSize: 12.5,
     fontWeight: '600',
+    flexShrink: 1,
   },
   avatarBtn: {
     width: 36,
@@ -1224,6 +1242,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    flexWrap: 'wrap',
     gap: 8,
     marginTop: 12,
   },
@@ -1231,11 +1250,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    flexShrink: 1,
+    minWidth: 0,
   },
   slaHeroText: {
     color: 'rgba(255, 255, 255, 0.92)',
     fontSize: 11,
     fontWeight: '700',
+    flexShrink: 1,
   },
   slaHeroDot: {
     width: 3,
@@ -1280,17 +1302,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
   },
   liveOrderLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     flex: 1,
+    minWidth: 0,
+  },
+  liveTextCol: {
+    flex: 1,
+    minWidth: 0,
   },
   liveBadge: {
     paddingHorizontal: 7,
     paddingVertical: 4,
     borderRadius: 6,
+    flexShrink: 0,
   },
   liveBadgeText: {
     color: '#FFFFFF',
@@ -1307,13 +1336,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     marginTop: 1,
+    flex: 1,
+    minWidth: 0,
   },
   liveSub: {
     fontSize: 11.5,
+    flex: 1,
+    flexShrink: 1,
   },
   liveAction: {
     fontSize: 13,
     fontWeight: '800',
+    flexShrink: 0,
   },
   bannersRow: {
     paddingHorizontal: 16,
@@ -1385,11 +1419,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
   },
   sectionTitle: {
     fontSize: 17.5,
     fontWeight: '800',
     letterSpacing: -0.3,
+  },
+  sectionTitleFlex: {
+    flex: 1,
   },
   sectionSub: {
     fontSize: 12,
@@ -1398,11 +1436,15 @@ const styles = StyleSheet.create({
   seeAll: {
     fontSize: 13,
     fontWeight: '700',
+    flexShrink: 0,
   },
   flashHeaderLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flex: 1,
+    minWidth: 0,
+    flexWrap: 'wrap',
   },
   timerBadge: {
     paddingHorizontal: 7,
@@ -1455,10 +1497,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     flex: 1,
+    minWidth: 0,
   },
   reorderEmojis: {
     flexDirection: 'row',
     gap: 4,
+    flexShrink: 0,
   },
   reorderEmojiChip: {
     width: 30,
@@ -1469,6 +1513,7 @@ const styles = StyleSheet.create({
   },
   reorderMeta: {
     flex: 1,
+    minWidth: 0,
   },
   reorderTitle: {
     fontSize: 13.5,
@@ -1484,6 +1529,7 @@ const styles = StyleSheet.create({
     height: 34,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   reorderBtnText: {
     color: '#FFFFFF',
@@ -1499,10 +1545,10 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     paddingHorizontal: 16,
     justifyContent: 'space-between',
-    gap: 10,
+    rowGap: 10,
   },
   storeCard: {
-    width: '48.5%',
+    width: '48.2%',
     borderRadius: 14,
     borderWidth: 1,
     padding: 12,
@@ -1511,12 +1557,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 6,
     marginBottom: 8,
   },
   storeBadge: {
     paddingHorizontal: 6,
     paddingVertical: 3,
     borderRadius: 5,
+    maxWidth: '68%',
+    flexShrink: 1,
   },
   storeBadgeText: {
     fontSize: 9,
@@ -1620,9 +1669,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     flex: 1,
+    minWidth: 0,
   },
   rewardMeta: {
     flex: 1,
+    minWidth: 0,
   },
   rewardTitle: {
     color: '#FFFFFF',
@@ -1638,6 +1689,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
+    flexShrink: 0,
   },
   rewardBadgeText: {
     fontSize: 11,

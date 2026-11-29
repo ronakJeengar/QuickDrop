@@ -269,7 +269,7 @@ export const ProductCard = React.memo(function ProductCardInner({
           {product.name}
         </Text>
 
-        <Text style={[styles.weightText, { color: theme.textSecondary }]}>
+        <Text numberOfLines={1} style={[styles.weightText, { color: theme.textSecondary }]}>
           {primaryVariant.label}
           {product.variants.length > 1
             ? ` · ${product.variants.length} packs`
@@ -353,6 +353,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 2.5,
     borderRadius: 6,
+    maxWidth: '68%',
   },
   badgeText: {
     fontSize: 9,
@@ -390,6 +391,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: -11,
     right: 6,
+    maxWidth: '88%',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.12,
@@ -460,6 +462,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 4,
     marginBottom: 4,
   },
   etaChip: {
@@ -469,6 +472,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
+    flexShrink: 1,
   },
   etaText: {
     fontSize: 9,
@@ -478,6 +482,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
+    flexShrink: 0,
   },
   ratingText: {
     fontSize: 10.5,
@@ -515,6 +520,7 @@ const styles = StyleSheet.create({
   priceRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
+    flexWrap: 'wrap',
     gap: 6,
     marginTop: 2,
   },
