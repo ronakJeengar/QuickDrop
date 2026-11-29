@@ -1,231 +1,281 @@
-# QuickDrop — 10-Minute Quick Commerce App
+# QuickDrop — Full-Stack 10-Minute Quick Commerce Platform
 
-**QuickDrop** is a complete React Native quick-commerce mobile application (inspired by Blinkit, Swiggy Instamart, Zepto, and Zomato) built on the **QuickDrop** orange-yellow-white design system. It currently runs on **typed static mock data** with a clean service boundary so a real backend can be integrated without rewriting UI or state logic.
-
-> **For future sessions / AI prompts:** Reading this `README.md` gives you the full design system, folder architecture, state contracts, coding conventions, backend integration seams, and verification workflow needed to extend or wire the app immediately.
-
----
-
-## 1. Tech Stack & Native Configuration
-
-- **Framework:** React Native `0.88.1`, React `19.3.0`, TypeScript `6.0.3`
-- **Safe Area:** `react-native-safe-area-context` (`^5.5.2`)
-- **Vector Graphics & Custom SVGs:** `react-native-svg` (`^15.16.1`) + `react-native-svg-transformer` (`metro.config.js`, `src/types/svg.d.ts`, `__mocks__/svgMock.js`) for direct `.svg` asset imports and theme-aware TSX vector icons/illustrations.
-- **UI Primitives:** Pure React Native (`View`, `Text`, `ScrollView`, `Pressable`, `Modal`, `Switch`, `TextInput`, `Animated`, `Image`) + custom `react-native-svg` components — zero third-party icon/UI font linking dependencies.
-- **Native Identifiers:**
-  - `app.json` -> `name: "DemoApp"`, `displayName: "QuickDrop"` (matches `MainActivity.kt` and `SceneDelegate.swift` `AppRegistry` registration).
-  - Android package / `applicationId`: `com.demoapp` (`QuickDrop` display name in `strings.xml`).
-  - iOS display name: `QuickDrop` (`Info.plist`).
-- **TypeScript Config (`tsconfig.json`):** Extends `@react-native/typescript-config` with `"types": ["jest", "node"]` so `require(...)` for image assets and timer globals typecheck cleanly.
+**QuickDrop** is a full-stack quick-commerce platform built with:
+1. **React Native Mobile Storefront (`src/`):** Customer app using Clean Architecture (`domain` → `data` → `presentation` + `theme`), supporting live PostgreSQL backend sync with automatic offline mock fallback.
+2. **Node.js + Express + PostgreSQL Backend (`backend/`):** Storefront REST API (`/api/v1/*`), Admin CMS API (`/api/cms/*`), Order CRM API (`/api/crm/*`), HMAC-SHA256 JWT Auth (`/api/admin/login`), image upload serving (`/uploads/*`), and real-time Server-Sent Events (`/api/events/*`).
+3. **Web CMS & Order CRM Command Center (`/admin`):** Standalone browser dashboard served from `backend/public/admin/` for managing products, multi-size variants, images, categories, hero banners, promo coupons, dark stores/surge fees, order dispatch, customer wallets/Pass membership, and support tickets.
 
 ---
 
-## 2. Design System (`src/theme/colors.ts`)
-
-Always pass `theme: ThemePalette` (`FOOD_APP_THEME`) rather than hardcoding brand colors in components.
-
-### Color Palette (`FOOD_APP_THEME`)
-| Token | Hex | Usage |
-| :--- | :--- | :--- |
-| `heroOrange` | `#FE600D` | Top hero headers, splash background, wallet balance card |
-| `brandOrange` | `#FC4C02` | Primary CTAs, `ADD` / stepper pills, active borders, route line, floating cart bar |
-| `brandOrangeDark` | `#D93D00` | Selected chip text, active secondary labels |
-| `brandDeep` | `#1C1917` | Dark promo/reward banners, GPS badge pill, toast banner |
-| `badgeYellowBg` | `#FDE047` | Hero `10 MINS` ETA pill, `BESTSELLER` / `% OFF` tags, `PIN`, `PASS ACTIVE` |
-| `badgeYellowText` | `#422006` | High-contrast brown text inside yellow badges |
-| `screenBg` | `#FFFFFF` | Main sheet surfaces, cards, modals |
-| `surfaceAlt` | `#F8F7F5` | Subtle off-white product image tiles & secondary screen backdrops |
-| `inputBg` | `#FFFFFF` | Form inputs |
-| `inputBorder` | `#DCD9D3` | Grouped input borders (`1px`) |
-| `textPrimary` | `#18181B` | Headings, product titles, prices |
-| `textSecondary` | `#635E59` | Subtitles, descriptions, unselected chip labels |
-| `textMuted` | `#A19C96` | Placeholders, strikethrough MRPs, timestamps |
-| `divider` | `#EAE7E2` | `1px` row separators and subtle card borders |
-| `accentSoft` | `#FFF5EE` | Soft orange highlights, live rider banners, selected payment rows |
-| `accentBorder` | `#FCD5BC` | Border for `accentSoft` banners |
-| `chipBg` | `#F7F5F2` | Default filter/hub/instruction chips |
-| `chipSelectedBg` | `#FFF1E8` | Selected chip & active bottom-tab icon capsule |
-| `chipBorder` | `#E6E2DC` | Unselected chip border |
-| `success` / `successSoft` | `#15803D` / `#DCFCE7` | Savings banners, free delivery unlocked, credit amounts |
-| `error` / `errorSoft` | `#DC2626` / `#FEF2F2` | Validation errors, out-of-stock text, cancel buttons |
-| `vegGreen` / `nonVegRed` | `#16A34A` / `#DC2626` | Dietary indicator square + dot |
-| `ratingGold` | `#EAB308` | Star ratings |
-| `overlayBackdrop` | `rgba(24, 24, 27, 0.52)` | Modal dimmers |
-
-### Visual & Layout Patterns
-1. **Hero + Overlapping Rounded Sheet:** Screens with top branding (`HomeScreen`, `AccountScreen`) use a `#FE600D` hero with subtle translucent glow circles (`rgba(255,255,255,0.1)`), followed by a white/off-white sheet (`borderTopLeftRadius: 24`, `borderTopRightRadius: 24`, `marginTop: -18`).
-2. **Grouped Native Detail Boxes:** Forms, menus, and bill summaries (`AddressModal`, `AuthModal`, `CartScreen`, `AccountScreen`) use `borderRadius: 14`, `borderWidth: 1`, `overflow: 'hidden'`, `1px` `divider` lines, and uppercase micro-labels (`10.5px`, `fontWeight: '700'`, `letterSpacing: 0.7`).
-3. **Typography Scale:**
-   - Hero/Modal Titles: `18–24px`, `fontWeight: '800'`, `letterSpacing: -0.3` to `-0.6`
-   - Section Headers: `17.5px`, `fontWeight: '800'`
-   - Body / Inputs: `13–15px`, `fontWeight: '500'`–`'700'`
-   - Micro Badges / Labels: `9–11px`, `fontWeight: '800'`, uppercase with `0.4`–`0.7` tracking
-4. **Blinkit-Style Product Cards (`ProductCard.tsx`):**
-   - Rounded `16px` card with subtle elevation (`elevation: 2`).
-   - Top-left yellow promo/discount badge, top-right circular wishlist button (`♡`/`♥`), bottom-left dietary square dot, and **anchored bottom-right overlapping `ADD` / `− qty +` / `Notify Me` button** on the image tile.
-5. **Bottom Tab + Floating Cart Bar:**
-   - `FloatingCartBar` sits immediately above `BottomTabBar` whenever `totals.itemCount > 0`.
-   - `BottomTabBar` uses a soft `#FFF1E8` pill capsule behind the active tab icon.
+## Table of Contents
+1. [Prerequisites](#1-prerequisites)
+2. [Quick Start Guide](#2-quick-start-guide)
+3. [How to Use the Web CMS & CRM Dashboard (`/admin`)](#3-how-to-use-the-web-cms--crm-dashboard-admin)
+4. [How to Use the Mobile App (`src/`)](#4-how-to-use-the-mobile-app-src)
+5. [Environment Variables & Docker Deployment](#5-environment-variables--docker-deployment)
+6. [REST & Real-Time SSE API Reference](#6-rest--real-time-sse-api-reference)
+7. [Project Structure](#7-project-structure)
+8. [Design System & Coding Rules](#8-design-system--coding-rules)
+9. [Verification, Testing & CI Commands](#9-verification-testing--ci-commands)
 
 ---
 
-## 3. Project Structure
+## 1. Prerequisites
 
-```text
-QuickDrop/
-├── .github/workflows/ci.yml         # CI pipeline (typecheck, ESLint, Jest)
-├── App.tsx                          # Root shell: SafeAreaProvider, ErrorBoundary, AppStoreProvider, dynamic light/dark theme
-├── metro.config.js                  # Metro config with react-native-svg-transformer for *.svg imports
-├── jest.config.js                   # Jest preset + *.svg moduleNameMapper
-├── __mocks__/
-│   └── svgMock.js                   # Jest mock component for imported *.svg assets
-├── __tests__/
-│   ├── App.test.tsx                 # End-to-end Jest + ReactTestRenderer tests (commerce, cart, auth & navigation flows)
-│   ├── architecture.test.ts         # Clean Architecture DI & UseCase unit tests
-│   ├── commerceEngine.test.ts       # Unit tests for pricing, coupons, stock caps & catalog engine
-│   └── coreAndUiKit.test.tsx        # Constants, theme, validators, formatters & AppImage tests
-└── src/
-    ├── assets/                      # Custom SVG & PNG assets
-    ├── core/
-    │   ├── config/apiConfig.ts      # Runtime API mode & base URL config
-    │   ├── constants/               # appConstants.ts, logos.ts, strings.ts
-    │   ├── di/container.ts          # DI wiring RemoteDataSources -> RepositoryImpls -> UseCases
-    │   ├── errors/AppError.ts       # Typed domain/network error hierarchy
-    │   ├── types/Result.ts          # Result<T> / AsyncResult<T> helpers
-    │   └── utils/                   # Shared formatters & validators
-    ├── domain/
-    │   ├── entities/commerce.ts     # Pure domain entities (re-exported via src/types/commerce.ts)
-    │   ├── repositories/            # Repository interfaces (Catalog, Cart, Order, Auth, Account)
-    │   └── usecases/                # Business UseCases (Catalog, Cart, Order, Auth, Account)
-    ├── data/
-    │   ├── datasources/             # RemoteDataSources + Dummy*RemoteDataSource implementations
-    │   ├── models/                  # API DTO models & mappers (CatalogMapper, OrderMapper, AccountMapper)
-    │   ├── repositories/            # *RepositoryImpl implementations
-    │   └── mockCatalog.ts           # Static catalog, combos, coupons, hubs & initial seed data
-    ├── presentation/
-    │   ├── components/              # Presentation component barrel exports
-    │   └── state/                   # Modular state hooks (Catalog, Cart, Order, Auth, Account, Nav, Toast)
-    ├── theme/
-    │   ├── colors.ts                # ThemePalette, FOOD_APP_THEME & DARK_APP_THEME
-    │   ├── spacing.ts               # SPACING, RADII & SHADOWS tokens
-    │   ├── typography.ts            # TYPOGRAPHY scale
-    │   └── index.ts                 # Unified APP_THEME export
-    ├── services/
-    │   └── quickDropApi.ts          # Compatibility facade delegating to appContainer UseCases
-    ├── store/
-    │   └── AppStore.tsx             # Global React Context composition root (useAppStore)
-    ├── components/
-    │   ├── svg/                     # Custom QuickDrop SVG icons, illustrations & ProductSvgArt
-    │   ├── AppImage.tsx             # Single unified image/SVG/product/icon component with fallback
-    │   ├── AuthModal.tsx            # Login, Sign Up (+ referral bonus) & Profile Edit modal sheet
-    │   ├── AuthPromptCard.tsx       # Reusable Guest Login / Sign Up banner card
-    │   ├── BottomSheetModal.tsx     # Shared slide-up modal sheet wrapper
-    │   ├── ErrorBoundary.tsx        # App-wide React render error boundary with reload CTA
-    │   └── ...                      # BottomTabBar, FloatingCartBar, ProductCard, LiveDeliveryMap, feature modals
-    └── screens/                     # HomeScreen, CategoriesScreen, SearchScreen, CartScreen, OrdersScreen, OrderTrackingScreen, AccountScreen
-```
+- **Node.js:** `>= 22.11.0`
+- **PostgreSQL:** `16` (via Docker Compose or local Homebrew/system Postgres)
+- **Mobile Tooling:** Xcode / iOS Simulator (macOS) and/or Android Studio + Android SDK / Emulator
+- **Watchman (optional for Metro):** standard React Native setup
 
 ---
 
-## 4. Coding Patterns & Rules (Keep Zero Warnings / Zero Errors)
+## 2. Quick Start Guide
 
-1. **No Inline Styles (`react-native/no-inline-styles`):**
-   - ESLint enforces zero inline style objects for static properties. Put static styles in `StyleSheet.create(...)` and only use array syntax with theme tokens (`[styles.label, isActive ? styles.labelActive : styles.labelInactive, { color: theme.brandOrange }]`).
-2. **Safe Timers for Jest (`unref()`):**
-   - Any `setTimeout` or `setInterval` in components/store (`SplashOverlay`, `HomeScreen` flash timer, `OrderTrackingScreen` countdown/auto-sim, `AppStore` toast) MUST call `.unref()` when available so Jest exits cleanly without hanging handles:
-     ```ts
-     if (typeof timer === 'object' && timer !== null && 'unref' in timer) {
-       (timer as { unref: () => void }).unref();
-     }
-     ```
-3. **Single Source of State (`useAppStore()`):**
-   - All screen/modal visibility, cart math, order mutations, and user rewards live in `src/store/AppStore.tsx`. Do not duplicate pricing math inside UI components; keep calculations in `computeCartTotals` inside `src/services/quickDropApi.ts`.
-4. **Testability (`testID` Conventions):**
-   - Preserve existing `testID` props when editing UI (`home-screen`, `floating-cart-bar`, `cart-screen`, `place-order-btn`, `order-tracking-screen`, `live-delivery-map`, `add-btn-${product.id}`, `fav-btn-${product.id}`, `tab-${tab.id}`, etc.) and add `testID` to any new interactive trigger.
-
----
-
-## 5. Backend Integration Guide (`src/services/quickDropApi.ts`)
-
-When the QuickDrop backend is ready:
-
-1. **Update `API_CONFIG`** in `src/services/quickDropApi.ts` (`baseUrl` + `mode: 'backend_api'`, plus auth token injection).
-2. **Swap Static Service Methods:**
-   - `catalogService.getHomeFeed()` -> `GET /v1/catalog/home`
-   - `catalogService.searchProducts(q, categoryId)` -> `GET /v1/catalog/search`
-   - `couponService.listCoupons()` / `validateCoupon(...)` -> `GET /v1/coupons` & `POST /v1/coupons/validate`
-   - `addressService.listAddresses()` -> `GET /v1/addresses`, `POST /v1/addresses`
-   - `orderService.listOrders()` / `buildOrderFromCart(...)` -> `GET /v1/orders`, `POST /v1/orders`, `POST /v1/orders/:id/cancel`, `POST /v1/orders/:id/rate`
-   - `authService.getSession()` -> `POST /v1/auth/otp/send`, `POST /v1/auth/otp/verify`, `GET /v1/me`
-3. **Live Rider Telemetry & Chat:**
-   - Replace `STAGE_TELEMETRY` / `advanceOrderStage` / `sendRiderMessage` local reducers in `AppStore.tsx` with WebSocket / SSE subscriptions updating `stage`, `riderDistanceKm`, `riderCheckpoint`, `etaMins`, and `riderMessages`.
-4. **Hydration in `AppStoreProvider`:**
-   - Add `useEffect` loaders calling the async `quickDropApi` services on mount (with loading/error states) while keeping the existing synchronous UI contracts intact.
-
----
-
-## 6. Commands & Verification Workflow
-
-Run all checks after any edit:
-
-```bash
-npm run typecheck   # tsc --noEmit (must report 0 errors)
-npm run lint        # eslint . (must report 0 errors and 0 warnings)
-npm test            # jest (all E2E + commerce engine unit test suites in __tests__/)
-```
-
-Run on device / emulator:
-
-```bash
-npm start           # Metro bundler on port 8081
-npm run android     # Build & launch Android app (com.demoapp/.MainActivity)
-npm run ios         # Build & launch iOS Simulator app
-```
-
-> **Android tip:** If Metro is already running in a separate terminal, run `npx react-native run-android --no-packager` and ensure `adb reverse tcp:8081 tcp:8081` is active.
-
-### Running via Android Studio (Play ▶ Button)
-
-1. **Open the `android/` folder** (not the root `QuickDrop/` folder):
-   - In Android Studio: **File → Open** → select `<path-to-QuickDrop>/android`.
-   - **macOS `PATH` tip:** Since `node` is installed at `/opt/homebrew/bin/node` and Gradle autolinking invokes `node` during sync, launching Android Studio from Terminal avoids `"node: No such file or directory"` errors:
-     ```bash
-     open -a "Android Studio" ./android
-     ```
-2. **Start Metro Bundler** (Android Studio's Play button only builds/installs the APK and does not start Metro):
-   ```bash
-   cd <path-to-QuickDrop>
-   npm start
-   ```
-3. **Sync & Click Play (`▶`):**
-   - Wait for **Gradle Sync** to complete.
-   - Select run configuration **`app`** and your target emulator/device (e.g., `Pixel_6_Pro`).
-   - Click the green **Play (`▶`)** button (`Run 'app'`).
-4. **If you see *"Unable to load script"* on launch:**
-   ```bash
-   adb reverse tcp:8081 tcp:8081
-   ```
-   Then reload the app from the emulator/Dev Menu (`R` twice).
-
----
-
-## 7. Node.js + PostgreSQL CMS, CRM & REST API Integration
-
-The `backend/` workspace runs an Express + TypeScript + PostgreSQL (`pg`) server powering:
-- **Public Storefront API (`/api/v1`):** `GET /catalog/home` (includes active dark stores), `GET /stores`, `GET /catalog/search`, `GET /coupons`, `POST /coupons/validate`, `POST /auth/otp/verify` (issues signed Bearer JWT), `PATCH /auth/profile/:id`, `POST /payments/verify` (HMAC receipt verification), `GET/POST/DELETE /account/addresses`, `GET/POST /account/wallet/transactions|topup`, `GET/PUT /account/cart`, `GET/POST /account/lists`, `GET/POST /orders`, `POST /orders/:id/cancel|rate|messages`, `POST /support/tickets`.
-- **CMS API (`/api/cms`, Admin JWT protected):** Full CRUD + bulk JSON import (`POST /products/bulk`), image uploads (`POST /upload-image` -> `/uploads/*`), dark store & surge manager (`GET/POST /stores`), multi-variant SKUs, optional `imageUrl`, promo banners, categories, and coupons.
-- **Order CRM API (`/api/crm`, Admin JWT protected):** Live KPI dashboard, order pipeline filter & stage dispatch, atomic stock restoration on cancellation, rider chat log, customer wallet/Pass CRM, and support ticket resolution.
-- **Real-Time SSE & Admin Auth (`/api/admin/login`, `/api/events/admin`, `/api/events/orders/:id`):** Signed HMAC JWT admin login (`ADMIN_EMAIL` / `ADMIN_PASSWORD` / `JWT_SECRET`), per-IP rate limiting, and live Server-Sent Events pushing new orders/updates directly to `/admin`.
-- **Web Command Center (`/admin`):** Dedicated web-only CMS & Order CRM dashboard served directly from `backend/public/admin/` (`http://localhost:4000/admin`) with Admin Sign-In, live SSE auto-refresh, stage analytics, multi-variant editor, direct image upload, Dark Stores & Surge manager, CSV exports, and bulk JSON product import.
-- **Production Container (`backend/Dockerfile`):** Multi-stage Node 22 Alpine build serving both REST APIs and `/admin` Web Dashboard with `/api/health` Docker healthcheck (`backend/.env.example` documents all env vars).
-- **Mobile Storefront Integration (`src/`):** The React Native app strictly serves customer quick-commerce journeys via `HttpQuickDropApi` (`/api/v1/*`) with Bearer token auth, active order live polling, remote image URL rendering via `AppImage`, and offline mock fallback configured in `src/core/config/apiConfig.ts` (`http://10.0.2.2:4000` on Android, `http://127.0.0.1:4000` on iOS).
-
-### Start Backend + PostgreSQL
+### Step 1 — Start PostgreSQL & Backend Server (`backend/`)
 
 ```bash
 cd backend
-docker compose up -d          # Starts PostgreSQL 16 (or use local Postgres with .env)
+cp .env.example .env           # Customize DATABASE_URL, ADMIN_EMAIL, ADMIN_PASSWORD, JWT_SECRET if needed
+docker compose up -d           # Starts PostgreSQL 16 container on localhost:5432
 npm install
-npm run db:seed               # Runs schema.sql + seeds categories, products, banners, coupons & orders
-npm run dev                   # Starts API + Web Console at http://localhost:4000/admin
+npm run dev                    # Starts Express + auto-migrates schema.sql + seeds initial data
 ```
+
+When the server starts, you will see:
+- **API Health Check:** `http://localhost:4000/api/health`
+- **Web CMS & Order CRM Dashboard:** `http://localhost:4000/admin`
+
+> **Note:** On boot (`AUTO_SEED_EMPTY=true`), `backend/src/server.ts` automatically runs `schema.sql` migrations and seeds categories, products, variants, banners, coupons, dark stores, sample customers, orders, and support tickets if empty. You can also run migrations/seeds explicitly with `npm run db:migrate` and `npm run db:seed`.
+
+### Step 2 — Run the React Native Mobile App (Root Directory)
+
+Open a new terminal in the repository root:
+
+```bash
+npm install
+npm start                      # Starts Metro bundler on port 8081
+```
+
+In another terminal, launch on iOS or Android:
+
+```bash
+npm run ios                    # Connects to http://127.0.0.1:4000 by default
+npm run android                # Connects to http://10.0.2.2:4000 (host loopback) by default
+```
+
+> **Android Emulator / USB Device Tip:** If Metro is already running and you see *"Unable to load script"*, run:
+> ```bash
+> adb reverse tcp:8081 tcp:8081
+> adb reverse tcp:4000 tcp:4000   # Needed only if using 127.0.0.1 on a USB physical Android device
+> ```
+
+#### Launching from Android Studio (`▶` Run Button)
+1. Open the **`android/`** subdirectory (`open -a "Android Studio" ./android` on macOS so Gradle picks up Node from `PATH`).
+2. Start Metro separately with `npm start` in the root folder.
+3. Wait for Gradle Sync, pick configuration `app` + your emulator/device, and click **Run (`▶`)**.
+
+---
+
+## 3. How to Use the Web CMS & CRM Dashboard (`/admin`)
+
+1. Open **`http://localhost:4000/admin`** in Chrome/Safari/Firefox.
+2. **Sign In:** Enter admin credentials configured in `backend/.env` (default dev credentials prefilled in the login dialog):
+   - **Email:** `admin@quickdrop.in`
+   - **Password:** `quickdrop-admin`
+3. Once signed in, the top bar displays:
+   - `PostgreSQL: OK` status pill
+   - `Live Stream: Connected` SSE pill (dashboard auto-refreshes whenever new mobile orders, rider chat messages, or catalog changes occur)
+   - Live KPI cards (`Total Revenue`, `Live Orders`, `Open Support Tickets`, `Low Stock SKUs <= 5`)
+
+### Dashboard Tabs
+
+1. **Order CRM (`Order CRM`):**
+   - Filter orders by stage (`All`, `Live`, `Confirmed`, `Packing`, `Out for Delivery`, `Delivered`, `Cancelled`) or search by `QD-` order number, customer name, phone, or hub.
+   - Click quick stage buttons (`→ packing`, `→ assigned`, etc.) or **Manage** to edit rider name, rider phone, ETA, cancel reason (atomic stock restoration in PostgreSQL), or send live CRM/rider chat messages.
+   - Click **Export Orders CSV** to download an invoice/order spreadsheet.
+
+2. **Catalog & Banners CMS (`Catalog & Banners CMS`):**
+   - **Products:** Click **`+ Add Product`** or **Edit** to manage multi-pack-size variants (pack label, selling price, MRP), stock count, category, and product image (paste a URL or choose a PNG/JPEG/WEBP file to upload directly via `/api/cms/upload-image`). Use **`+10 Stock`**, **Hide / Publish**, or **Delete** inline.
+   - **Bulk Tools:** **Export CSV** or **Bulk JSON Import** (`POST /api/cms/products/bulk`).
+   - **Categories & Hero Banners:** Add or **Edit** categories (`subCategories`, emoji, tagline) and publish/edit/delete hero banners with custom accent hex colors & uploaded banner photos.
+
+3. **Promo Coupons (`Promo Coupons`):**
+   - Create flat (`₹`) or percentage (`%`) discount coupons with minimum order thresholds, and **Pause / Activate** or **Delete** coupons.
+
+4. **Customers CRM (`Customers CRM`):**
+   - View customer profiles, wallet cash, QuickCoins, order counts, and lifetime spend.
+   - Credit wallet bonuses (**`+₹100 Wallet`**) or toggle **QuickDrop Pass** membership live.
+
+5. **Support Tickets (`Support Tickets`):**
+   - Monitor open customer escalations from mobile Help & Support and click **Mark Resolved**.
+
+6. **Dark Stores & Surge (`Dark Stores & Surge`):**
+   - Add new Dark Store hubs with base ETA and pincode.
+   - Toggle hubs **Open / Closed** (temporarily prevents checkout in that hub on the mobile app) and toggle **Peak Surge Fees (`₹15`)** reflected directly in the mobile cart Bill Details.
+
+---
+
+## 4. How to Use the Mobile App (`src/`)
+
+### Customer Flows
+- **Browse & Search:** Home shelf sections, Flash Deals countdown, Category tabs, dietary Veg-only filter, Recent/Trending Search (`SearchScreen`).
+- **Product Variants & Cart:** Tap any product card for multi-pack pricing (`ProductDetailModal`), add/increment items on cards, apply CMS promo coupons (`CouponModal`), choose carry-bag/tip/delivery instructions, redeem QuickCoins, verify UPI/Card checkouts, or check out via QuickDrop Cash wallet or COD (`CartScreen`).
+- **Dark Store Status & Surge:** Cart Bill Details dynamically shows active surge fees and alerts/blocks checkout if your selected dark store hub is closed in `/admin`.
+- **Live Order Tracking:** Track stage progression (`confirmed` → `packing` → `assigned` → `out_for_delivery` → `delivered`), view live map/checkpoint, chat with delivery partner, cancel orders (refunding wallet & restoring stock), rate delivered orders (`OrderTrackingScreen`), or export itemized GST invoice (`InvoiceModal`).
+- **Account, Wallet & Subscriptions:** Sign in via Mobile OTP / Email / Sign Up (with `QUICKREF50` referral bonus) in `AuthModal`, manage saved delivery addresses (`AddressModal`), top up wallet (`WalletModal`), activate QuickDrop Pass (`PassModal`), save/reorder QuickLists (`ShoppingListsModal`), manage recurring morning drops (`SubscriptionsModal`), scratch Daily Rewards (`RewardsModal`), toggle **Dark Mode**, or raise Support tickets (`SupportModal`).
+
+### Switching API Mode / Offline Fallback
+- By default at app runtime (`API_RUNTIME_CONFIG.mode` in [apiConfig.ts](file:///Users/ronakjeengar/Desktop/QuickDrop/src/core/config/apiConfig.ts)), the app connects to the Node/PostgreSQL backend (`http://127.0.0.1:4000` on iOS, `http://10.0.2.2:4000` on Android) and falls back gracefully to static mock data if the server is offline.
+- In the **Account** tab, tap **API Mode & Backend Sync** (`testID="account-datasource-row"`) to switch between **Live API** and **Static Mock Catalog** and trigger a manual sync.
+- While viewing an active live order in `remote_http` mode, `AppStore` polls `GET /api/v1/orders/:id` every 8 seconds and triggers toast alerts on stage changes made in `/admin`.
+
+---
+
+## 5. Environment Variables & Docker Deployment
+
+Configure `backend/.env` using `backend/.env.example`:
+
+| Variable | Default | Purpose |
+| :--- | :--- | :--- |
+| `PORT` | `4000` | Express HTTP server port |
+| `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5432/quickdrop` | PostgreSQL connection string |
+| `CORS_ORIGIN` | `*` | Allowed CORS origin(s) |
+| `AUTO_SEED_EMPTY` | `true` | Auto-seed starter CMS/CRM data when `categories` is empty |
+| `JWT_SECRET` | `quickdrop-dev-hmac-secret-change-in-prod` | HMAC-SHA256 secret for customer & admin Bearer tokens & payment receipts |
+| `ADMIN_EMAIL` | `admin@quickdrop.in` | `/admin` console login email |
+| `ADMIN_PASSWORD` | `quickdrop-admin` | `/admin` console login password |
+| `REQUIRE_ADMIN_AUTH` | `true` | Enforce Bearer admin JWT on `/api/cms/*`, `/api/crm/*`, `/api/events/admin` |
+
+### Docker Build & Run (Backend + Admin Web Dashboard)
+
+```bash
+cd backend
+docker build -t quickdrop-backend .
+docker run -p 4000:4000 \
+  -e DATABASE_URL=postgresql://postgres:postgres@host.docker.internal:5432/quickdrop \
+  -e JWT_SECRET=your-production-secret \
+  quickdrop-backend
+```
+
+---
+
+## 6. REST & Real-Time SSE API Reference
+
+### Auth, Health & Events
+- `GET /api/health` — Database readiness probe
+- `POST /api/admin/login` — Exchange admin email/password for Bearer token
+- `GET /api/admin/me` — Verify active admin session *(Admin Bearer)*
+- `GET /api/events/admin?token=<jwt>` — SSE stream for Web `/admin` live dashboard updates *(Admin token)*
+- `GET /api/events/orders/:id` — SSE stream for individual customer order events
+
+### Public Storefront (`/api/v1`)
+- `GET /api/v1/catalog/home` — Active categories, banners, published products & dark stores
+- `GET /api/v1/stores` — All dark store hubs & surge configuration
+- `GET /api/v1/catalog/search?q=&categoryId=` — Catalog search
+- `GET /api/v1/coupons` & `POST /api/v1/coupons/validate` — Active offers & cart validation
+- `POST /api/v1/auth/otp/verify` & `PATCH /api/v1/auth/profile/:id` — Consumer OTP auth (returns Bearer JWT) & profile updates
+- `POST /api/v1/payments/verify` — Digital payment HMAC receipt generator/verifier
+- `GET/POST/DELETE /api/v1/account/addresses` — Persistent consumer addresses
+- `GET/POST /api/v1/account/wallet/transactions` & `/account/wallet/topup` — Wallet ledger & top-up
+- `GET/PUT /api/v1/account/cart` — Persistent cart sync
+- `GET/POST /api/v1/account/lists` — Persistent saved QuickLists
+- `GET/POST/DELETE /api/v1/account/subscriptions` — Recurring delivery subscriptions
+- `GET/POST /api/v1/orders`, `GET /api/v1/orders/:id`, `POST /api/v1/orders/:id/cancel|rate|messages` — Consumer order lifecycle & rider chat
+- `POST /api/v1/support/tickets` — Submit support escalation
+
+### Web CMS (`/api/cms` — *Admin Bearer Required*)
+- `GET/POST /api/cms/categories`
+- `GET/POST /api/cms/products`, `POST /api/cms/products/bulk`, `PATCH/DELETE /api/cms/products/:id`
+- `GET/POST /api/cms/banners`, `DELETE /api/cms/banners/:id`
+- `GET/POST /api/cms/coupons`, `DELETE /api/cms/coupons/:code`
+- `GET/POST /api/cms/stores`
+- `POST /api/cms/upload-image` — Uploads base64 PNG/JPEG/WEBP files (`<= 1.5 MB`) served from `/uploads/*`
+
+### Order CRM (`/api/crm` — *Admin Bearer Required*)
+- `GET /api/crm/dashboard` — KPI summary metrics
+- `GET /api/crm/orders`, `GET /api/crm/orders/:id`, `PATCH /api/crm/orders/:id`, `POST /api/crm/orders/:id/messages`
+- `GET /api/crm/customers`, `PATCH /api/crm/customers/:id`
+- `GET /api/crm/tickets`, `PATCH /api/crm/tickets/:id/resolve`
+
+---
+
+## 7. Project Structure
+
+```text
+QuickDrop/
+├── .github/workflows/ci.yml           # CI pipeline: mobile typecheck/lint/Jest + backend build/tests
+├── App.tsx                            # Root app shell, SafeAreaProvider, ErrorBoundary & modals
+├── metro.config.js / jest.config.js   # Metro + Jest SVG & React Native config
+├── __mocks__/svgMock.js               # Jest *.svg component mock
+├── __tests__/                         # App E2E, Architecture DI, Commerce Engine, Core/UI & HTTP API tests
+├── backend/
+│   ├── Dockerfile / .dockerignore     # Multi-stage Node 22 container image for API & /admin
+│   ├── docker-compose.yml             # PostgreSQL 16 local database service
+│   ├── .env.example                   # Backend & admin auth environment variables template
+│   ├── public/
+│   │   ├── admin/                     # Web-only CMS & Order CRM Dashboard (HTML/CSS/JS)
+│   │   └── uploads/                   # Uploaded product & banner images served at /uploads/*
+│   ├── src/
+│   │   ├── config/env.ts              # Typed runtime environment config
+│   │   ├── db/                        # pool.ts, schema.sql, migrate.ts, seed.ts
+│   │   ├── middleware/                # errorHandler.ts, auth.ts (HMAC JWT + rate limiter)
+│   │   ├── repositories/              # CmsRepository.ts & CrmRepository.ts (PostgreSQL queries)
+│   │   ├── routes/                    # adminAuthRoutes, eventsRoutes, storefrontRoutes, cmsRoutes, crmRoutes, uploadRoutes
+│   │   ├── services/eventBus.ts       # Real-time SSE event emitter hub
+│   │   ├── app.ts & server.ts         # Express app factory & PostgreSQL bootstrap
+│   └── test/backendApi.test.ts        # Node native HTTP tests covering API, auth, CMS, CRM & /admin
+└── src/
+    ├── core/
+    │   ├── config/apiConfig.ts        # Platform-aware backend URL & static_mock/remote_http mode
+    │   ├── constants/                 # appConstants.ts, logos.ts, strings.ts
+    │   ├── di/container.ts            # DI root wiring Http/Dummy RemoteDataSources -> Repos -> UseCases
+    │   ├── errors/ & types/           # AppError hierarchy & Result<T> types
+    │   ├── storage/appStorage.ts      # Key-value persistence + pluggable native storage adapter hook
+    │   └── utils/                     # Shared formatters & validators
+    ├── domain/                        # Pure entities, Repository interfaces & UseCases
+    ├── data/
+    │   ├── datasources/               # RemoteDataSources, Dummy*, httpClient, HttpQuickDropApi, HttpRemoteDataSources
+    │   ├── mappers/backendMappers.ts  # Backend DTO -> Mobile entity mappers + resolveBackendMediaUrl
+    │   ├── models/ & repositories/    # Mapper models & *RepositoryImpl implementations
+    │   └── mockCatalog.ts             # Offline static catalog, combos, coupons & hubs
+    ├── presentation/
+    │   ├── components/                # Presentation component exports
+    │   └── state/                     # useCatalogState, useCartController, useOrdersController, useAuthController, useAccountState, useNavigationState, useToastController
+    ├── store/AppStore.tsx             # Unified React Context store & background backend sync
+    ├── theme/                         # colors.ts (FOOD_APP_THEME & DARK_APP_THEME), spacing.ts, typography.ts
+    ├── components/                    # AppImage, ProductCard, BottomTabBar, FloatingCartBar, BottomSheetModal, feature modals
+    └── screens/                       # HomeScreen, CategoriesScreen, SearchScreen, CartScreen, OrdersScreen, OrderTrackingScreen, AccountScreen
+```
+
+---
+
+## 8. Design System & Coding Rules
+
+1. **Theme Tokens ([src/theme/colors.ts](file:///Users/ronakjeengar/Desktop/QuickDrop/src/theme/colors.ts)):** Always style with `FOOD_APP_THEME` / `DARK_APP_THEME` (`heroOrange: #FE600D`, `brandOrange: #FC4C02`, `badgeYellowBg: #FDE047`, `brandDeep: #1C1917`).
+2. **Zero Inline Styles (`react-native/no-inline-styles`):** Put static layout properties inside `StyleSheet.create(...)` and apply only dynamic theme colors inline.
+3. **Hermetic Timers (`.unref()`):** Any `setTimeout` / `setInterval` created in React components/controllers/middleware must call `.unref?.()` when available so Jest and Node test processes exit cleanly.
+4. **Unified Media ([AppImage.tsx](file:///Users/ronakjeengar/Desktop/QuickDrop/src/components/AppImage.tsx)):** Render PNGs, `.svg` assets, product SVG art, icons, and remote uploaded/CDN `{ uri }` photos through `AppImage`.
+5. **Preserve Test Selectors:** Keep existing `testID` props intact when modifying UI components.
+
+---
+
+## 9. Verification, Testing & CI Commands
+
+Run both mobile and backend verification suites before pushing changes:
+
+### Mobile App Checks (Root)
+```bash
+npm run typecheck          # tsc --noEmit (0 errors)
+npm run lint               # eslint . (0 errors, 0 warnings)
+npx jest --watchman=false  # All 5 Jest test suites in __tests__/
+```
+
+### Backend & Web Dashboard Checks (`backend/`)
+```bash
+cd backend
+npm run typecheck          # tsc --noEmit
+npm run build              # Compile TypeScript + copy schema.sql to dist/
+npm test                   # Node test runner executing backend/test/backendApi.test.ts
+```
+
+GitHub Actions automatically runs both verification pipelines on every push/PR to `main` via [ci.yml](file:///Users/ronakjeengar/Desktop/QuickDrop/.github/workflows/ci.yml).
