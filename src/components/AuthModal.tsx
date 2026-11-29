@@ -62,23 +62,33 @@ export function AuthModal({ theme }: AuthModalProps) {
     setOtp('');
     setError('');
     setResendSeconds(30);
-    if (authModalMode === 'signup') {
+    setSelectedHub(user.preferredHub ?? LAUNCH_HUBS[0]);
+    if (user.isLoggedIn || authModalMode === 'edit') {
+      setFullName(user.fullName);
+      setEmail(user.email);
+      setPhone(formatIndianPhoneInput(user.phone));
+    } else if (authModalMode === 'signup') {
       setFullName('');
       setEmail('');
       setPhone('');
       setReferralCode('');
       setSignupPureVeg(vegOnly);
-    } else if (authModalMode === 'edit') {
-      setFullName(user.fullName);
-      setEmail(user.email);
-      setPhone(formatIndianPhoneInput(user.phone));
     } else {
       setLoginMethod('mobile');
-      setPhone(user.phone ? formatIndianPhoneInput(user.phone) : '');
-      setEmail(user.email || '');
+      setPhone(user.phone && user.isLoggedIn ? formatIndianPhoneInput(user.phone) : '');
+      setEmail('');
       setPassword('');
     }
-  }, [isAuthModalOpen, authModalMode, user.fullName, user.email, user.phone, vegOnly]);
+  }, [
+    isAuthModalOpen,
+    authModalMode,
+    user.isLoggedIn,
+    user.fullName,
+    user.email,
+    user.phone,
+    user.preferredHub,
+    vegOnly,
+  ]);
 
   useEffect(() => {
     if (!isAuthModalOpen || !otpStep || resendSeconds <= 0) {
@@ -104,10 +114,16 @@ export function AuthModal({ theme }: AuthModalProps) {
   const isReferralValid =
     normalizedRef === 'QUICKREF50' || normalizedRef === 'WELCOME50';
 
+  const effectiveMode = user.isLoggedIn
+    ? 'edit'
+    : authModalMode === 'signup'
+      ? 'signup'
+      : 'login';
+
   const handleSubmit = () => {
     const digits = phone.replace(/\D/g, '');
 
-    if (authModalMode === 'edit') {
+    if (effectiveMode === 'edit') {
       if (fullName.trim().length < 2) {
         setError('Please enter your full name');
         return;
@@ -127,14 +143,15 @@ export function AuthModal({ theme }: AuthModalProps) {
         setOtpStep(true);
         return;
       }
-      if (phoneChanged && otp.trim() !== '1234' && otp.trim().length < 4) {
-        setError('Enter 4-digit OTP (use 1234 for demo)');
+      if (phoneChanged && otp.trim() !== '1234') {
+        setError('Invalid OTP — enter 4-digit demo code 1234');
         return;
       }
       updateUserProfile({
         fullName: fullName.trim(),
         email: email.trim() || user.email,
         phone: digits,
+        preferredHub: selectedHub,
         isLoggedIn: true,
       });
       showToast('Profile details updated');
@@ -142,7 +159,7 @@ export function AuthModal({ theme }: AuthModalProps) {
       return;
     }
 
-    if (authModalMode === 'login') {
+    if (effectiveMode === 'login') {
       if (loginMethod === 'email') {
         if (!EMAIL_REGEX.test(email.trim())) {
           setError('Enter a valid email address');
@@ -170,8 +187,8 @@ export function AuthModal({ theme }: AuthModalProps) {
         setOtpStep(true);
         return;
       }
-      if (otp.trim().length < 4) {
-        setError('Enter 4-digit OTP (use 1234 for demo)');
+      if (otp.trim() !== '1234') {
+        setError('Invalid OTP — enter 4-digit demo code 1234');
         return;
       }
       loginUser({
@@ -201,8 +218,8 @@ export function AuthModal({ theme }: AuthModalProps) {
       setOtpStep(true);
       return;
     }
-    if (otp.trim().length < 4) {
-      setError('Enter 4-digit OTP (use 1234 for demo)');
+    if (otp.trim() !== '1234') {
+      setError('Invalid OTP — enter 4-digit demo code 1234');
       return;
     }
 
@@ -234,18 +251,18 @@ export function AuthModal({ theme }: AuthModalProps) {
 
   const headerTitle = otpStep
     ? 'Verify OTP'
-    : authModalMode === 'signup'
+    : effectiveMode === 'signup'
       ? 'Create QuickDrop Account'
-      : authModalMode === 'edit'
+      : effectiveMode === 'edit'
         ? 'Edit Your Profile'
         : 'Welcome Back';
 
   const headerSub = otpStep
     ? `4-digit demo OTP sent to +91 ${phone || '98765 43210'}`
-    : authModalMode === 'signup'
+    : effectiveMode === 'signup'
       ? 'Get groceries in 10 mins + ₹50 bonus with QUICKREF50'
-      : authModalMode === 'edit'
-        ? 'Keep your contact details & delivery preferences up to date'
+      : effectiveMode === 'edit'
+        ? 'Update your name, email, delivery hub or mobile number'
         : 'Sign in with mobile OTP, email, or 1-tap verified account';
 
   return (
@@ -320,9 +337,10 @@ export function AuthModal({ theme }: AuthModalProps) {
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.bodyScroll}>
-            {/* Mode Switcher (Login vs Sign Up) */}
-            {!otpStep ? (
+            {/* Mode Switcher (Login vs Sign Up) — only shown to guests */}
+            {!otpStep && effectiveMode !== 'edit' ? (
               <View
+                testID="auth-mode-tabs"
                 style={[
                   styles.modeBar,
                   {
@@ -338,7 +356,7 @@ export function AuthModal({ theme }: AuthModalProps) {
                   }}
                   style={[
                     styles.modeTab,
-                    authModalMode === 'login' && {
+                    effectiveMode === 'login' && {
                       backgroundColor: theme.screenBg,
                       borderColor: theme.accentBorder,
                     },
@@ -348,7 +366,7 @@ export function AuthModal({ theme }: AuthModalProps) {
                       styles.modeTabText,
                       {
                         color:
-                          authModalMode === 'login'
+                          effectiveMode === 'login'
                             ? theme.brandOrange
                             : theme.textSecondary,
                       },
@@ -365,7 +383,7 @@ export function AuthModal({ theme }: AuthModalProps) {
                   }}
                   style={[
                     styles.modeTab,
-                    authModalMode === 'signup' && {
+                    effectiveMode === 'signup' && {
                       backgroundColor: theme.screenBg,
                       borderColor: theme.accentBorder,
                     },
@@ -375,7 +393,7 @@ export function AuthModal({ theme }: AuthModalProps) {
                       styles.modeTabText,
                       {
                         color:
-                          authModalMode === 'signup'
+                          effectiveMode === 'signup'
                             ? theme.brandOrange
                             : theme.textSecondary,
                       },
@@ -383,35 +401,6 @@ export function AuthModal({ theme }: AuthModalProps) {
                     Sign Up
                   </Text>
                 </Pressable>
-
-                {user.isLoggedIn ? (
-                  <Pressable
-                    testID="auth-tab-edit"
-                    onPress={() => {
-                      setAuthModalMode('edit');
-                      setError('');
-                    }}
-                    style={[
-                      styles.modeTab,
-                      authModalMode === 'edit' && {
-                        backgroundColor: theme.screenBg,
-                        borderColor: theme.accentBorder,
-                      },
-                    ]}>
-                    <Text
-                      style={[
-                        styles.modeTabText,
-                        {
-                          color:
-                            authModalMode === 'edit'
-                              ? theme.brandOrange
-                              : theme.textSecondary,
-                        },
-                      ]}>
-                      Profile
-                    </Text>
-                  </Pressable>
-                ) : null}
               </View>
             ) : null}
 
@@ -544,7 +533,7 @@ export function AuthModal({ theme }: AuthModalProps) {
             ) : null}
 
             {/* LOGIN FORM */}
-            {!otpStep && authModalMode === 'login' ? (
+            {!otpStep && effectiveMode === 'login' ? (
               <View style={styles.formStack}>
                 {/* Method Toggle: Mobile vs Email */}
                 <View style={styles.methodToggleRow}>
@@ -772,7 +761,7 @@ export function AuthModal({ theme }: AuthModalProps) {
             ) : null}
 
             {/* SIGN UP OR EDIT PROFILE FORM */}
-            {!otpStep && (authModalMode === 'signup' || authModalMode === 'edit') ? (
+            {!otpStep && (effectiveMode === 'signup' || effectiveMode === 'edit') ? (
               <View style={styles.formStack}>
                 <View
                   style={[
@@ -850,7 +839,7 @@ export function AuthModal({ theme }: AuthModalProps) {
                         styles.microLabel,
                         { color: theme.textSecondary },
                       ]}>
-                      EMAIL {authModalMode === 'signup' ? '(OPTIONAL)' : ''}
+                      EMAIL {effectiveMode === 'signup' ? '(OPTIONAL)' : ''}
                     </Text>
                     <TextInput
                       testID="auth-email-input"
@@ -868,65 +857,66 @@ export function AuthModal({ theme }: AuthModalProps) {
                   </View>
                 </View>
 
-                {authModalMode === 'signup' ? (
+                {/* Preferred Delivery Hub (Sign Up & Profile Edit) */}
+                <View>
+                  <Text
+                    style={[
+                      styles.sectionMicroLabel,
+                      { color: theme.textSecondary },
+                    ]}>
+                    DELIVERY AREA HUB
+                  </Text>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.hubChipsRow}>
+                    {LAUNCH_HUBS.map(hub => {
+                      const shortHub = hub.split(',')[0];
+                      const active = selectedHub === hub;
+                      return (
+                        <Pressable
+                          key={hub}
+                          onPress={() => setSelectedHub(hub)}
+                          style={[
+                            styles.hubChip,
+                            {
+                              backgroundColor: active
+                                ? theme.chipSelectedBg
+                                : theme.chipBg,
+                              borderColor: active
+                                ? theme.brandOrange
+                                : theme.chipBorder,
+                            },
+                          ]}>
+                          <QuickDropIcon
+                            name="pin"
+                            size={12}
+                            color={
+                              active
+                                ? theme.brandOrange
+                                : theme.textSecondary
+                            }
+                            filled={active}
+                          />
+                          <Text
+                            style={[
+                              styles.hubChipText,
+                              {
+                                color: active
+                                  ? theme.brandOrangeDark
+                                  : theme.textSecondary,
+                              },
+                            ]}>
+                            {shortHub}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+
+                {effectiveMode === 'signup' ? (
                   <>
-                    {/* Preferred Delivery Hub */}
-                    <View>
-                      <Text
-                        style={[
-                          styles.sectionMicroLabel,
-                          { color: theme.textSecondary },
-                        ]}>
-                        DELIVERY AREA HUB
-                      </Text>
-                      <ScrollView
-                        horizontal
-                        showsHorizontalScrollIndicator={false}
-                        contentContainerStyle={styles.hubChipsRow}>
-                        {LAUNCH_HUBS.map(hub => {
-                          const shortHub = hub.split(',')[0];
-                          const active = selectedHub === hub;
-                          return (
-                            <Pressable
-                              key={hub}
-                              onPress={() => setSelectedHub(hub)}
-                              style={[
-                                styles.hubChip,
-                                {
-                                  backgroundColor: active
-                                    ? theme.chipSelectedBg
-                                    : theme.chipBg,
-                                  borderColor: active
-                                    ? theme.brandOrange
-                                    : theme.chipBorder,
-                                },
-                              ]}>
-                              <QuickDropIcon
-                                name="pin"
-                                size={12}
-                                color={
-                                  active
-                                    ? theme.brandOrange
-                                    : theme.textSecondary
-                                }
-                                filled={active}
-                              />
-                              <Text
-                                style={[
-                                  styles.hubChipText,
-                                  {
-                                    color: active
-                                      ? theme.brandOrangeDark
-                                      : theme.textSecondary,
-                                  },
-                                ]}>
-                                {shortHub}
-                              </Text>
-                            </Pressable>
-                          );
-                        })}
-                      </ScrollView>
-                    </View>
 
                     {/* Referral & Veg Preference Row */}
                     <View style={styles.signupExtrasRow}>
@@ -1033,14 +1023,14 @@ export function AuthModal({ theme }: AuthModalProps) {
               ]}>
               <Text style={styles.primaryBtnText}>
                 {otpStep
-                  ? authModalMode === 'signup'
+                  ? effectiveMode === 'signup'
                     ? 'Verify & Create Account'
                     : 'Verify & Continue'
-                  : authModalMode === 'edit'
+                  : effectiveMode === 'edit'
                     ? 'Save Profile Changes'
-                    : authModalMode === 'login' && loginMethod === 'email'
+                    : effectiveMode === 'login' && loginMethod === 'email'
                       ? 'Sign In'
-                      : authModalMode === 'signup'
+                      : effectiveMode === 'signup'
                         ? 'Send Verification OTP'
                         : 'Get OTP'}
               </Text>
@@ -1048,7 +1038,7 @@ export function AuthModal({ theme }: AuthModalProps) {
             </Pressable>
 
             {/* Quick 1-Tap Express Continue Options */}
-            {!otpStep && authModalMode !== 'edit' ? (
+            {!otpStep && effectiveMode !== 'edit' ? (
               <View style={styles.socialSection}>
                 <View style={styles.orRow}>
                   <View

@@ -265,7 +265,11 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const [isAuthModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<AuthMode>('login');
   const openAuthModal = (mode: AuthMode = 'login') => {
-    setAuthModalMode(mode);
+    if (user.isLoggedIn) {
+      setAuthModalMode('edit');
+    } else {
+      setAuthModalMode(mode === 'signup' ? 'signup' : 'login');
+    }
     setAuthModalOpen(true);
   };
   const [isFavoritesModalOpen, setFavoritesModalOpen] = useState(false);
@@ -646,6 +650,8 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       setOrders(prev => [order, ...prev]);
       clearCart();
       setCartOpen(false);
+      setSearchOpen(false);
+      setDetailProductId(null);
       setActiveTrackingOrderId(order.id);
       setActiveTab('orders');
       showToast(`Order #${order.orderNumber} confirmed!`);
@@ -827,6 +833,8 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     }
     setCartItems(nextItems);
     setAppliedCouponCode(null);
+    setActiveTrackingOrderId(null);
+    setInvoiceOrder(null);
     setCartOpen(true);
     if (skippedCount > 0) {
       showToast('Some items were adjusted based on current stock');
@@ -1212,6 +1220,24 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
 
   const logout = () => {
     setUser(prev => ({ ...prev, isLoggedIn: false }));
+    setRedeemCoins(false);
+    setAuthModalOpen(false);
+    setAuthModalMode('login');
+    setCartOpen(false);
+    setSearchOpen(false);
+    setDetailProductId(null);
+    setActiveTrackingOrderId(null);
+    setAddressModalOpen(false);
+    setCouponModalOpen(false);
+    setFavoritesModalOpen(false);
+    setWalletModalOpen(false);
+    setPassModalOpen(false);
+    setSupportModalOpen(false);
+    setListsModalOpen(false);
+    setSubscriptionsModalOpen(false);
+    setRewardsModalOpen(false);
+    setInvoiceOrder(null);
+    setActiveTab('home');
     showToast('Signed out');
   };
 

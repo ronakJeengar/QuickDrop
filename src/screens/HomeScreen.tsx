@@ -204,11 +204,13 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
           </View>
 
           <View style={styles.heroRightActions}>
-            <Pressable
-              onPress={() => setWalletModalOpen(true)}
-              style={styles.walletPill}>
-              <Text style={styles.walletPillText}>₹{user.walletBalance}</Text>
-            </Pressable>
+            {user.isLoggedIn ? (
+              <Pressable
+                onPress={() => setWalletModalOpen(true)}
+                style={styles.walletPill}>
+                <Text style={styles.walletPillText}>₹{user.walletBalance}</Text>
+              </Pressable>
+            ) : null}
             <Pressable
               testID="home-cart-btn"
               onPress={() => setCartOpen(true)}
@@ -232,9 +234,17 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
             </Pressable>
             <Pressable
               testID="home-profile-btn"
-              onPress={() => setActiveTab('account')}
+              onPress={() =>
+                user.isLoggedIn
+                  ? setActiveTab('account')
+                  : openAuthModal('login')
+              }
               style={styles.avatarBtn}>
-              <Text style={styles.avatarText}>{initials || 'QD'}</Text>
+              {user.isLoggedIn ? (
+                <Text style={styles.avatarText}>{initials || 'QD'}</Text>
+              ) : (
+                <QuickDropIcon name="account" size={16} color="#FFFFFF" />
+              )}
             </Pressable>
           </View>
         </View>

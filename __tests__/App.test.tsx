@@ -775,7 +775,7 @@ describe('QuickDrop Quick-Commerce App', () => {
     });
   });
 
-  test('supports Sign Out, Sign Up with referral bonus, and Login flows', async () => {
+  test('supports Edit Profile only for logged-in user, Sign Out -> Home, Sign Up with referral bonus, and Login flows', async () => {
     let renderer!: ReactTestRenderer.ReactTestRenderer;
 
     await ReactTestRenderer.act(() => {
@@ -784,29 +784,46 @@ describe('QuickDrop Quick-Commerce App', () => {
 
     const root = renderer.root;
 
-    // Go to Account & sign out
+    // 1. Go to Account & open Edit Profile -> should ONLY show Profile edit (no Login/Sign Up tabs)
     await ReactTestRenderer.act(() => {
       root.findByProps({ testID: 'tab-account' }).props.onPress();
     });
     await ReactTestRenderer.act(() => {
-      root.findByProps({ testID: 'account-logout-btn' }).props.onPress();
+      root.findByProps({ testID: 'edit-profile-btn' }).props.onPress();
+    });
+    expect(root.findByProps({ testID: 'auth-modal' })).toBeTruthy();
+    expect(root.findAllByProps({ testID: 'auth-mode-tabs' })).toHaveLength(0);
+    expect(root.findAllByProps({ testID: 'auth-tab-login' })).toHaveLength(0);
+    expect(root.findAllByProps({ testID: 'auth-tab-signup' })).toHaveLength(0);
+    await ReactTestRenderer.act(() => {
+      root.findByProps({ testID: 'close-auth-modal' }).props.onPress();
     });
 
+    // 2. Sign Out -> redirects directly to Home screen with guest banner
+    await ReactTestRenderer.act(() => {
+      root.findByProps({ testID: 'account-logout-btn' }).props.onPress();
+    });
+    expect(root.findByProps({ testID: 'home-screen' })).toBeTruthy();
+    expect(root.findByProps({ testID: 'home-auth-banner' })).toBeTruthy();
+
+    // Navigating to Account while signed out shows Guest card and no Edit button
+    await ReactTestRenderer.act(() => {
+      root.findByProps({ testID: 'tab-account' }).props.onPress();
+    });
     expect(
       root.findByProps({ testID: 'account-guest-auth-card' }),
     ).toBeTruthy();
+    expect(root.findAllByProps({ testID: 'edit-profile-btn' })).toHaveLength(0);
 
-    // Verify Home guest banner also shows when signed out
+    // 3. Go back Home and open Sign Up from Home banner (should show Login/Sign Up tabs, no Profile)
     await ReactTestRenderer.act(() => {
       root.findByProps({ testID: 'tab-home' }).props.onPress();
     });
-    expect(root.findByProps({ testID: 'home-auth-banner' })).toBeTruthy();
-
-    // Open Sign Up from Home banner
     await ReactTestRenderer.act(() => {
       root.findByProps({ testID: 'home-signup-btn' }).props.onPress();
     });
     expect(root.findByProps({ testID: 'auth-modal' })).toBeTruthy();
+    expect(root.findByProps({ testID: 'auth-mode-tabs' })).toBeTruthy();
 
     // Fill Sign Up fields including QUICKREF50 referral code
     await ReactTestRenderer.act(() => {
@@ -844,12 +861,13 @@ describe('QuickDrop Quick-Commerce App', () => {
     expect(acctText).toContain('Aarav Mehta');
     expect(acctText).toContain('₹200');
 
-    // Sign out and test Email Passcode Login
+    // 4. Sign out -> lands on Home -> open Login directly via Home Login button and test Email Passcode Login
     await ReactTestRenderer.act(() => {
       root.findByProps({ testID: 'account-logout-btn' }).props.onPress();
     });
+    expect(root.findByProps({ testID: 'home-screen' })).toBeTruthy();
     await ReactTestRenderer.act(() => {
-      root.findByProps({ testID: 'account-login-btn' }).props.onPress();
+      root.findByProps({ testID: 'home-login-btn' }).props.onPress();
     });
     await ReactTestRenderer.act(() => {
       root.findByProps({ testID: 'login-method-email' }).props.onPress();
@@ -866,6 +884,9 @@ describe('QuickDrop Quick-Commerce App', () => {
       root.findByProps({ testID: 'auth-submit-btn' }).props.onPress();
     });
 
+    await ReactTestRenderer.act(() => {
+      root.findByProps({ testID: 'tab-account' }).props.onPress();
+    });
     const signedBackInText = collectText(
       root.findByProps({ testID: 'account-screen' }),
     );

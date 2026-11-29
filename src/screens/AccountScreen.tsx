@@ -119,14 +119,14 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
             </View>
           </View>
 
-          <Pressable
-            testID="edit-profile-btn"
-            onPress={() => openAuthModal(user.isLoggedIn ? 'edit' : 'login')}
-            style={styles.editBtn}>
-            <Text style={styles.editBtnText}>
-              {user.isLoggedIn ? 'Edit' : 'Sign In'}
-            </Text>
-          </Pressable>
+          {user.isLoggedIn ? (
+            <Pressable
+              testID="edit-profile-btn"
+              onPress={() => openAuthModal('edit')}
+              style={styles.editBtn}>
+              <Text style={styles.editBtnText}>Edit</Text>
+            </Pressable>
+          ) : null}
         </View>
       </View>
 
@@ -216,14 +216,16 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
             </Text>
           </Pressable>
           <View style={[styles.statSep, { backgroundColor: theme.divider }]} />
-          <View style={styles.statCell}>
+          <Pressable
+            onPress={() => setRewardsModalOpen(true)}
+            style={styles.statCell}>
             <Text style={[styles.statValue, { color: theme.brandOrangeDark }]}>
               {user.loyaltyCoins}
             </Text>
             <Text style={[styles.statLabel, { color: theme.textSecondary }]}>
-              QuickCoins
+              QuickCoins ›
             </Text>
-          </View>
+          </Pressable>
         </View>
 
         {/* Refer & Earn Banner */}

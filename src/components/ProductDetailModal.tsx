@@ -36,12 +36,15 @@ export function ProductDetailModal({ theme }: ProductDetailModalProps) {
   const [selectedVariantId, setSelectedVariantId] = useState<string>('');
   const [pendingQty, setPendingQty] = useState<number>(1);
 
+  const detailId = detailProduct?.id;
+  const firstVariantId = detailProduct?.variants[0].id;
+
   useEffect(() => {
-    if (detailProduct) {
-      setSelectedVariantId(detailProduct.variants[0].id);
+    if (detailId && firstVariantId) {
+      setSelectedVariantId(firstVariantId);
       setPendingQty(1);
     }
-  }, [detailProduct]);
+  }, [detailId, firstVariantId]);
 
   useEffect(() => {
     setPendingQty(1);
