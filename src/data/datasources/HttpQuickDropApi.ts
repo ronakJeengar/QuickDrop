@@ -4,12 +4,14 @@ import {
   BackendBannerDto,
   BackendCategoryDto,
   BackendCouponDto,
+  BackendDarkStoreDto,
   BackendOrderDto,
   BackendProductDto,
+  BackendShoppingListDto,
   BackendTicketDto,
   BackendWalletTxDto,
 } from '../mappers/backendMappers';
-import { PaymentMethodId } from '../../domain/entities/commerce';
+import { CartItem, PaymentMethodId } from '../../domain/entities/commerce';
 
 export interface CustomerProfileDto {
   id: string;
@@ -57,14 +59,23 @@ export class HttpQuickDropApi {
     categories: BackendCategoryDto[];
     banners: BackendBannerDto[];
     products: BackendProductDto[];
+    darkStores?: BackendDarkStoreDto[];
   }> {
     const res = await httpRequest<{
       data: {
         categories: BackendCategoryDto[];
         banners: BackendBannerDto[];
         products: BackendProductDto[];
+        darkStores?: BackendDarkStoreDto[];
       };
     }>('/api/v1/catalog/home');
+    return res.data;
+  }
+
+  async listDarkStores(): Promise<BackendDarkStoreDto[]> {
+    const res = await httpRequest<{ data: BackendDarkStoreDto[] }>(
+      '/api/v1/stores',
+    );
     return res.data;
   }
 
@@ -198,6 +209,38 @@ export class HttpQuickDropApi {
       method: 'POST',
       body: payload,
     });
+    return res.data;
+  }
+
+  async getUserCart(userId: string): Promise<CartItem[]> {
+    const res = await httpRequest<{ data: CartItem[] }>(
+      `/api/v1/account/cart?userId=${encodeURIComponent(userId)}`,
+    );
+    return res.data;
+  }
+
+  async replaceUserCart(userId: string, items: CartItem[]): Promise<CartItem[]> {
+    const res = await httpRequest<{ data: CartItem[] }>('/api/v1/account/cart', {
+      method: 'PUT',
+      body: { userId, items },
+    });
+    return res.data;
+  }
+
+  async listShoppingLists(userId: string): Promise<BackendShoppingListDto[]> {
+    const res = await httpRequest<{ data: BackendShoppingListDto[] }>(
+      `/api/v1/account/lists?userId=${encodeURIComponent(userId)}`,
+    );
+    return res.data;
+  }
+
+  async saveShoppingList(
+    payload: BackendShoppingListDto,
+  ): Promise<BackendShoppingListDto> {
+    const res = await httpRequest<{ data: BackendShoppingListDto }>(
+      '/api/v1/account/lists',
+      { method: 'POST', body: payload },
+    );
     return res.data;
   }
 

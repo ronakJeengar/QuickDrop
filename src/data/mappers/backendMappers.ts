@@ -1,3 +1,4 @@
+import { API_RUNTIME_CONFIG } from '../../core/config/apiConfig';
 import {
   Address,
   Category,
@@ -8,9 +9,22 @@ import {
   Product,
   ProductShelfTag,
   PromoBanner,
+  ShoppingList,
   SupportTicket,
   WalletTransaction,
 } from '../../domain/entities/commerce';
+
+export function resolveBackendMediaUrl(raw?: string | null): string | undefined {
+  const clean = raw?.trim();
+  if (!clean) {
+    return undefined;
+  }
+  if (/^https?:\/\//i.test(clean) || /^data:/i.test(clean)) {
+    return clean;
+  }
+  const base = API_RUNTIME_CONFIG.baseUrl.replace(/\/+$/, '');
+  return `${base}${clean.startsWith('/') ? clean : `/${clean}`}`;
+}
 
 export interface BackendCategoryDto {
   id: string;
@@ -170,7 +184,7 @@ export function mapBackendCategoryToMobile(dto: BackendCategoryDto): Category {
     name: dto.name,
     shortName: dto.shortName,
     emoji: dto.emoji || '🛒',
-    imageUrl: dto.imageUrl || undefined,
+    imageUrl: resolveBackendMediaUrl(dto.imageUrl),
     tintBg: dto.tintBg || '#FFF7ED',
     tagline: dto.tagline || '',
     subCategories: Array.isArray(dto.subCategories) ? dto.subCategories : [],
@@ -188,7 +202,7 @@ export function mapBackendProductToMobile(dto: BackendProductDto): Product {
     name: dto.name,
     brand: dto.brand,
     emoji: dto.emoji || '📦',
-    imageUrl: dto.imageUrl || undefined,
+    imageUrl: resolveBackendMediaUrl(dto.imageUrl),
     badgeText: dto.badgeText ?? undefined,
     deliveryMins: dto.deliveryMins ?? 10,
     isVeg: dto.isVeg ?? true,
@@ -213,7 +227,39 @@ export function mapBackendBannerToMobile(dto: BackendBannerDto): PromoBanner {
     categoryId: dto.categoryId,
     accentBg: dto.accentBg || '#1C1917',
     emoji: dto.emoji || '⚡',
-    imageUrl: dto.imageUrl || undefined,
+    imageUrl: resolveBackendMediaUrl(dto.imageUrl),
+  };
+}
+
+export interface BackendDarkStoreDto {
+  id: string;
+  name: string;
+  city: string;
+  pincode: string;
+  etaMins: number;
+  isOpen: boolean;
+  surgeFee: number;
+  surgeReason?: string | null;
+}
+
+export interface BackendShoppingListDto {
+  id: string;
+  userId: string;
+  title: string;
+  emoji: string;
+  subtitle: string;
+  items: { productId: string; variantId: string; quantity: number }[];
+}
+
+export function mapBackendShoppingListToMobile(
+  dto: BackendShoppingListDto,
+): ShoppingList {
+  return {
+    id: dto.id,
+    title: dto.title,
+    emoji: dto.emoji || '📝',
+    subtitle: dto.subtitle,
+    items: Array.isArray(dto.items) ? dto.items : [],
   };
 }
 

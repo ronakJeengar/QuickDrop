@@ -4,10 +4,12 @@ import { HttpError } from '../middleware/errorHandler';
 import { quickDropEvents } from '../services/eventBus';
 import {
   AddressRecord,
+  CartItemDto,
   CrmDashboardStats,
   CustomerSummaryRecord,
   OrderRecord,
   OrderStage,
+  ShoppingListDto,
   SupportTicketRecord,
   WalletTransactionRecord,
 } from '../types/domain';
@@ -1030,5 +1032,101 @@ export class CrmRepository {
         },
       };
     });
+  }
+
+  async getUserCart(userId: string): Promise<CartItemDto[]> {
+    const res = await this.db.query<{
+      product_id: string;
+      variant_id: string;
+      quantity: number;
+    }>(
+      'SELECT product_id, variant_id, quantity FROM user_cart_items WHERE user_id = $1 ORDER BY updated_at ASC',
+      [userId],
+    );
+    return res.rows.map(r => ({
+      productId: r.product_id,
+      variantId: r.variant_id,
+      quantity: r.quantity,
+    }));
+  }
+
+  async replaceUserCart(
+    userId: string,
+    items: CartItemDto[],
+  ): Promise<CartItemDto[]> {
+    return this.db.withTransaction(async client => {
+      await client.query('DELETE FROM user_cart_items WHERE user_id = $1', [
+        userId,
+      ]);
+      for (const item of items) {
+        if (item.quantity > 0) {
+          await client.query(
+            `INSERT INTO user_cart_items (user_id, product_id, variant_id, quantity, updated_at)
+             VALUES ($1,$2,$3,$4,NOW())`,
+            [userId, item.productId, item.variantId, item.quantity],
+          );
+        }
+      }
+      return items.filter(i => i.quantity > 0);
+    });
+  }
+
+  async listShoppingLists(userId: string): Promise<ShoppingListDto[]> {
+    const res = await this.db.query<{
+      id: string;
+      user_id: string;
+      title: string;
+      emoji: string;
+      subtitle: string;
+      items: CartItemDto[];
+    }>(
+      'SELECT * FROM user_shopping_lists WHERE user_id = $1 ORDER BY created_at DESC',
+      [userId],
+    );
+    return res.rows.map(r => ({
+      id: r.id,
+      userId: r.user_id,
+      title: r.title,
+      emoji: r.emoji,
+      subtitle: r.subtitle,
+      items: Array.isArray(r.items) ? r.items : [],
+    }));
+  }
+
+  async upsertShoppingList(input: ShoppingListDto): Promise<ShoppingListDto> {
+    const res = await this.db.query<{
+      id: string;
+      user_id: string;
+      title: string;
+      emoji: string;
+      subtitle: string;
+      items: CartItemDto[];
+    }>(
+      `INSERT INTO user_shopping_lists (id, user_id, title, emoji, subtitle, items)
+       VALUES ($1,$2,$3,$4,$5,$6::jsonb)
+       ON CONFLICT (id) DO UPDATE SET
+         title = EXCLUDED.title,
+         emoji = EXCLUDED.emoji,
+         subtitle = EXCLUDED.subtitle,
+         items = EXCLUDED.items
+       RETURNING *`,
+      [
+        input.id,
+        input.userId,
+        input.title,
+        input.emoji,
+        input.subtitle,
+        JSON.stringify(input.items),
+      ],
+    );
+    const r = res.rows[0];
+    return {
+      id: r.id,
+      userId: r.user_id,
+      title: r.title,
+      emoji: r.emoji,
+      subtitle: r.subtitle,
+      items: Array.isArray(r.items) ? r.items : [],
+    };
   }
 }

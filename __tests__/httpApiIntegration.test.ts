@@ -165,6 +165,14 @@ describe('HTTP REST API Integration (Storefront, Auth, Payments & Account)', () 
     expect(appStorage.getJson('test_prefs', { dark: false })).toEqual({
       dark: true,
     });
+
+    const syncedCart = await api.replaceUserCart('usr-99', [
+      { productId: 'prod-1', variantId: 'v-1', quantity: 2 },
+    ]);
+    expect(Array.isArray(syncedCart)).toBe(true);
+
+    const stores = await api.listDarkStores();
+    expect(Array.isArray(stores)).toBe(true);
   });
 
   test('HttpRemoteDataSources hydrate from API and gracefully fall back offline', async () => {

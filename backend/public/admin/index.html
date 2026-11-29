@@ -65,6 +65,9 @@
         <button type="button" class="tab-btn" data-tab="tickets">
           Support Tickets
         </button>
+        <button type="button" class="tab-btn" data-tab="stores">
+          Dark Stores &amp; Surge
+        </button>
       </nav>
 
       <!-- TAB 1: ORDER CRM -->
@@ -251,6 +254,38 @@
         </div>
         <div id="tickets-list" class="stack-list"></div>
       </section>
+
+      <!-- TAB 6: DARK STORES & SURGE -->
+      <section id="tab-stores" class="panel">
+        <div class="toolbar">
+          <h2>Dark Store Hubs &amp; Operational Surge</h2>
+          <button type="button" id="open-store-dialog-btn" class="btn btn-primary">
+            + Add Dark Store
+          </button>
+        </div>
+        <div
+          tabindex="0"
+          role="region"
+          aria-labelledby="stores-table-caption"
+          class="table-wrapper">
+          <table class="crm-table" id="stores-table">
+            <caption id="stores-table-caption" class="sr-only">
+              Dark Store Operations Table
+            </caption>
+            <thead>
+              <tr>
+                <th>Hub Name</th>
+                <th>City / Pincode</th>
+                <th>ETA</th>
+                <th>Surge Fee</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="stores-tbody"></tbody>
+          </table>
+        </div>
+      </section>
     </main>
 
     <!-- ORDER DETAIL & DISPATCH DIALOG -->
@@ -298,8 +333,9 @@
           <input name="emoji" value="🥤" />
         </label>
         <label class="full-span">
-          <span>Image URL (optional CDN photo)</span>
-          <input name="imageUrl" type="url" placeholder="https://cdn.example.com/product.jpg" />
+          <span>Image URL or Upload File</span>
+          <input name="imageUrl" type="text" placeholder="https://cdn.example.com/product.jpg or upload below" />
+          <input type="file" id="product-image-file" accept="image/png,image/jpeg,image/webp" />
         </label>
         <label>
           <span>Initial Stock</span>
@@ -450,12 +486,57 @@
           <input name="accentBg" value="#1C1917" />
         </label>
         <label class="full-span">
-          <span>Banner Image URL (optional)</span>
-          <input name="imageUrl" type="url" placeholder="https://cdn.example.com/banner.jpg" />
+          <span>Banner Image URL or Upload File</span>
+          <input name="imageUrl" type="text" placeholder="https://cdn.example.com/banner.jpg or upload below" />
+          <input type="file" id="banner-image-file" accept="image/png,image/jpeg,image/webp" />
         </label>
         <div class="dialog-actions full-span">
           <button type="button" id="cancel-banner-dialog" class="btn btn-ghost">Cancel</button>
           <button type="submit" class="btn btn-primary">Publish Banner</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- ADD DARK STORE DIALOG -->
+    <dialog id="store-cms-dialog" aria-labelledby="store-dialog-title">
+      <div class="dialog-header">
+        <h1 id="store-dialog-title">Save Dark Store Hub</h1>
+        <form method="dialog">
+          <button type="submit" class="close-btn" aria-label="Close dialog">✕</button>
+        </form>
+      </div>
+      <form id="store-cms-form" class="dialog-body form-grid">
+        <label>
+          <span>Store ID (slug)</span>
+          <input name="id" required placeholder="hub-jayanagar" autofocus />
+        </label>
+        <label>
+          <span>Hub Name</span>
+          <input name="name" required placeholder="Jayanagar Dark Store" />
+        </label>
+        <label>
+          <span>City</span>
+          <input name="city" required value="Bengaluru" />
+        </label>
+        <label>
+          <span>Pincode</span>
+          <input name="pincode" required value="560011" />
+        </label>
+        <label>
+          <span>Base ETA (mins)</span>
+          <input name="etaMins" type="number" min="3" max="60" value="10" />
+        </label>
+        <label>
+          <span>Surge Fee (₹)</span>
+          <input name="surgeFee" type="number" min="0" max="100" value="0" />
+        </label>
+        <label class="full-span">
+          <span>Surge Reason (optional)</span>
+          <input name="surgeReason" placeholder="Rain surge / Evening peak" />
+        </label>
+        <div class="dialog-actions full-span">
+          <button type="button" id="cancel-store-dialog" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Dark Store</button>
         </div>
       </form>
     </dialog>

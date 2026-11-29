@@ -1,18 +1,31 @@
 const memoryStorage = new Map<string, string>();
 
-interface WebStorageLike {
+export interface KeyValueStorageAdapter {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
 }
 
-function getBackingStore(): WebStorageLike | null {
+let customNativeAdapter: KeyValueStorageAdapter | null = null;
+
+/**
+ * Optional runtime registration for disk-backed adapters (e.g. MMKV or sync-cached AsyncStorage).
+ */
+export function registerStorageAdapter(adapter: KeyValueStorageAdapter | null): void {
+  customNativeAdapter = adapter;
+}
+
+function getBackingStore(): KeyValueStorageAdapter | null {
+  if (customNativeAdapter) {
+    return customNativeAdapter;
+  }
   try {
     // Only inspect browser DOM storage when executing inside a Web browser context
     if (typeof globalThis === 'undefined' || !('document' in globalThis)) {
       return null;
     }
-    const maybe = (globalThis as { localStorage?: WebStorageLike }).localStorage;
+    const maybe = (globalThis as { localStorage?: KeyValueStorageAdapter })
+      .localStorage;
     if (
       maybe &&
       typeof maybe.getItem === 'function' &&

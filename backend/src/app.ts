@@ -12,6 +12,7 @@ import { createCmsRouter } from './routes/cmsRoutes';
 import { createCrmRouter } from './routes/crmRoutes';
 import { createEventsRouter } from './routes/eventsRoutes';
 import { createStorefrontRouter } from './routes/storefrontRoutes';
+import { createUploadRouter } from './routes/uploadRoutes';
 
 export function createApp(db: DbExecutor) {
   const app = express();
@@ -43,9 +44,13 @@ export function createApp(db: DbExecutor) {
     }
   });
 
+  const uploadsDir = path.resolve(__dirname, '../public/uploads');
+  app.use('/uploads', express.static(uploadsDir));
+
   app.use('/api/admin', createAdminAuthRouter());
   app.use('/api/events', createEventsRouter());
   app.use('/api/v1', createStorefrontRouter(cmsRepo, crmRepo));
+  app.use('/api/cms', requireAdminAuth, createUploadRouter(uploadsDir));
   app.use('/api/cms', requireAdminAuth, createCmsRouter(cmsRepo));
   app.use('/api/crm', requireAdminAuth, createCrmRouter(crmRepo));
 

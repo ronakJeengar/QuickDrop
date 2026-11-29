@@ -377,3 +377,80 @@ test('Storefront /api/v1/auth/otp/verify and /api/v1/orders/:id/rate work end-to
     assert(payBody.data.signature.length === 64);
   });
 });
+
+test('CMS Dark Stores and Consumer Cart Sync endpoints work cleanly', async () => {
+  const db = createMockDb((sql, params) => {
+    if (sql.includes('INSERT INTO dark_stores')) {
+      return {
+        rows: [
+          {
+            id: params?.[0],
+            name: params?.[1],
+            city: params?.[2],
+            pincode: params?.[3],
+            eta_mins: params?.[4],
+            is_open: params?.[5],
+            surge_fee: params?.[6],
+            surge_reason: params?.[7],
+          },
+        ],
+      };
+    }
+    if (sql.includes('FROM dark_stores')) {
+      return {
+        rows: [
+          {
+            id: 'hub-indiranagar',
+            name: 'Indiranagar Dark Store',
+            city: 'Bengaluru',
+            pincode: '560038',
+            eta_mins: 10,
+            is_open: true,
+            surge_fee: 15,
+            surge_reason: 'Rain surge',
+          },
+        ],
+      };
+    }
+    return { rows: [] };
+  });
+
+  await withServer(db, async baseUrl => {
+    const token = await getAdminToken(baseUrl);
+    const saveStoreRes = await fetch(`${baseUrl}/api/cms/stores`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        id: 'hub-indiranagar',
+        name: 'Indiranagar Dark Store',
+        city: 'Bengaluru',
+        pincode: '560038',
+        etaMins: 10,
+        isOpen: true,
+        surgeFee: 15,
+        surgeReason: 'Rain surge',
+      }),
+    });
+    assert.equal(saveStoreRes.status, 201);
+
+    const listStoresRes = await fetch(`${baseUrl}/api/v1/stores`);
+    assert.equal(listStoresRes.status, 200);
+    const storesBody = (await listStoresRes.json()) as {
+      data: { name: string; surgeFee: number }[];
+    };
+    assert.equal(storesBody.data[0].surgeFee, 15);
+
+    const cartRes = await fetch(`${baseUrl}/api/v1/account/cart`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userId: 'usr-rohan',
+        items: [{ productId: 'prod-amul-milk', variantId: 'v-amul-500', quantity: 2 }],
+      }),
+    });
+    assert.equal(cartRes.status, 200);
+  });
+});

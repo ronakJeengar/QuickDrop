@@ -84,6 +84,32 @@ export interface WalletTransactionRecord {
   createdAt: string;
 }
 
+export interface DarkStoreRecord {
+  id: string;
+  name: string;
+  city: string;
+  pincode: string;
+  etaMins: number;
+  isOpen: boolean;
+  surgeFee: number;
+  surgeReason?: string | null;
+}
+
+export interface CartItemDto {
+  productId: string;
+  variantId: string;
+  quantity: number;
+}
+
+export interface ShoppingListDto {
+  id: string;
+  userId: string;
+  title: string;
+  emoji: string;
+  subtitle: string;
+  items: CartItemDto[];
+}
+
 export interface CouponRecord {
   code: string;
   title: string;

@@ -15,6 +15,7 @@ const state = {
   categories: [],
   products: [],
   coupons: [],
+  stores: [],
   adminToken: sessionStorage.getItem(TOKEN_STORAGE_KEY) || '',
   eventSource: null,
 };
@@ -427,6 +428,45 @@ async function loadCustomersAndTickets() {
     .join('');
 }
 
+async function loadDarkStores() {
+  const { data } = await api('/api/cms/stores');
+  state.stores = data;
+  const tbody = document.getElementById('stores-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = data
+    .map(
+      s => `
+        <tr>
+          <th>${s.name}<br><small>${s.id}</small></th>
+          <td>${s.city} · ${s.pincode}</td>
+          <td>${s.etaMins} mins</td>
+          <td>${s.surgeFee > 0 ? `₹${s.surgeFee} (${s.surgeReason || 'Peak'})` : 'None'}</td>
+          <td><span class="stage-badge ${s.isOpen ? 'delivered' : 'cancelled'}">${s.isOpen ? 'Open' : 'Closed'}</span></td>
+          <td>
+            <button type="button" class="btn btn-ghost btn-sm" data-toggle-store="${s.id}">${s.isOpen ? 'Close Hub' : 'Open Hub'}</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-surge-store="${s.id}">${s.surgeFee > 0 ? 'Clear Surge' : '+₹15 Surge'}</button>
+          </td>
+        </tr>
+      `,
+    )
+    .join('');
+}
+
+async function uploadImageFile(file, targetInput) {
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('Failed to read image file'));
+    reader.readAsDataURL(file);
+  });
+  const res = await api('/api/cms/upload-image', {
+    method: 'POST',
+    body: JSON.stringify({ filename: file.name, dataUrl }),
+  });
+  targetInput.value = res.data.url;
+  showToast(`Uploaded ${res.data.filename}`);
+}
+
 async function refreshAll() {
   await Promise.all([
     loadHealth(),
@@ -435,6 +475,7 @@ async function refreshAll() {
     loadCmsData(),
     loadCoupons(),
     loadCustomersAndTickets(),
+    loadDarkStores(),
   ]);
 }
 
@@ -622,6 +663,39 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       showToast('Pass membership updated');
       await refreshAll();
+      return;
+    }
+
+    const storeToggleBtn = e.target.closest('[data-toggle-store]');
+    if (storeToggleBtn) {
+      const store = state.stores.find(s => s.id === storeToggleBtn.dataset.toggleStore);
+      if (store) {
+        await api('/api/cms/stores', {
+          method: 'POST',
+          body: JSON.stringify({ ...store, isOpen: !store.isOpen }),
+        });
+        showToast(`${store.name} ${store.isOpen ? 'closed' : 'opened'}`);
+        await refreshAll();
+      }
+      return;
+    }
+
+    const storeSurgeBtn = e.target.closest('[data-surge-store]');
+    if (storeSurgeBtn) {
+      const store = state.stores.find(s => s.id === storeSurgeBtn.dataset.surgeStore);
+      if (store) {
+        const nextSurge = store.surgeFee > 0 ? 0 : 15;
+        await api('/api/cms/stores', {
+          method: 'POST',
+          body: JSON.stringify({
+            ...store,
+            surgeFee: nextSurge,
+            surgeReason: nextSurge > 0 ? 'Peak demand surge' : null,
+          }),
+        });
+        showToast(nextSurge > 0 ? 'Surge fee ₹15 activated' : 'Surge fee cleared');
+        await refreshAll();
+      }
     }
   });
 
@@ -866,6 +940,57 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (err) {
       showToast(err.message);
     }
+  });
+
+  document.getElementById('product-image-file').addEventListener('change', async e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const input = document.querySelector('#product-cms-form input[name="imageUrl"]');
+      await uploadImageFile(file, input);
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  document.getElementById('banner-image-file').addEventListener('change', async e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const input = document.querySelector('#banner-cms-form input[name="imageUrl"]');
+      await uploadImageFile(file, input);
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  const storeDialog = document.getElementById('store-cms-dialog');
+  document
+    .getElementById('open-store-dialog-btn')
+    .addEventListener('click', () => storeDialog.showModal());
+  document
+    .getElementById('cancel-store-dialog')
+    .addEventListener('click', () => storeDialog.close());
+  document.getElementById('store-cms-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    await api('/api/cms/stores', {
+      method: 'POST',
+      body: JSON.stringify({
+        id: fd.get('id'),
+        name: fd.get('name'),
+        city: fd.get('city'),
+        pincode: fd.get('pincode'),
+        etaMins: Number(fd.get('etaMins') || 10),
+        surgeFee: Number(fd.get('surgeFee') || 0),
+        surgeReason: String(fd.get('surgeReason') || '').trim() || null,
+        isOpen: true,
+      }),
+    });
+    storeDialog.close();
+    e.target.reset();
+    showToast('Dark store saved');
+    await refreshAll();
   });
 
   document

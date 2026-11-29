@@ -189,3 +189,39 @@ CREATE TABLE IF NOT EXISTS wallet_transactions (
 
 CREATE INDEX IF NOT EXISTS idx_addresses_user ON user_addresses (user_id);
 CREATE INDEX IF NOT EXISTS idx_wallet_tx_user ON wallet_transactions (user_id, created_at DESC);
+
+-- Dark Store Hubs & Operational Surge Rules
+CREATE TABLE IF NOT EXISTS dark_stores (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  city TEXT NOT NULL DEFAULT 'Bengaluru',
+  pincode TEXT NOT NULL DEFAULT '560038',
+  eta_mins INTEGER NOT NULL DEFAULT 10,
+  is_open BOOLEAN NOT NULL DEFAULT TRUE,
+  surge_fee INTEGER NOT NULL DEFAULT 0,
+  surge_reason TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Persistent consumer cart items & saved QuickLists
+CREATE TABLE IF NOT EXISTS user_cart_items (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  product_id TEXT NOT NULL,
+  variant_id TEXT NOT NULL,
+  quantity INTEGER NOT NULL CHECK (quantity > 0),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, product_id, variant_id)
+);
+
+CREATE TABLE IF NOT EXISTS user_shopping_lists (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  emoji TEXT NOT NULL DEFAULT '📝',
+  subtitle TEXT NOT NULL DEFAULT '',
+  items JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_cart_user ON user_cart_items (user_id);
+CREATE INDEX IF NOT EXISTS idx_lists_user ON user_shopping_lists (user_id, created_at DESC);

@@ -279,6 +279,11 @@ export function useAccountState(params: {
       items: cartItems.map(i => ({ ...i })),
     };
     setShoppingLists(prev => [newList, ...prev]);
+    if (isRemoteMode) {
+      container.api
+        .saveShoppingList({ ...newList, userId: backendUserId })
+        .catch(() => {});
+    }
     showToast(`Saved "${cleanTitle}"`);
   };
 
@@ -380,6 +385,7 @@ export function useAccountState(params: {
     notificationPrefs,
     toggleNotificationPref,
     shoppingLists,
+    setShoppingLists,
     addListToCart,
     saveCartAsList,
     subscriptions,

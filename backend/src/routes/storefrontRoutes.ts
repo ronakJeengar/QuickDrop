@@ -96,6 +96,32 @@ const WalletTopUpSchema = z.object({
   subtitle: z.string().optional(),
 });
 
+const CartSyncSchema = z.object({
+  userId: z.string().min(1).default('usr-rohan'),
+  items: z.array(
+    z.object({
+      productId: z.string().min(1),
+      variantId: z.string().min(1),
+      quantity: z.number().int().min(1),
+    }),
+  ),
+});
+
+const ShoppingListSaveSchema = z.object({
+  id: z.string().min(1),
+  userId: z.string().min(1).default('usr-rohan'),
+  title: z.string().min(1),
+  emoji: z.string().default('📝'),
+  subtitle: z.string().default(''),
+  items: z.array(
+    z.object({
+      productId: z.string().min(1),
+      variantId: z.string().min(1),
+      quantity: z.number().int().min(1),
+    }),
+  ),
+});
+
 /**
  * Public Storefront REST endpoints designed for the QuickDrop React Native app.
  */
@@ -108,13 +134,26 @@ export function createStorefrontRouter(
   router.get(
     '/catalog/home',
     asyncRoute(async (_req, res) => {
-      const [categories, banners, products] = await Promise.all([
+      const [categories, banners, products, darkStores] = await Promise.all([
         cmsRepo.listCategories(true),
         cmsRepo.listBanners(true),
         cmsRepo.listProducts({ onlyPublished: true }),
+        cmsRepo.listDarkStores(),
       ]);
       res.json({
-        data: { categories, banners, products },
+        data: { categories, banners, products, darkStores },
+        source: 'backend_api',
+        timestamp: new Date().toISOString(),
+      });
+    }),
+  );
+
+  router.get(
+    '/stores',
+    asyncRoute(async (_req, res) => {
+      const darkStores = await cmsRepo.listDarkStores();
+      res.json({
+        data: darkStores,
         source: 'backend_api',
         timestamp: new Date().toISOString(),
       });
@@ -292,6 +331,64 @@ export function createStorefrontRouter(
     asyncRoute(async (req, res) => {
       const parsed = WalletTopUpSchema.parse(req.body);
       const data = await crmRepo.recordWalletTopUp(parsed);
+      res.status(201).json({
+        data,
+        source: 'backend_api',
+        timestamp: new Date().toISOString(),
+      });
+    }),
+  );
+
+  router.get(
+    '/account/cart',
+    asyncRoute(async (req, res) => {
+      const userId =
+        typeof req.query.userId === 'string' && req.query.userId.trim()
+          ? req.query.userId.trim()
+          : 'usr-rohan';
+      const data = await crmRepo.getUserCart(userId);
+      res.json({
+        data,
+        source: 'backend_api',
+        timestamp: new Date().toISOString(),
+      });
+    }),
+  );
+
+  router.put(
+    '/account/cart',
+    asyncRoute(async (req, res) => {
+      const parsed = CartSyncSchema.parse(req.body);
+      const data = await crmRepo.replaceUserCart(parsed.userId, parsed.items);
+      res.json({
+        data,
+        source: 'backend_api',
+        timestamp: new Date().toISOString(),
+      });
+    }),
+  );
+
+  router.get(
+    '/account/lists',
+    asyncRoute(async (req, res) => {
+      const userId =
+        typeof req.query.userId === 'string' && req.query.userId.trim()
+          ? req.query.userId.trim()
+          : 'usr-rohan';
+      const data = await crmRepo.listShoppingLists(userId);
+      res.json({
+        data,
+        source: 'backend_api',
+        timestamp: new Date().toISOString(),
+      });
+    }),
+  );
+
+  router.post(
+    '/account/lists',
+    asyncRoute(async (req, res) => {
+      const parsed = ShoppingListSaveSchema.parse(req.body);
+      const data = await crmRepo.upsertShoppingList(parsed);
       res.status(201).json({
         data,
         source: 'backend_api',

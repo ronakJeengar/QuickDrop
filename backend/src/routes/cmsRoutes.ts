@@ -17,7 +17,7 @@ const ProductSchema = z.object({
   name: z.string().min(2),
   brand: z.string().min(1),
   emoji: z.string().default('📦'),
-  imageUrl: z.string().url().or(z.literal('')).nullable().optional(),
+  imageUrl: z.string().trim().nullable().optional(),
   badgeText: z.string().nullable().optional(),
   deliveryMins: z.number().int().positive().default(10),
   isVeg: z.boolean().default(true),
@@ -40,7 +40,7 @@ const CategorySchema = z.object({
   name: z.string().min(2),
   shortName: z.string().min(2),
   emoji: z.string().default('🛒'),
-  imageUrl: z.string().url().or(z.literal('')).nullable().optional(),
+  imageUrl: z.string().trim().nullable().optional(),
   tintBg: z.string().default('#FFF7ED'),
   tagline: z.string().default(''),
   subCategories: z.array(z.string()).default([]),
@@ -57,7 +57,7 @@ const BannerSchema = z.object({
   categoryId: z.string().min(1),
   accentBg: z.string().default('#1C1917'),
   emoji: z.string().default('⚡'),
-  imageUrl: z.string().url().or(z.literal('')).nullable().optional(),
+  imageUrl: z.string().trim().nullable().optional(),
   isActive: z.boolean().default(true),
   sortOrder: z.number().int().default(0),
 });
@@ -71,6 +71,17 @@ const CouponSchema = z.object({
   discountValue: z.number().int().positive(),
   maxDiscount: z.number().int().positive().nullable().optional(),
   isActive: z.boolean().default(true),
+});
+
+const DarkStoreSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(2),
+  city: z.string().min(2).default('Bengaluru'),
+  pincode: z.string().min(4).default('560038'),
+  etaMins: z.number().int().min(3).max(90).default(10),
+  isOpen: z.boolean().default(true),
+  surgeFee: z.number().int().min(0).max(200).default(0),
+  surgeReason: z.string().nullable().optional(),
 });
 
 export function createCmsRouter(cmsRepo: CmsRepository): Router {
@@ -213,6 +224,27 @@ export function createCmsRouter(cmsRepo: CmsRepository): Router {
     asyncRoute(async (req, res) => {
       await cmsRepo.deleteCoupon(paramStr(req.params.code));
       res.status(204).send();
+    }),
+  );
+
+  // Dark Stores & Surge Config
+  router.get(
+    '/stores',
+    asyncRoute(async (_req, res) => {
+      const data = await cmsRepo.listDarkStores();
+      res.json({ data });
+    }),
+  );
+
+  router.post(
+    '/stores',
+    asyncRoute(async (req, res) => {
+      const parsed = DarkStoreSchema.parse(req.body);
+      const data = await cmsRepo.upsertDarkStore({
+        ...parsed,
+        surgeReason: parsed.surgeReason ?? null,
+      });
+      res.status(201).json({ data });
     }),
   );
 

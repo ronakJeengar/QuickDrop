@@ -332,6 +332,16 @@ export async function seedQuickDropDatabase(db: DbExecutor): Promise<boolean> {
          ('QD-SUP-5018', 'QD-90399', 'Ananya Sharma', 'Delivery Note Update', 'Please drop outside apartment door 5B without ringing bell.', 'Open')
        ON CONFLICT (id) DO NOTHING`,
     );
+
+    await client.query(
+      `INSERT INTO dark_stores (id, name, city, pincode, eta_mins, is_open, surge_fee, surge_reason)
+       VALUES
+         ('hub-indiranagar', 'Indiranagar Dark Store', 'Bengaluru', '560038', 10, TRUE, 0, NULL),
+         ('hub-koramangala', 'Koramangala Dark Store', 'Bengaluru', '560034', 11, TRUE, 0, NULL),
+         ('hub-bandra', 'Bandra West Hub', 'Mumbai', '400050', 9, TRUE, 0, NULL),
+         ('hub-cyberhub', 'Cyber Hub Dark Store', 'Gurugram', '122002', 12, TRUE, 15, 'High evening demand')
+       ON CONFLICT (id) DO NOTHING`,
+    );
   });
 
   return true;

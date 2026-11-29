@@ -6,6 +6,7 @@ import {
   BannerRecord,
   CategoryRecord,
   CouponRecord,
+  DarkStoreRecord,
   ProductRecord,
   ProductVariantDto,
 } from '../types/domain';
@@ -535,5 +536,82 @@ export class CmsRepository {
     if ((res.rowCount ?? 0) === 0) {
       throw new HttpError(404, `Coupon ${normalized} not found`, 'NOT_FOUND');
     }
+  }
+
+  async listDarkStores(): Promise<DarkStoreRecord[]> {
+    const res = await this.db.query<{
+      id: string;
+      name: string;
+      city: string;
+      pincode: string;
+      eta_mins: number;
+      is_open: boolean;
+      surge_fee: number;
+      surge_reason: string | null;
+    }>('SELECT * FROM dark_stores ORDER BY name ASC');
+    return res.rows.map(r => ({
+      id: r.id,
+      name: r.name,
+      city: r.city,
+      pincode: r.pincode,
+      etaMins: r.eta_mins,
+      isOpen: r.is_open,
+      surgeFee: r.surge_fee,
+      surgeReason: r.surge_reason,
+    }));
+  }
+
+  async upsertDarkStore(input: DarkStoreRecord): Promise<DarkStoreRecord> {
+    const res = await this.db.query<{
+      id: string;
+      name: string;
+      city: string;
+      pincode: string;
+      eta_mins: number;
+      is_open: boolean;
+      surge_fee: number;
+      surge_reason: string | null;
+    }>(
+      `INSERT INTO dark_stores (id, name, city, pincode, eta_mins, is_open, surge_fee, surge_reason, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NOW())
+       ON CONFLICT (id) DO UPDATE SET
+         name = EXCLUDED.name,
+         city = EXCLUDED.city,
+         pincode = EXCLUDED.pincode,
+         eta_mins = EXCLUDED.eta_mins,
+         is_open = EXCLUDED.is_open,
+         surge_fee = EXCLUDED.surge_fee,
+         surge_reason = EXCLUDED.surge_reason,
+         updated_at = NOW()
+       RETURNING *`,
+      [
+        input.id,
+        input.name,
+        input.city,
+        input.pincode,
+        input.etaMins,
+        input.isOpen,
+        input.surgeFee,
+        input.surgeReason ?? null,
+      ],
+    );
+    const r = res.rows[0];
+    const store: DarkStoreRecord = {
+      id: r.id,
+      name: r.name,
+      city: r.city,
+      pincode: r.pincode,
+      etaMins: r.eta_mins,
+      isOpen: r.is_open,
+      surgeFee: r.surge_fee,
+      surgeReason: r.surge_reason,
+    };
+    quickDropEvents.emitAdmin({
+      type: 'catalog_updated',
+      entity: 'category',
+      id: store.id,
+      timestamp: new Date().toISOString(),
+    });
+    return store;
   }
 }

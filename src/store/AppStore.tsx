@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -24,6 +25,7 @@ import {
   mapBackendCouponToMobile,
   mapBackendOrderToMobile,
   mapBackendProductToMobile,
+  mapBackendShoppingListToMobile,
   mapBackendWalletTxToMobile,
 } from '../data/mappers/backendMappers';
 import {
@@ -415,23 +417,35 @@ function AppStoreInner({
 
   const { replaceCatalogFromApi } = catalogState;
   const { setOrders, activeTrackingOrder } = ordersState;
-  const { setAddresses, setWalletTransactions } = accountState;
+  const { setAddresses, setWalletTransactions, setShoppingLists } =
+    accountState;
+  const { cartItems, setCartItems } = cartState;
   const currentBackendUserId = authController.backendUserIdRef.current;
+  const cartHydratedRef = useRef(false);
 
   const syncWithBackend = useCallback(
     async (options?: { silent?: boolean }): Promise<boolean> => {
       setApiSyncStatus('syncing');
       try {
-        const [homeRes, couponsRes, ordersRes, addressesRes, walletTxRes] =
-          await Promise.all([
-            container.api.getHomeCatalog(),
-            container.api.getCoupons(),
-            container.api.listUserOrders(),
-            container.api.listAddresses(currentBackendUserId).catch(() => []),
-            container.api
-              .listWalletTransactions(currentBackendUserId)
-              .catch(() => []),
-          ]);
+        const [
+          homeRes,
+          couponsRes,
+          ordersRes,
+          addressesRes,
+          walletTxRes,
+          listsRes,
+          cartRes,
+        ] = await Promise.all([
+          container.api.getHomeCatalog(),
+          container.api.getCoupons(),
+          container.api.listUserOrders(),
+          container.api.listAddresses(currentBackendUserId).catch(() => []),
+          container.api
+            .listWalletTransactions(currentBackendUserId)
+            .catch(() => []),
+          container.api.listShoppingLists(currentBackendUserId).catch(() => []),
+          container.api.getUserCart(currentBackendUserId).catch(() => []),
+        ]);
 
         const mappedProducts = homeRes.products.map(mapBackendProductToMobile);
         const mappedCategories = homeRes.categories.map(
@@ -457,6 +471,13 @@ function AppStoreInner({
         if (walletTxRes.length > 0) {
           setWalletTransactions(walletTxRes.map(mapBackendWalletTxToMobile));
         }
+        if (listsRes.length > 0) {
+          setShoppingLists(listsRes.map(mapBackendShoppingListToMobile));
+        }
+        if (cartRes.length > 0) {
+          setCartItems(cartRes);
+        }
+        cartHydratedRef.current = true;
 
         setApiSyncStatus('live');
         if (!options?.silent) {
@@ -478,7 +499,9 @@ function AppStoreInner({
       currentBackendUserId,
       replaceCatalogFromApi,
       setAddresses,
+      setCartItems,
       setOrders,
+      setShoppingLists,
       setWalletTransactions,
       showToast,
     ],
@@ -489,6 +512,21 @@ function AppStoreInner({
       syncWithBackend({ silent: true }).catch(() => {});
     }
   }, [isRemoteMode, syncWithBackend]);
+
+  // Persist mobile cart changes to PostgreSQL in remote mode
+  useEffect(() => {
+    if (!isRemoteMode || !cartHydratedRef.current) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      container.api
+        .replaceUserCart(currentBackendUserId, cartItems)
+        .catch(() => {});
+    }, 500);
+    const maybeNodeTimer = timer as unknown as { unref?: () => void };
+    maybeNodeTimer.unref?.();
+    return () => clearTimeout(timer);
+  }, [isRemoteMode, currentBackendUserId, cartItems, container.api]);
 
   // Live order tracking telemetry sync while an active order tracker is open
   useEffect(() => {
