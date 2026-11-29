@@ -22,6 +22,7 @@ import {
   mapBackendAddressToMobile,
   mapBackendBannerToMobile,
   mapBackendCategoryToMobile,
+  mapBackendCollectionToMobile,
   mapBackendCouponToMobile,
   mapBackendDarkStoreToMobile,
   mapBackendOrderToMobile,
@@ -49,6 +50,7 @@ import {
   PromoBanner,
   ShoppingList,
   SubscriptionFrequency,
+  StoreCollection,
   SupportTicket,
   UserProfile,
   WalletTransaction,
@@ -105,6 +107,7 @@ export interface AppStoreValue {
   coupons: Coupon[];
   products: Product[];
   darkStores: DarkStore[];
+  collections: StoreCollection[];
   activeDarkStore: DarkStore | null;
   apiMode: ApiDataMode;
   setApiMode: (mode: ApiDataMode) => void;
@@ -491,6 +494,9 @@ function AppStoreInner({
         const mappedStores = (homeRes.darkStores ?? []).map(
           mapBackendDarkStoreToMobile,
         );
+        const mappedCollections = (homeRes.collections ?? []).map(
+          mapBackendCollectionToMobile,
+        );
 
         replaceCatalogFromApi({
           categories: mappedCategories,
@@ -498,6 +504,7 @@ function AppStoreInner({
           coupons: mappedCoupons,
           products: mappedProducts,
           darkStores: mappedStores,
+          collections: mappedCollections,
         });
 
         const emojiMap = new Map(mappedProducts.map(p => [p.id, p.emoji]));
@@ -669,6 +676,7 @@ function AppStoreInner({
     coupons: catalogState.coupons,
     products: catalogState.products,
     darkStores: catalogState.darkStores,
+    collections: catalogState.collections,
     activeDarkStore,
     apiMode,
     setApiMode,

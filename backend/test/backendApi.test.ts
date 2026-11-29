@@ -457,3 +457,111 @@ test('CMS Dark Stores and Consumer Cart Sync endpoints work cleanly', async () =
     assert.equal(subListRes.status, 200);
   });
 });
+
+test('CRM Sales Leads, Sales Analytics & CMS Collections endpoints work end-to-end', async () => {
+  const db = createMockDb((sql, params) => {
+    if (sql.includes('INSERT INTO sales_leads')) {
+      return {
+        rows: [
+          {
+            id: params?.[0],
+            name: params?.[1],
+            phone: params?.[2],
+            email: params?.[3],
+            company: params?.[4],
+            lead_source: params?.[5],
+            stage: params?.[6],
+            estimated_value: params?.[7],
+            assigned_to: params?.[8],
+            notes: params?.[9],
+            next_follow_up: params?.[10],
+            created_at: '2026-11-29T00:00:00.000Z',
+            updated_at: '2026-11-29T00:00:00.000Z',
+          },
+        ],
+      };
+    }
+    if (sql.includes('FROM sales_leads')) {
+      return {
+        rows: [
+          {
+            id: 'lead-101',
+            name: 'Meera Krishnan',
+            phone: '9845011223',
+            email: 'meera@freshoffices.in',
+            company: 'FreshOffices',
+            lead_source: 'Corporate Bulk',
+            stage: 'Proposal',
+            estimated_value: 48000,
+            assigned_to: 'Arjun S.',
+            notes: 'Pantry proposal',
+            next_follow_up: '2026-12-01',
+            created_at: '2026-11-29T00:00:00.000Z',
+            updated_at: '2026-11-29T00:00:00.000Z',
+          },
+        ],
+      };
+    }
+    if (sql.includes('INSERT INTO cms_collections')) {
+      return {
+        rows: [
+          {
+            id: params?.[0],
+            title: params?.[1],
+            subtitle: params?.[2],
+            emoji: params?.[3],
+            badge: params?.[4],
+            category_id: params?.[5],
+            tint_bg: params?.[6],
+            sort_order: params?.[7],
+            is_active: params?.[8],
+          },
+        ],
+      };
+    }
+    return { rows: [] };
+  });
+
+  await withServer(db, async baseUrl => {
+    const token = await getAdminToken(baseUrl);
+    const authHeaders = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    };
+
+    const saveLead = await fetch(`${baseUrl}/api/crm/leads`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        id: 'lead-201',
+        name: 'Rhea Menon',
+        company: 'Skyline Park',
+        stage: 'Qualified',
+        estimatedValue: 35000,
+      }),
+    });
+    assert.equal(saveLead.status, 201);
+
+    const analyticsRes = await fetch(`${baseUrl}/api/crm/analytics`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(analyticsRes.status, 200);
+
+    const saveCol = await fetch(`${baseUrl}/api/cms/collections`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        id: 'col-gourmet',
+        title: 'Gourmet Chef',
+        categoryId: 'fruits-veg',
+      }),
+    });
+    assert.equal(saveCol.status, 201);
+
+    const htmlRes = await fetch(`${baseUrl}/admin/`);
+    const html = await htmlRes.text();
+    assert(html.includes('lead-crm-dialog'));
+    assert(html.includes('collection-cms-dialog'));
+    assert(html.includes('create-crm-order-dialog'));
+  });
+});

@@ -7,8 +7,11 @@ import {
   CartItemDto,
   CrmDashboardStats,
   CustomerSummaryRecord,
+  LeadStage,
   OrderRecord,
   OrderStage,
+  SalesAnalyticsReport,
+  SalesLeadRecord,
   ShoppingListDto,
   SubscriptionDto,
   SupportTicketRecord,
@@ -167,6 +170,9 @@ export class CrmRepository {
       open_tickets: string;
       low_stock_products: string;
       published_products: string;
+      lead_pipeline_value: string;
+      active_leads: string;
+      avg_order_value: string;
     }>(`
       SELECT
         COALESCE((SELECT SUM(grand_total) FROM orders WHERE stage <> 'cancelled'), 0)::text AS total_revenue,
@@ -176,7 +182,10 @@ export class CrmRepository {
         COALESCE((SELECT COUNT(*) FROM orders WHERE stage = 'cancelled'), 0)::text AS cancelled_orders,
         COALESCE((SELECT COUNT(*) FROM support_tickets WHERE status = 'Open'), 0)::text AS open_tickets,
         COALESCE((SELECT COUNT(*) FROM products WHERE stock_left IS NOT NULL AND stock_left <= 5), 0)::text AS low_stock_products,
-        COALESCE((SELECT COUNT(*) FROM products WHERE is_published = TRUE), 0)::text AS published_products
+        COALESCE((SELECT COUNT(*) FROM products WHERE is_published = TRUE), 0)::text AS published_products,
+        COALESCE((SELECT SUM(estimated_value) FROM sales_leads WHERE stage NOT IN ('Won', 'Lost')), 0)::text AS lead_pipeline_value,
+        COALESCE((SELECT COUNT(*) FROM sales_leads WHERE stage NOT IN ('Won', 'Lost')), 0)::text AS active_leads,
+        COALESCE((SELECT ROUND(AVG(grand_total)) FROM orders WHERE stage <> 'cancelled'), 0)::text AS avg_order_value
     `);
 
     const row = res.rows[0];
@@ -189,6 +198,9 @@ export class CrmRepository {
       openTickets: Number(row.open_tickets),
       lowStockProducts: Number(row.low_stock_products),
       publishedProducts: Number(row.published_products),
+      leadPipelineValue: Number(row.lead_pipeline_value ?? 0),
+      activeLeads: Number(row.active_leads ?? 0),
+      averageOrderValue: Number(row.avg_order_value ?? 0),
     };
   }
 
@@ -1225,5 +1237,278 @@ export class CrmRepository {
       'DELETE FROM user_subscriptions WHERE id = $1 AND user_id = $2',
       [subId, userId],
     );
+  }
+
+  async listLeads(filters?: {
+    stage?: string;
+    query?: string;
+  }): Promise<SalesLeadRecord[]> {
+    const clauses: string[] = [];
+    const params: unknown[] = [];
+
+    if (filters?.stage && filters.stage !== 'all') {
+      params.push(filters.stage);
+      clauses.push(`stage = $${params.length}`);
+    }
+    if (filters?.query?.trim()) {
+      params.push(`%${filters.query.trim()}%`);
+      const idx = params.length;
+      clauses.push(
+        `(name ILIKE $${idx} OR company ILIKE $${idx} OR phone ILIKE $${idx} OR email ILIKE $${idx} OR lead_source ILIKE $${idx})`,
+      );
+    }
+
+    const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+    const res = await this.db.query<{
+      id: string;
+      name: string;
+      phone: string;
+      email: string;
+      company: string;
+      lead_source: string;
+      stage: LeadStage;
+      estimated_value: number;
+      assigned_to: string;
+      notes: string;
+      next_follow_up: string | null;
+      created_at: Date | string;
+      updated_at: Date | string;
+    }>(`SELECT * FROM sales_leads ${where} ORDER BY updated_at DESC`, params);
+
+    return res.rows.map(r => ({
+      id: r.id,
+      name: r.name,
+      phone: r.phone,
+      email: r.email,
+      company: r.company,
+      leadSource: r.lead_source,
+      stage: r.stage,
+      estimatedValue: r.estimated_value,
+      assignedTo: r.assigned_to,
+      notes: r.notes,
+      nextFollowUp: r.next_follow_up,
+      createdAt:
+        r.created_at instanceof Date
+          ? r.created_at.toISOString()
+          : String(r.created_at),
+      updatedAt:
+        r.updated_at instanceof Date
+          ? r.updated_at.toISOString()
+          : String(r.updated_at),
+    }));
+  }
+
+  async saveLead(input: {
+    id: string;
+    name: string;
+    phone?: string;
+    email?: string;
+    company?: string;
+    leadSource?: string;
+    stage: LeadStage;
+    estimatedValue?: number;
+    assignedTo?: string;
+    notes?: string;
+    nextFollowUp?: string | null;
+  }): Promise<SalesLeadRecord> {
+    const res = await this.db.query<{
+      id: string;
+      name: string;
+      phone: string;
+      email: string;
+      company: string;
+      lead_source: string;
+      stage: LeadStage;
+      estimated_value: number;
+      assigned_to: string;
+      notes: string;
+      next_follow_up: string | null;
+      created_at: Date | string;
+      updated_at: Date | string;
+    }>(
+      `INSERT INTO sales_leads (id, name, phone, email, company, lead_source, stage, estimated_value, assigned_to, notes, next_follow_up, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,NOW())
+       ON CONFLICT (id) DO UPDATE SET
+         name = EXCLUDED.name,
+         phone = EXCLUDED.phone,
+         email = EXCLUDED.email,
+         company = EXCLUDED.company,
+         lead_source = EXCLUDED.lead_source,
+         stage = EXCLUDED.stage,
+         estimated_value = EXCLUDED.estimated_value,
+         assigned_to = EXCLUDED.assigned_to,
+         notes = EXCLUDED.notes,
+         next_follow_up = EXCLUDED.next_follow_up,
+         updated_at = NOW()
+       RETURNING *`,
+      [
+        input.id,
+        input.name.trim(),
+        input.phone ?? '',
+        input.email ?? '',
+        input.company ?? '',
+        input.leadSource ?? 'App Inquiry',
+        input.stage,
+        input.estimatedValue ?? 0,
+        input.assignedTo ?? 'Sales Ops',
+        input.notes ?? '',
+        input.nextFollowUp ?? null,
+      ],
+    );
+    const r = res.rows[0];
+    const lead: SalesLeadRecord = {
+      id: r.id,
+      name: r.name,
+      phone: r.phone,
+      email: r.email,
+      company: r.company,
+      leadSource: r.lead_source,
+      stage: r.stage,
+      estimatedValue: r.estimated_value,
+      assignedTo: r.assigned_to,
+      notes: r.notes,
+      nextFollowUp: r.next_follow_up,
+      createdAt:
+        r.created_at instanceof Date
+          ? r.created_at.toISOString()
+          : String(r.created_at),
+      updatedAt:
+        r.updated_at instanceof Date
+          ? r.updated_at.toISOString()
+          : String(r.updated_at),
+    };
+    quickDropEvents.emitAdmin({
+      type: 'catalog_updated',
+      entity: 'category',
+      id: lead.id,
+      timestamp: new Date().toISOString(),
+    });
+    return lead;
+  }
+
+  async deleteLead(leadId: string): Promise<void> {
+    const res = await this.db.query('DELETE FROM sales_leads WHERE id = $1', [
+      leadId,
+    ]);
+    if ((res.rowCount ?? 0) === 0) {
+      throw new HttpError(404, `Lead ${leadId} not found`, 'NOT_FOUND');
+    }
+  }
+
+  async getSalesAnalytics(): Promise<SalesAnalyticsReport> {
+    const [orderStatsRes, paymentRes, hubRes, topProdRes, leadsRes] =
+      await Promise.all([
+        this.db.query<{
+          total_orders: string;
+          cancelled_orders: string;
+          avg_order_value: string;
+        }>(`
+          SELECT
+            COUNT(*)::text AS total_orders,
+            COUNT(*) FILTER (WHERE stage = 'cancelled')::text AS cancelled_orders,
+            COALESCE(ROUND(AVG(grand_total) FILTER (WHERE stage <> 'cancelled')), 0)::text AS avg_order_value
+          FROM orders
+        `),
+        this.db.query<{
+          payment_method: string;
+          order_count: string;
+          revenue: string;
+        }>(`
+          SELECT payment_method,
+                 COUNT(*)::text AS order_count,
+                 COALESCE(SUM(grand_total), 0)::text AS revenue
+          FROM orders
+          WHERE stage <> 'cancelled'
+          GROUP BY payment_method
+          ORDER BY revenue DESC
+        `),
+        this.db.query<{
+          hub_name: string;
+          order_count: string;
+          revenue: string;
+        }>(`
+          SELECT hub_name,
+                 COUNT(*)::text AS order_count,
+                 COALESCE(SUM(grand_total), 0)::text AS revenue
+          FROM orders
+          WHERE stage <> 'cancelled'
+          GROUP BY hub_name
+          ORDER BY revenue DESC
+        `),
+        this.db.query<{
+          name: string;
+          brand: string;
+          units_sold: string;
+          revenue: string;
+        }>(`
+          SELECT oi.name, oi.brand,
+                 SUM(oi.quantity)::text AS units_sold,
+                 SUM(oi.price * oi.quantity)::text AS revenue
+          FROM order_items oi
+          JOIN orders o ON o.id = oi.order_id
+          WHERE o.stage <> 'cancelled'
+          GROUP BY oi.name, oi.brand
+          ORDER BY revenue DESC
+          LIMIT 6
+        `),
+        this.db.query<{
+          stage: LeadStage;
+          count: string;
+          value: string;
+        }>(`
+          SELECT stage,
+                 COUNT(*)::text AS count,
+                 COALESCE(SUM(estimated_value), 0)::text AS value
+          FROM sales_leads
+          GROUP BY stage
+        `),
+      ]);
+
+    const os = orderStatsRes.rows[0] ?? {
+      total_orders: '0',
+      cancelled_orders: '0',
+      avg_order_value: '0',
+    };
+    const totalOrders = Number(os.total_orders);
+    const cancelledOrders = Number(os.cancelled_orders);
+
+    const leadFunnel = leadsRes.rows.map(r => ({
+      stage: r.stage,
+      count: Number(r.count),
+      value: Number(r.value),
+    }));
+    const leadPipelineValue = leadFunnel
+      .filter(f => f.stage !== 'Won' && f.stage !== 'Lost')
+      .reduce((sum, f) => sum + f.value, 0);
+    const wonLeadsValue = leadFunnel
+      .filter(f => f.stage === 'Won')
+      .reduce((sum, f) => sum + f.value, 0);
+    const totalLeads = leadFunnel.reduce((sum, f) => sum + f.count, 0);
+
+    return {
+      averageOrderValue: Number(os.avg_order_value),
+      cancellationRate:
+        totalOrders > 0 ? Math.round((cancelledOrders / totalOrders) * 100) : 0,
+      leadPipelineValue,
+      wonLeadsValue,
+      totalLeads,
+      paymentBreakdown: paymentRes.rows.map(r => ({
+        method: r.payment_method,
+        orderCount: Number(r.order_count),
+        revenue: Number(r.revenue),
+      })),
+      hubBreakdown: hubRes.rows.map(r => ({
+        hubName: r.hub_name,
+        orderCount: Number(r.order_count),
+        revenue: Number(r.revenue),
+      })),
+      topProducts: topProdRes.rows.map(r => ({
+        name: r.name,
+        brand: r.brand,
+        unitsSold: Number(r.units_sold),
+        revenue: Number(r.revenue),
+      })),
+      leadFunnel,
+    };
   }
 }

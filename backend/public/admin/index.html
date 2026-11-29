@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>QuickDrop CMS &amp; Order CRM</title>
+    <title>QuickDrop CMS &amp; Sales / Order CRM</title>
     <link rel="stylesheet" href="/admin/styles.css" />
   </head>
   <body>
@@ -12,7 +12,7 @@
         <div class="brand-badge" aria-hidden="true">⚡</div>
         <div>
           <h1>QuickDrop Command Center</h1>
-          <p class="subtitle">PostgreSQL CMS (Catalog &amp; Promos) + Order CRM</p>
+          <p class="subtitle">PostgreSQL CMS (Catalog, Banners &amp; Stores) + Sales, Leads &amp; Order CRM</p>
         </div>
       </div>
       <div class="topbar-actions">
@@ -35,8 +35,16 @@
           <strong id="kpi-revenue" class="kpi-value">₹0</strong>
         </article>
         <article class="kpi-card">
+          <span class="kpi-label">Avg Order Value</span>
+          <strong id="kpi-aov" class="kpi-value">₹0</strong>
+        </article>
+        <article class="kpi-card">
           <span class="kpi-label">Live Orders</span>
           <strong id="kpi-live" class="kpi-value accent">0</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Sales Pipeline</span>
+          <strong id="kpi-pipeline" class="kpi-value accent">₹0</strong>
         </article>
         <article class="kpi-card">
           <span class="kpi-label">Open Support Tickets</span>
@@ -53,8 +61,11 @@
         <button type="button" class="tab-btn active" data-tab="orders">
           Order CRM
         </button>
+        <button type="button" class="tab-btn" data-tab="sales">
+          Sales &amp; Leads
+        </button>
         <button type="button" class="tab-btn" data-tab="cms">
-          Catalog &amp; Banners CMS
+          Catalog &amp; Storefront CMS
         </button>
         <button type="button" class="tab-btn" data-tab="coupons">
           Promo Coupons
@@ -78,6 +89,7 @@
             <button type="button" class="pill" data-stage="live">Live</button>
             <button type="button" class="pill" data-stage="confirmed">Confirmed</button>
             <button type="button" class="pill" data-stage="packing">Packing</button>
+            <button type="button" class="pill" data-stage="assigned">Assigned</button>
             <button type="button" class="pill" data-stage="out_for_delivery">Out for Delivery</button>
             <button type="button" class="pill" data-stage="delivered">Delivered</button>
             <button type="button" class="pill" data-stage="cancelled">Cancelled</button>
@@ -90,6 +102,9 @@
               placeholder="Search QD-order #, customer, phone..."
               aria-label="Search orders"
             />
+            <button type="button" id="open-create-order-btn" class="btn btn-primary btn-sm">
+              + Create Order
+            </button>
             <button type="button" id="export-orders-csv-btn" class="btn btn-ghost btn-sm">
               Export Orders CSV
             </button>
@@ -109,11 +124,11 @@
             </caption>
             <thead>
               <tr>
-                <th>Order #</th>
+                <th>Order # &amp; Items</th>
                 <th>Customer</th>
-                <th>Hub</th>
-                <th>Total</th>
-                <th>Rider</th>
+                <th>Hub &amp; Slot</th>
+                <th>Total &amp; Rating</th>
+                <th>Rider &amp; Checkpoint</th>
                 <th>Stage</th>
                 <th>Actions</th>
               </tr>
@@ -123,11 +138,91 @@
         </div>
       </section>
 
-      <!-- TAB 2: CATALOG & BANNERS CMS -->
+      <!-- TAB 2: SALES ANALYTICS & LEADS CRM -->
+      <section id="tab-sales" class="panel">
+        <div class="sales-analytics-grid">
+          <article class="analytics-card">
+            <h3>Revenue by Payment Mode</h3>
+            <div id="analytics-payments"></div>
+          </article>
+          <article class="analytics-card">
+            <h3>Top Selling SKUs</h3>
+            <div id="analytics-top-skus"></div>
+          </article>
+          <article class="analytics-card">
+            <h3>Dark Store Hub Performance</h3>
+            <div id="analytics-hubs"></div>
+          </article>
+          <article class="analytics-card">
+            <h3>Sales Lead Funnel</h3>
+            <div id="analytics-lead-funnel"></div>
+          </article>
+        </div>
+
+        <div class="toolbar">
+          <div class="filter-pills" id="lead-stage-filters">
+            <button type="button" class="pill active" data-lead-stage="all">All Leads</button>
+            <button type="button" class="pill" data-lead-stage="New">New</button>
+            <button type="button" class="pill" data-lead-stage="Contacted">Contacted</button>
+            <button type="button" class="pill" data-lead-stage="Qualified">Qualified</button>
+            <button type="button" class="pill" data-lead-stage="Proposal">Proposal</button>
+            <button type="button" class="pill" data-lead-stage="Won">Won</button>
+            <button type="button" class="pill" data-lead-stage="Lost">Lost</button>
+          </div>
+          <div class="toolbar-right">
+            <input
+              type="search"
+              id="lead-search-input"
+              class="search-input"
+              placeholder="Search lead name, company, phone..."
+              aria-label="Search sales leads"
+            />
+            <button type="button" id="export-leads-csv-btn" class="btn btn-ghost btn-sm">
+              Export Leads CSV
+            </button>
+            <button type="button" id="open-lead-dialog-btn" class="btn btn-primary btn-sm">
+              + Add Sales Lead
+            </button>
+          </div>
+        </div>
+
+        <div
+          tabindex="0"
+          role="region"
+          aria-labelledby="leads-table-caption"
+          class="table-wrapper">
+          <table class="crm-table" id="leads-table">
+            <caption id="leads-table-caption" class="sr-only">
+              QuickDrop B2B &amp; VIP Sales Leads Pipeline
+            </caption>
+            <thead>
+              <tr>
+                <th>Lead &amp; Company</th>
+                <th>Contact</th>
+                <th>Source &amp; Owner</th>
+                <th>Deal Value</th>
+                <th>Follow-up &amp; Notes</th>
+                <th>Stage</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="leads-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 3: CATALOG & STOREFRONT CMS -->
       <section id="tab-cms" class="panel">
         <div class="toolbar">
           <h2>Products &amp; Inventory CMS</h2>
           <div class="toolbar-right">
+            <input
+              type="search"
+              id="cms-product-search"
+              class="search-input"
+              placeholder="Filter products, brand, tag..."
+              aria-label="Filter CMS products"
+            />
             <button type="button" id="export-catalog-csv-btn" class="btn btn-ghost">
               Export CSV
             </button>
@@ -151,7 +246,7 @@
             </caption>
             <thead>
               <tr>
-                <th>Product</th>
+                <th>Product &amp; Tags</th>
                 <th>Category</th>
                 <th>Variants / Price</th>
                 <th>Stock</th>
@@ -163,7 +258,7 @@
           </table>
         </div>
 
-        <div class="split-cms-grid">
+        <div class="cms-subgrid-3">
           <div class="subcard">
             <div class="toolbar">
               <h3>Categories</h3>
@@ -173,6 +268,7 @@
             </div>
             <div id="categories-list" class="stack-list"></div>
           </div>
+
           <div class="subcard">
             <div class="toolbar">
               <h3>Hero Banners</h3>
@@ -182,10 +278,20 @@
             </div>
             <div id="banners-list" class="stack-list"></div>
           </div>
+
+          <div class="subcard">
+            <div class="toolbar">
+              <h3>Specialty Collections</h3>
+              <button type="button" id="open-collection-dialog-btn" class="btn btn-ghost btn-sm">
+                + Add Collection
+              </button>
+            </div>
+            <div id="collections-list" class="stack-list"></div>
+          </div>
         </div>
       </section>
 
-      <!-- TAB 3: PROMO COUPONS CMS -->
+      <!-- TAB 4: PROMO COUPONS CMS -->
       <section id="tab-coupons" class="panel">
         <div class="toolbar">
           <h2>Active Coupons &amp; Promo Engine</h2>
@@ -217,7 +323,7 @@
         </div>
       </section>
 
-      <!-- TAB 4: CUSTOMERS CRM -->
+      <!-- TAB 5: CUSTOMERS CRM -->
       <section id="tab-customers" class="panel">
         <div class="toolbar">
           <h2>Customer Profiles &amp; Lifetime Value</h2>
@@ -247,7 +353,7 @@
         </div>
       </section>
 
-      <!-- TAB 5: SUPPORT TICKETS CRM -->
+      <!-- TAB 6: SUPPORT TICKETS CRM -->
       <section id="tab-tickets" class="panel">
         <div class="toolbar">
           <h2>Customer Support Escalations</h2>
@@ -255,7 +361,7 @@
         <div id="tickets-list" class="stack-list"></div>
       </section>
 
-      <!-- TAB 6: DARK STORES & SURGE -->
+      <!-- TAB 7: DARK STORES & SURGE -->
       <section id="tab-stores" class="panel">
         <div class="toolbar">
           <h2>Dark Store Hubs &amp; Operational Surge</h2>
@@ -299,6 +405,132 @@
       <div id="order-dialog-body" class="dialog-body"></div>
     </dialog>
 
+    <!-- CREATE PHONE / B2B ORDER CRM DIALOG -->
+    <dialog id="create-crm-order-dialog" aria-labelledby="create-order-title">
+      <div class="dialog-header">
+        <h1 id="create-order-title">Create Manual / B2B CRM Order</h1>
+        <form method="dialog">
+          <button type="submit" class="close-btn" aria-label="Close dialog">✕</button>
+        </form>
+      </div>
+      <form id="create-crm-order-form" class="dialog-body form-grid">
+        <label>
+          <span>Customer Name</span>
+          <input name="customerName" required placeholder="Meera Krishnan" autofocus />
+        </label>
+        <label>
+          <span>Customer Phone</span>
+          <input name="customerPhone" required placeholder="9845011223" />
+        </label>
+        <label>
+          <span>Dispatch Hub</span>
+          <select name="hubName" id="crm-order-hub-select" required></select>
+        </label>
+        <label>
+          <span>Payment Method</span>
+          <select name="paymentMethod">
+            <option value="upi">UPI</option>
+            <option value="wallet">Wallet</option>
+            <option value="card">Card</option>
+            <option value="cod">COD</option>
+          </select>
+        </label>
+        <label class="full-span">
+          <span>Delivery Address Summary</span>
+          <input name="addressSummary" required placeholder="FreshOffices Tower B, Indiranagar" />
+        </label>
+        <label>
+          <span>Product SKU</span>
+          <select name="productSelection" id="crm-order-sku-select" required></select>
+        </label>
+        <label>
+          <span>Quantity</span>
+          <input name="quantity" type="number" min="1" value="2" required />
+        </label>
+        <label class="full-span">
+          <span>Delivery Instructions (optional)</span>
+          <input name="deliveryNote" placeholder="Drop at main reception desk" />
+        </label>
+        <div class="dialog-actions full-span">
+          <button type="button" id="cancel-create-order-dialog" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Dispatch Order Now</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- ADD / EDIT SALES LEAD DIALOG -->
+    <dialog id="lead-crm-dialog" aria-labelledby="lead-dialog-title">
+      <div class="dialog-header">
+        <h1 id="lead-dialog-title">Save Sales Lead</h1>
+        <form method="dialog">
+          <button type="submit" class="close-btn" aria-label="Close dialog">✕</button>
+        </form>
+      </div>
+      <form id="lead-crm-form" class="dialog-body form-grid">
+        <label>
+          <span>Lead ID (slug)</span>
+          <input name="id" required placeholder="lead-106" autofocus />
+        </label>
+        <label>
+          <span>Contact Name</span>
+          <input name="name" required placeholder="Rhea Menon" />
+        </label>
+        <label>
+          <span>Company / Society</span>
+          <input name="company" placeholder="Skyline Tech Park" />
+        </label>
+        <label>
+          <span>Phone</span>
+          <input name="phone" placeholder="9876501122" />
+        </label>
+        <label>
+          <span>Email</span>
+          <input name="email" type="email" placeholder="rhea@company.in" />
+        </label>
+        <label>
+          <span>Lead Source</span>
+          <select name="leadSource">
+            <option value="Corporate Bulk">Corporate Bulk</option>
+            <option value="App Inquiry">App Inquiry</option>
+            <option value="Partner Hub">Partner Hub</option>
+            <option value="Referral">Referral</option>
+            <option value="Website">Website</option>
+          </select>
+        </label>
+        <label>
+          <span>Pipeline Stage</span>
+          <select name="stage">
+            <option value="New">New</option>
+            <option value="Contacted">Contacted</option>
+            <option value="Qualified">Qualified</option>
+            <option value="Proposal">Proposal</option>
+            <option value="Won">Won</option>
+            <option value="Lost">Lost</option>
+          </select>
+        </label>
+        <label>
+          <span>Estimated Deal Value (₹)</span>
+          <input name="estimatedValue" type="number" min="0" value="25000" />
+        </label>
+        <label>
+          <span>Assigned Owner</span>
+          <input name="assignedTo" value="Arjun S." />
+        </label>
+        <label>
+          <span>Next Follow-Up Date</span>
+          <input name="nextFollowUp" placeholder="2026-12-05" />
+        </label>
+        <label class="full-span">
+          <span>Sales Notes</span>
+          <textarea name="notes" rows="2" placeholder="Monthly pantry quote requested..."></textarea>
+        </label>
+        <div class="dialog-actions full-span">
+          <button type="button" id="cancel-lead-dialog" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Lead</button>
+        </div>
+      </form>
+    </dialog>
+
     <!-- ADD / EDIT PRODUCT CMS DIALOG -->
     <dialog id="product-cms-dialog" aria-labelledby="product-dialog-title">
       <div class="dialog-header">
@@ -318,7 +550,7 @@
         </label>
         <label>
           <span>Sub-category</span>
-          <input name="subCategory" required placeholder="Cold Coffee & Tea" />
+          <input name="subCategory" required placeholder="Cold Coffee &amp; Tea" />
         </label>
         <label>
           <span>Product Name</span>
@@ -332,14 +564,42 @@
           <span>Emoji</span>
           <input name="emoji" value="🥤" />
         </label>
-        <label class="full-span">
-          <span>Image URL or Upload File</span>
-          <input name="imageUrl" type="text" placeholder="https://cdn.example.com/product.jpg or upload below" />
-          <input type="file" id="product-image-file" accept="image/png,image/jpeg,image/webp" />
+        <label>
+          <span>Promo Badge (optional)</span>
+          <input name="badgeText" placeholder="BESTSELLER / FLASH DEAL" />
+        </label>
+        <label>
+          <span>Delivery ETA (mins)</span>
+          <input name="deliveryMins" type="number" min="3" max="60" value="10" />
         </label>
         <label>
           <span>Initial Stock</span>
           <input name="stockLeft" type="number" min="0" value="15" />
+        </label>
+        <label>
+          <span>Shelf Life</span>
+          <input name="shelfLife" value="5 days" />
+        </label>
+        <label class="checkbox-inline">
+          <input name="isVeg" type="checkbox" checked />
+          <span>Pure Vegetarian SKU</span>
+        </label>
+        <label>
+          <span>Shelf Tags (comma separated)</span>
+          <input name="tags" placeholder="bestseller, deal, breakfast" />
+        </label>
+        <label class="full-span">
+          <span>Product Description</span>
+          <textarea name="description" rows="2" placeholder="Freshly sourced and cold-chain delivered..."></textarea>
+        </label>
+        <label class="full-span">
+          <span>Highlights (comma separated)</span>
+          <input name="highlights" placeholder="No preservatives, Reusable pack, Chilled dispatch" />
+        </label>
+        <label class="full-span">
+          <span>Image URL or Upload File</span>
+          <input name="imageUrl" type="text" placeholder="https://cdn.example.com/product.jpg or upload below" />
+          <input type="file" id="product-image-file" accept="image/png,image/jpeg,image/webp" />
         </label>
         <div class="full-span variants-section">
           <div class="toolbar">
@@ -493,6 +753,50 @@
         <div class="dialog-actions full-span">
           <button type="button" id="cancel-banner-dialog" class="btn btn-ghost">Cancel</button>
           <button type="submit" class="btn btn-primary">Publish Banner</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- ADD / EDIT SPECIALTY COLLECTION CMS DIALOG -->
+    <dialog id="collection-cms-dialog" aria-labelledby="collection-dialog-title">
+      <div class="dialog-header">
+        <h1 id="collection-dialog-title">Save Specialty Collection</h1>
+        <form method="dialog">
+          <button type="submit" class="close-btn" aria-label="Close dialog">✕</button>
+        </form>
+      </div>
+      <form id="collection-cms-form" class="dialog-body form-grid">
+        <label>
+          <span>Collection ID (slug)</span>
+          <input name="id" required placeholder="col-gourmet" autofocus />
+        </label>
+        <label>
+          <span>Target Category</span>
+          <select name="categoryId" id="cms-collection-category-select" required></select>
+        </label>
+        <label>
+          <span>Title</span>
+          <input name="title" required placeholder="Gourmet Chef Box" />
+        </label>
+        <label>
+          <span>Badge Pill</span>
+          <input name="badge" required value="CURATED" />
+        </label>
+        <label>
+          <span>Emoji</span>
+          <input name="emoji" value="🍱" />
+        </label>
+        <label>
+          <span>Tint Hex</span>
+          <input name="tintBg" value="#FFF7ED" />
+        </label>
+        <label class="full-span">
+          <span>Subtitle</span>
+          <input name="subtitle" required placeholder="Chef ingredients delivered in 10 mins" />
+        </label>
+        <div class="dialog-actions full-span">
+          <button type="button" id="cancel-collection-dialog" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Collection</button>
         </div>
       </form>
     </dialog>

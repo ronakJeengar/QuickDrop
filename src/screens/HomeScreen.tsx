@@ -20,10 +20,7 @@ import {
 } from '../components/svg/QuickDropIllustrations';
 import { APP_CONSTANTS, APP_STRINGS } from '../core/constants';
 import { formatCountdown, getInitials } from '../core/utils';
-import {
-  COMBO_BUNDLES,
-  STORE_COLLECTIONS,
-} from '../data/mockCatalog';
+import { COMBO_BUNDLES } from '../data/mockCatalog';
 import { useAppStore } from '../store/AppStore';
 import { ThemePalette } from '../theme';
 
@@ -88,6 +85,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
   const {
     categories,
     banners,
+    collections,
     products,
     orders,
     selectedAddress,
@@ -668,7 +666,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
           </Text>
         </View>
         <View style={styles.storesGrid}>
-          {STORE_COLLECTIONS.map(store => (
+          {collections.map(store => (
             <Pressable
               key={store.id}
               onPress={() => openCategory(store.categoryId)}

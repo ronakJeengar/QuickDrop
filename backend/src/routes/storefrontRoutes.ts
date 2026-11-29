@@ -145,14 +145,16 @@ export function createStorefrontRouter(
   router.get(
     '/catalog/home',
     asyncRoute(async (_req, res) => {
-      const [categories, banners, products, darkStores] = await Promise.all([
-        cmsRepo.listCategories(true),
-        cmsRepo.listBanners(true),
-        cmsRepo.listProducts({ onlyPublished: true }),
-        cmsRepo.listDarkStores(),
-      ]);
+      const [categories, banners, products, darkStores, collections] =
+        await Promise.all([
+          cmsRepo.listCategories(true),
+          cmsRepo.listBanners(true),
+          cmsRepo.listProducts({ onlyPublished: true }),
+          cmsRepo.listDarkStores(),
+          cmsRepo.listCollections(true),
+        ]);
       res.json({
-        data: { categories, banners, products, darkStores },
+        data: { categories, banners, products, darkStores, collections },
         source: 'backend_api',
         timestamp: new Date().toISOString(),
       });

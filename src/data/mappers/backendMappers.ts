@@ -12,6 +12,7 @@ import {
   ProductShelfTag,
   PromoBanner,
   ShoppingList,
+  StoreCollection,
   SubscriptionFrequency,
   SupportTicket,
   WalletTransaction,
@@ -301,6 +302,30 @@ export function mapBackendSubscriptionToMobile(
     slotLabel: dto.slotLabel,
     paused: dto.paused,
     nextDelivery: dto.nextDelivery,
+  };
+}
+
+export interface BackendCollectionDto {
+  id: string;
+  title: string;
+  subtitle: string;
+  emoji: string;
+  badge: string;
+  categoryId: string;
+  tintBg: string;
+}
+
+export function mapBackendCollectionToMobile(
+  dto: BackendCollectionDto,
+): StoreCollection {
+  return {
+    id: dto.id,
+    title: dto.title,
+    subtitle: dto.subtitle,
+    emoji: dto.emoji || '🏬',
+    badge: dto.badge || 'CURATED',
+    categoryId: dto.categoryId,
+    tintBg: dto.tintBg || '#FFF7ED',
   };
 }
 

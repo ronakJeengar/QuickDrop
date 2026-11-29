@@ -5,7 +5,9 @@ export async function seedQuickDropDatabase(db: DbExecutor): Promise<boolean> {
   const existing = await db.query<{ count: string }>(
     'SELECT COUNT(*)::text AS count FROM categories',
   );
-  if (Number(existing.rows[0]?.count ?? '0') > 0) {
+  const categoriesEmpty = Number(existing.rows[0]?.count ?? '0') === 0;
+  if (!categoriesEmpty) {
+    await seedCollectionsAndLeads(db);
     return false;
   }
 
@@ -344,7 +346,41 @@ export async function seedQuickDropDatabase(db: DbExecutor): Promise<boolean> {
     );
   });
 
+  await seedCollectionsAndLeads(db);
   return true;
+}
+
+async function seedCollectionsAndLeads(db: DbExecutor): Promise<void> {
+  const leadCountRes = await db.query<{ count: string }>(
+    'SELECT COUNT(*)::text AS count FROM sales_leads',
+  );
+  if (Number(leadCountRes.rows[0]?.count ?? '0') === 0) {
+    await db.query(
+      `INSERT INTO sales_leads (id, name, phone, email, company, lead_source, stage, estimated_value, assigned_to, notes, next_follow_up)
+       VALUES
+         ('lead-101', 'Meera Krishnan', '9845011223', 'meera@freshoffices.in', 'FreshOffices Indiranagar (120 seats)', 'Corporate Bulk', 'Proposal', 48000, 'Arjun S.', 'Monthly fruit, milk & coffee pantry subscription proposal sent.', '2026-12-01'),
+         ('lead-102', 'Siddharth Rao', '9886044556', 'sid@brewcraftcafe.in', 'BrewCraft Specialty Cafe', 'Partner Hub', 'Qualified', 32500, 'Priya N.', 'Requires 7 AM daily cold-chain milk, cream & cold-brew crates.', '2026-12-02'),
+         ('lead-103', 'Neha Kapoor', '9811477889', 'neha.k@palmgrove.org', 'Palm Grove RWA (240 Flats)', 'Referral', 'Contacted', 75000, 'Arjun S.', 'Weekend society bulk veggies + QuickDrop Pass group rollout.', '2026-11-30'),
+         ('lead-104', 'Vikramaditya Joshi', '9900233445', 'vikram@startuphub.co', 'LaunchPad Coworking HSR', 'Website', 'New', 22000, 'Sales Ops', 'Inbound inquiry for instant snack vending & beverage restocks.', '2026-12-03'),
+         ('lead-105', 'Kiran Deshmukh', '9820788990', 'kiran@cloudkitchen9.in', 'CloudKitchen 9', 'Corporate Bulk', 'Won', 64000, 'Priya N.', 'Signed 6-month paneer, dairy & spice staples supply agreement.', NULL)
+       ON CONFLICT (id) DO NOTHING`,
+    );
+  }
+
+  const colCountRes = await db.query<{ count: string }>(
+    'SELECT COUNT(*)::text AS count FROM cms_collections',
+  );
+  if (Number(colCountRes.rows[0]?.count ?? '0') === 0) {
+    await db.query(
+      `INSERT INTO cms_collections (id, title, subtitle, emoji, badge, category_id, tint_bg, sort_order, is_active)
+       VALUES
+         ('col-breakfast', 'Breakfast Express', 'Fresh milk, bread, eggs & cereal in 9m', '🥐', 'MORNING', 'dairy-bread', '#FFF7ED', 1, TRUE),
+         ('col-party', 'Match Night Box', 'Crisps, sodas, dips & cold coffee', '🍿', 'HOT', 'munchies', '#FEFCE8', 2, TRUE),
+         ('col-organic', 'Farm Hydroponics', 'Pesticide-free greens & berries', '🥗', 'ORGANIC', 'fruits-veg', '#ECFDF5', 3, TRUE),
+         ('col-chilled', 'Zero-Sugar Drinks', 'Sparkling water, iced tea & cold brews', '🧊', 'CHILLED', 'cold-drinks', '#EFF6FF', 4, TRUE)
+       ON CONFLICT (id) DO NOTHING`,
+    );
+  }
 }
 
 if (require.main === module) {

@@ -39,6 +39,40 @@ const CustomerPatchSchema = z.object({
   loyaltyDelta: z.number().int().optional(),
 });
 
+const SalesLeadSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(2),
+  phone: z.string().default(''),
+  email: z.string().default(''),
+  company: z.string().default(''),
+  leadSource: z.string().default('App Inquiry'),
+  stage: z.enum(['New', 'Contacted', 'Qualified', 'Proposal', 'Won', 'Lost']).default('New'),
+  estimatedValue: z.number().int().nonnegative().default(0),
+  assignedTo: z.string().default('Sales Ops'),
+  notes: z.string().default(''),
+  nextFollowUp: z.string().nullable().optional(),
+});
+
+const CrmManualOrderSchema = z.object({
+  userId: z.string().optional(),
+  customerName: z.string().min(2),
+  customerPhone: z.string().min(6),
+  hubName: z.string().min(2),
+  addressSummary: z.string().min(4),
+  paymentMethod: z.enum(['upi', 'wallet', 'card', 'cod']).default('upi'),
+  couponCode: z.string().nullable().optional(),
+  deliveryNote: z.string().optional(),
+  items: z
+    .array(
+      z.object({
+        productId: z.string().min(1),
+        variantId: z.string().min(1),
+        quantity: z.number().int().positive(),
+      }),
+    )
+    .min(1),
+});
+
 export function createCrmRouter(crmRepo: CrmRepository): Router {
   const router = Router();
 
@@ -51,14 +85,36 @@ export function createCrmRouter(crmRepo: CrmRepository): Router {
   );
 
   router.get(
+    '/analytics',
+    asyncRoute(async (_req, res) => {
+      const data = await crmRepo.getSalesAnalytics();
+      res.json({ data });
+    }),
+  );
+
+  router.get(
     '/orders',
     asyncRoute(async (req, res) => {
       const stage =
         typeof req.query.stage === 'string' ? req.query.stage : 'all';
       const query =
         typeof req.query.q === 'string' ? req.query.q : undefined;
-      const data = await crmRepo.listOrders({ stage, query });
+      const includeDetails = req.query.details !== 'false';
+      const data = await crmRepo.listOrders({
+        stage,
+        query,
+        includeDetails,
+      });
       res.json({ data });
+    }),
+  );
+
+  router.post(
+    '/orders',
+    asyncRoute(async (req, res) => {
+      const parsed = CrmManualOrderSchema.parse(req.body);
+      const data = await crmRepo.createOrder(parsed);
+      res.status(201).json({ data });
     }),
   );
 
@@ -131,6 +187,39 @@ export function createCrmRouter(crmRepo: CrmRepository): Router {
         parsed.resolutionNote,
       );
       res.json({ data });
+    }),
+  );
+
+  // Sales & Leads CRM Pipeline
+  router.get(
+    '/leads',
+    asyncRoute(async (req, res) => {
+      const stage =
+        typeof req.query.stage === 'string' ? req.query.stage : 'all';
+      const query =
+        typeof req.query.q === 'string' ? req.query.q : undefined;
+      const data = await crmRepo.listLeads({ stage, query });
+      res.json({ data });
+    }),
+  );
+
+  router.post(
+    '/leads',
+    asyncRoute(async (req, res) => {
+      const parsed = SalesLeadSchema.parse(req.body);
+      const data = await crmRepo.saveLead({
+        ...parsed,
+        nextFollowUp: parsed.nextFollowUp ?? null,
+      });
+      res.status(201).json({ data });
+    }),
+  );
+
+  router.delete(
+    '/leads/:id',
+    asyncRoute(async (req, res) => {
+      await crmRepo.deleteLead(paramStr(req.params.id));
+      res.status(204).send();
     }),
   );
 

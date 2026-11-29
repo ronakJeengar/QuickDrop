@@ -3,6 +3,7 @@ import {
   BackendAddressDto,
   BackendBannerDto,
   BackendCategoryDto,
+  BackendCollectionDto,
   BackendCouponDto,
   BackendDarkStoreDto,
   BackendOrderDto,
@@ -61,6 +62,7 @@ export class HttpQuickDropApi {
     banners: BackendBannerDto[];
     products: BackendProductDto[];
     darkStores?: BackendDarkStoreDto[];
+    collections?: BackendCollectionDto[];
   }> {
     const res = await httpRequest<{
       data: {
@@ -68,6 +70,7 @@ export class HttpQuickDropApi {
         banners: BackendBannerDto[];
         products: BackendProductDto[];
         darkStores?: BackendDarkStoreDto[];
+        collections?: BackendCollectionDto[];
       };
     }>('/api/v1/catalog/home');
     return res.data;

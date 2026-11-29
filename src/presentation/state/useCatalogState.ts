@@ -1,11 +1,13 @@
 import { useCallback, useMemo, useState } from 'react';
 import { AppContainer } from '../../core/di/container';
+import { STORE_COLLECTIONS } from '../../data/mockCatalog';
 import {
   Category,
   Coupon,
   DarkStore,
   Product,
   PromoBanner,
+  StoreCollection,
 } from '../../domain/entities/commerce';
 
 export function useCatalogState(
@@ -25,6 +27,8 @@ export function useCatalogState(
   const [coupons, setCoupons] = useState<Coupon[]>(initialCatalog.coupons);
   const [products, setProducts] = useState<Product[]>(initialCatalog.products);
   const [darkStores, setDarkStores] = useState<DarkStore[]>([]);
+  const [collections, setCollections] =
+    useState<StoreCollection[]>(STORE_COLLECTIONS);
   const [searchQuery, setSearchQuery] = useState('');
   const [recentSearches, setRecentSearches] = useState<string[]>(
     trendingSearches.slice(0, 4),
@@ -117,6 +121,7 @@ export function useCatalogState(
       coupons?: Coupon[];
       products?: Product[];
       darkStores?: DarkStore[];
+      collections?: StoreCollection[];
     }) => {
       if (next.categories && next.categories.length > 0) {
         setCategories(next.categories);
@@ -133,6 +138,9 @@ export function useCatalogState(
       if (next.darkStores && next.darkStores.length > 0) {
         setDarkStores(next.darkStores);
       }
+      if (next.collections && next.collections.length > 0) {
+        setCollections(next.collections);
+      }
     },
     [],
   );
@@ -144,6 +152,7 @@ export function useCatalogState(
     coupons,
     products,
     darkStores,
+    collections,
     productById,
     searchQuery,
     setSearchQuery,

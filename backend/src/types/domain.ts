@@ -206,6 +206,54 @@ export interface SupportTicketRecord {
   createdAt: string;
 }
 
+export type LeadStage =
+  | 'New'
+  | 'Contacted'
+  | 'Qualified'
+  | 'Proposal'
+  | 'Won'
+  | 'Lost';
+
+export interface SalesLeadRecord {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  company: string;
+  leadSource: string;
+  stage: LeadStage;
+  estimatedValue: number;
+  assignedTo: string;
+  notes: string;
+  nextFollowUp?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StoreCollectionRecord {
+  id: string;
+  title: string;
+  subtitle: string;
+  emoji: string;
+  badge: string;
+  categoryId: string;
+  tintBg: string;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface SalesAnalyticsReport {
+  averageOrderValue: number;
+  cancellationRate: number;
+  leadPipelineValue: number;
+  wonLeadsValue: number;
+  totalLeads: number;
+  paymentBreakdown: { method: string; orderCount: number; revenue: number }[];
+  hubBreakdown: { hubName: string; orderCount: number; revenue: number }[];
+  topProducts: { name: string; brand: string; unitsSold: number; revenue: number }[];
+  leadFunnel: { stage: LeadStage; count: number; value: number }[];
+}
+
 export interface CrmDashboardStats {
   totalRevenue: number;
   totalOrders: number;
@@ -215,4 +263,7 @@ export interface CrmDashboardStats {
   openTickets: number;
   lowStockProducts: number;
   publishedProducts: number;
+  leadPipelineValue: number;
+  activeLeads: number;
+  averageOrderValue: number;
 }

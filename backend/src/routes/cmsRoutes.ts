@@ -84,6 +84,18 @@ const DarkStoreSchema = z.object({
   surgeReason: z.string().nullable().optional(),
 });
 
+const CollectionSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(2),
+  subtitle: z.string().default(''),
+  emoji: z.string().default('🏬'),
+  badge: z.string().default('CURATED'),
+  categoryId: z.string().min(1),
+  tintBg: z.string().default('#FFF7ED'),
+  sortOrder: z.number().int().default(0),
+  isActive: z.boolean().default(true),
+});
+
 export function createCmsRouter(cmsRepo: CmsRepository): Router {
   const router = Router();
 
@@ -245,6 +257,32 @@ export function createCmsRouter(cmsRepo: CmsRepository): Router {
         surgeReason: parsed.surgeReason ?? null,
       });
       res.status(201).json({ data });
+    }),
+  );
+
+  // CMS Specialty Store Collections
+  router.get(
+    '/collections',
+    asyncRoute(async (_req, res) => {
+      const data = await cmsRepo.listCollections(false);
+      res.json({ data });
+    }),
+  );
+
+  router.post(
+    '/collections',
+    asyncRoute(async (req, res) => {
+      const parsed = CollectionSchema.parse(req.body);
+      const data = await cmsRepo.saveCollection(parsed);
+      res.status(201).json({ data });
+    }),
+  );
+
+  router.delete(
+    '/collections/:id',
+    asyncRoute(async (req, res) => {
+      await cmsRepo.deleteCollection(paramStr(req.params.id));
+      res.status(204).send();
     }),
   );
 

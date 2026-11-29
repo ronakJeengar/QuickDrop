@@ -9,6 +9,7 @@ import {
   DarkStoreRecord,
   ProductRecord,
   ProductVariantDto,
+  StoreCollectionRecord,
 } from '../types/domain';
 
 interface CategoryRow extends QueryResultRow {
@@ -613,5 +614,113 @@ export class CmsRepository {
       timestamp: new Date().toISOString(),
     });
     return store;
+  }
+
+  async listCollections(onlyActive = false): Promise<StoreCollectionRecord[]> {
+    const sql = onlyActive
+      ? 'SELECT * FROM cms_collections WHERE is_active = TRUE ORDER BY sort_order ASC, title ASC'
+      : 'SELECT * FROM cms_collections ORDER BY sort_order ASC, title ASC';
+    const res = await this.db.query<{
+      id: string;
+      title: string;
+      subtitle: string;
+      emoji: string;
+      badge: string;
+      category_id: string;
+      tint_bg: string;
+      sort_order: number;
+      is_active: boolean;
+    }>(sql);
+    return res.rows.map(r => ({
+      id: r.id,
+      title: r.title,
+      subtitle: r.subtitle,
+      emoji: r.emoji,
+      badge: r.badge,
+      categoryId: r.category_id,
+      tintBg: r.tint_bg,
+      sortOrder: r.sort_order,
+      isActive: r.is_active,
+    }));
+  }
+
+  async saveCollection(
+    input: StoreCollectionRecord,
+  ): Promise<StoreCollectionRecord> {
+    const res = await this.db.query<{
+      id: string;
+      title: string;
+      subtitle: string;
+      emoji: string;
+      badge: string;
+      category_id: string;
+      tint_bg: string;
+      sort_order: number;
+      is_active: boolean;
+    }>(
+      `INSERT INTO cms_collections (id, title, subtitle, emoji, badge, category_id, tint_bg, sort_order, is_active, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,NOW())
+       ON CONFLICT (id) DO UPDATE SET
+         title = EXCLUDED.title,
+         subtitle = EXCLUDED.subtitle,
+         emoji = EXCLUDED.emoji,
+         badge = EXCLUDED.badge,
+         category_id = EXCLUDED.category_id,
+         tint_bg = EXCLUDED.tint_bg,
+         sort_order = EXCLUDED.sort_order,
+         is_active = EXCLUDED.is_active,
+         updated_at = NOW()
+       RETURNING *`,
+      [
+        input.id,
+        input.title,
+        input.subtitle,
+        input.emoji,
+        input.badge,
+        input.categoryId,
+        input.tintBg,
+        input.sortOrder,
+        input.isActive,
+      ],
+    );
+    const r = res.rows[0];
+    const saved: StoreCollectionRecord = {
+      id: r.id,
+      title: r.title,
+      subtitle: r.subtitle,
+      emoji: r.emoji,
+      badge: r.badge,
+      categoryId: r.category_id,
+      tintBg: r.tint_bg,
+      sortOrder: r.sort_order,
+      isActive: r.is_active,
+    };
+    quickDropEvents.emitAdmin({
+      type: 'catalog_updated',
+      entity: 'banner',
+      id: saved.id,
+      timestamp: new Date().toISOString(),
+    });
+    return saved;
+  }
+
+  async deleteCollection(collectionId: string): Promise<void> {
+    const res = await this.db.query(
+      'DELETE FROM cms_collections WHERE id = $1',
+      [collectionId],
+    );
+    if ((res.rowCount ?? 0) === 0) {
+      throw new HttpError(
+        404,
+        `Collection ${collectionId} not found`,
+        'NOT_FOUND',
+      );
+    }
+    quickDropEvents.emitAdmin({
+      type: 'catalog_updated',
+      entity: 'banner',
+      id: collectionId,
+      timestamp: new Date().toISOString(),
+    });
   }
 }
