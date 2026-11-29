@@ -1,6 +1,28 @@
-import React, { createContext, useContext, useMemo, useState } from 'react';
-import { AppContainer, appContainer } from '../core/di/container';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import {
+  API_RUNTIME_CONFIG,
+  ApiDataMode,
+  ApiSyncStatus,
+  configureApiRuntime,
+} from '../core/config/apiConfig';
+import { AppContainer, createAppContainer } from '../core/di/container';
 import { PASS_PLAN_PRICE, TRENDING_SEARCHES } from '../data/mockCatalog';
+import { HttpQuickDropApi } from '../data/datasources/HttpQuickDropApi';
+import {
+  mapBackendBannerToMobile,
+  mapBackendCategoryToMobile,
+  mapBackendCouponToMobile,
+  mapBackendOrderToMobile,
+  mapBackendProductToMobile,
+  mapBackendTicketToMobile,
+} from '../data/mappers/backendMappers';
 import {
   Address,
   AddressLabel,
@@ -8,6 +30,7 @@ import {
   CartItem,
   CartTotals,
   Category,
+  Coupon,
   DailyReward,
   DeliverySubscription,
   MainTab,
@@ -15,6 +38,7 @@ import {
   Order,
   PaymentMethodId,
   Product,
+  PromoBanner,
   ShoppingList,
   SubscriptionFrequency,
   SupportTicket,
@@ -69,7 +93,21 @@ export interface AppStoreValue {
   isSupportModalOpen: boolean;
   setSupportModalOpen: (open: boolean) => void;
   categories: Category[];
+  banners: PromoBanner[];
+  coupons: Coupon[];
   products: Product[];
+  apiMode: ApiDataMode;
+  setApiMode: (mode: ApiDataMode) => void;
+  apiBaseUrl: string;
+  setApiBaseUrl: (url: string) => void;
+  apiSyncStatus: ApiSyncStatus;
+  syncWithBackend: (options?: { silent?: boolean }) => Promise<boolean>;
+  api: HttpQuickDropApi;
+  upsertCatalogProduct: (product: Product) => void;
+  removeCatalogProduct: (productId: string) => void;
+  upsertOrderFromApi: (order: Order) => void;
+  isAdminConsoleOpen: boolean;
+  setAdminConsoleOpen: (open: boolean) => void;
   cartItems: CartItem[];
   totals: CartTotals;
   getItemQuantity: (productId: string, variantId?: string) => number;
@@ -194,27 +232,75 @@ const AppStoreContext = createContext<AppStoreValue | null>(null);
 interface AppStoreProviderProps {
   children: React.ReactNode;
   container?: AppContainer;
+  initialApiMode?: ApiDataMode;
 }
 
 export function AppStoreProvider({
   children,
-  container = appContainer,
+  container,
+  initialApiMode = API_RUNTIME_CONFIG.mode,
 }: AppStoreProviderProps) {
   return (
     <ToastProvider>
-      <AppStoreInner container={container}>{children}</AppStoreInner>
+      <AppStoreInner
+        injectedContainer={container}
+        initialApiMode={initialApiMode}>
+        {children}
+      </AppStoreInner>
     </ToastProvider>
   );
 }
 
 function AppStoreInner({
   children,
-  container,
+  injectedContainer,
+  initialApiMode,
 }: {
   children: React.ReactNode;
-  container: AppContainer;
+  injectedContainer?: AppContainer;
+  initialApiMode: ApiDataMode;
 }) {
   const showToast = useToastDispatch();
+  const [apiMode, setApiModeState] = useState<ApiDataMode>(initialApiMode);
+  const [apiBaseUrl, setApiBaseUrlState] = useState<string>(
+    API_RUNTIME_CONFIG.baseUrl,
+  );
+  const [apiSyncStatus, setApiSyncStatus] = useState<ApiSyncStatus>('idle');
+
+  const container = useMemo(
+    () => injectedContainer ?? createAppContainer(apiMode),
+    [injectedContainer, apiMode],
+  );
+
+  const isRemoteMode = apiMode === 'remote_http';
+
+  const setApiMode = useCallback(
+    (nextMode: ApiDataMode) => {
+      configureApiRuntime({ mode: nextMode });
+      setApiModeState(nextMode);
+      if (nextMode === 'static_mock') {
+        setApiSyncStatus('idle');
+        showToast('Switched to Offline Static Mock mode');
+      } else {
+        showToast('Switched to Live Backend API mode');
+      }
+    },
+    [showToast],
+  );
+
+  const setApiBaseUrl = useCallback(
+    (url: string) => {
+      const clean = url.trim().replace(/\/+$/, '');
+      if (!clean) {
+        return;
+      }
+      configureApiRuntime({ baseUrl: clean });
+      setApiBaseUrlState(clean);
+      showToast(`Backend URL updated: ${clean}`);
+    },
+    [showToast],
+  );
+
   const catalogState = useCatalogState(container, TRENDING_SEARCHES, showToast);
   const navState = useNavigationState(catalogState.categories[0].id);
 
@@ -244,6 +330,7 @@ function AppStoreInner({
     products: catalogState.products,
     user,
     setUser,
+    isRemoteMode,
     cartItems: cartState.cartItems,
     setCartItems: cartState.setCartItems,
     onListAddedToCart: () => {
@@ -257,6 +344,7 @@ function AppStoreInner({
     container,
     user,
     setUser,
+    isRemoteMode,
     referralClaimed: accountState.referralClaimed,
     setReferralClaimed: accountState.setReferralClaimed,
     appendWalletTransaction: accountState.appendWalletTransaction,
@@ -273,6 +361,8 @@ function AppStoreInner({
 
   const ordersState = useOrdersController({
     container,
+    isRemoteMode,
+    backendUserId: authController.backendUserIdRef.current,
     products: catalogState.products,
     cartItems: cartState.cartItems,
     setCartItems: cartState.setCartItems,
@@ -292,6 +382,11 @@ function AppStoreInner({
     appendWalletTransaction: accountState.appendWalletTransaction,
     clearCart: cartState.clearCart,
     activeTrackingOrderId: navState.activeTrackingOrderId,
+    onSyncTrackingOrderId: (prevId, nextId) => {
+      if (navState.activeTrackingOrderId === prevId) {
+        navState.setActiveTrackingOrderId(nextId);
+      }
+    },
     onOrderPlaced: orderId => {
       navState.setCartOpen(false);
       navState.setSearchOpen(false);
@@ -306,6 +401,88 @@ function AppStoreInner({
     },
     showToast,
   });
+
+  const { replaceCatalogFromApi } = catalogState;
+  const { setOrders } = ordersState;
+  const { setSupportTickets } = accountState;
+
+  const syncWithBackend = useCallback(
+    async (options?: { silent?: boolean }): Promise<boolean> => {
+      setApiSyncStatus('syncing');
+      try {
+        const [homeRes, couponsRes, ordersRes, ticketsRes] = await Promise.all([
+          container.api.getHomeCatalog(),
+          container.api.getCoupons(),
+          container.api.listUserOrders(),
+          container.api.crmListTickets('all').catch(() => []),
+        ]);
+
+        const mappedProducts = homeRes.products.map(mapBackendProductToMobile);
+        const mappedCategories = homeRes.categories.map(
+          mapBackendCategoryToMobile,
+        );
+        const mappedBanners = homeRes.banners.map(mapBackendBannerToMobile);
+        const mappedCoupons = couponsRes.map(mapBackendCouponToMobile);
+
+        replaceCatalogFromApi({
+          categories: mappedCategories,
+          banners: mappedBanners,
+          coupons: mappedCoupons,
+          products: mappedProducts,
+        });
+
+        const emojiMap = new Map(mappedProducts.map(p => [p.id, p.emoji]));
+        if (ordersRes.length > 0) {
+          setOrders(ordersRes.map(o => mapBackendOrderToMobile(o, emojiMap)));
+        }
+        if (ticketsRes.length > 0) {
+          setSupportTickets(ticketsRes.map(mapBackendTicketToMobile));
+        }
+
+        setApiSyncStatus('live');
+        if (!options?.silent) {
+          showToast(
+            `Synced ${mappedProducts.length} products & ${ordersRes.length} orders from PostgreSQL API`,
+          );
+        }
+        return true;
+      } catch {
+        setApiSyncStatus('fallback');
+        if (!options?.silent) {
+          showToast('Backend offline · using local mock catalog');
+        }
+        return false;
+      }
+    },
+    [
+      container.api,
+      replaceCatalogFromApi,
+      setOrders,
+      setSupportTickets,
+      showToast,
+    ],
+  );
+
+  const upsertOrderFromApi = useCallback(
+    (order: Order) => {
+      setOrders(prev => {
+        const idx = prev.findIndex(o => o.id === order.id);
+        if (idx === -1) {
+          return [order, ...prev];
+        }
+        const next = [...prev];
+        next[idx] = { ...prev[idx], ...order };
+        return next;
+      });
+    },
+    [setOrders],
+  );
+
+  useEffect(() => {
+    if (isRemoteMode) {
+      syncWithBackend({ silent: true }).catch(() => {});
+    }
+  }, [isRemoteMode, syncWithBackend]);
 
   const detailProduct = useMemo(
     () =>
@@ -368,7 +545,21 @@ function AppStoreInner({
     isSupportModalOpen: navState.isSupportModalOpen,
     setSupportModalOpen: navState.setSupportModalOpen,
     categories: catalogState.categories,
+    banners: catalogState.banners,
+    coupons: catalogState.coupons,
     products: catalogState.products,
+    apiMode,
+    setApiMode,
+    apiBaseUrl,
+    setApiBaseUrl,
+    apiSyncStatus,
+    syncWithBackend,
+    api: container.api,
+    upsertCatalogProduct: catalogState.upsertCatalogProduct,
+    removeCatalogProduct: catalogState.removeCatalogProduct,
+    upsertOrderFromApi,
+    isAdminConsoleOpen: navState.isAdminConsoleOpen,
+    setAdminConsoleOpen: navState.setAdminConsoleOpen,
     cartItems: cartState.cartItems,
     totals: cartState.totals,
     getItemQuantity: cartState.getItemQuantity,

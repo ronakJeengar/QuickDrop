@@ -22,7 +22,6 @@ import { APP_CONSTANTS, APP_STRINGS } from '../core/constants';
 import { formatCountdown, getInitials } from '../core/utils';
 import {
   COMBO_BUNDLES,
-  PROMO_BANNERS,
   STORE_COLLECTIONS,
 } from '../data/mockCatalog';
 import { useAppStore } from '../store/AppStore';
@@ -88,6 +87,7 @@ const FlashDealCountdown = React.memo(function FlashDealCountdownInner({
 export function HomeScreen({ theme, topInset }: HomeScreenProps) {
   const {
     categories,
+    banners,
     products,
     orders,
     selectedAddress,
@@ -507,7 +507,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.bannersRow}>
-          {PROMO_BANNERS.map(banner => (
+          {banners.map(banner => (
             <Pressable
               key={banner.id}
               onPress={() => openCategory(banner.categoryId)}

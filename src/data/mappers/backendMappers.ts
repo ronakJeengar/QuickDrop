@@ -1,0 +1,266 @@
+import {
+  Category,
+  Coupon,
+  Order,
+  OrderStage,
+  PaymentMethodId,
+  Product,
+  ProductShelfTag,
+  PromoBanner,
+  SupportTicket,
+} from '../../domain/entities/commerce';
+
+export interface BackendCategoryDto {
+  id: string;
+  name: string;
+  shortName: string;
+  emoji: string;
+  tintBg: string;
+  tagline: string;
+  subCategories: string[];
+  sortOrder?: number;
+  isActive?: boolean;
+}
+
+export interface BackendProductDto {
+  id: string;
+  categoryId: string;
+  subCategory: string;
+  name: string;
+  brand: string;
+  emoji: string;
+  badgeText?: string | null;
+  deliveryMins: number;
+  isVeg: boolean;
+  rating: number;
+  ratingCount: string;
+  description: string;
+  highlights: string[];
+  shelfLife: string;
+  tags: string[];
+  stockLeft?: number | null;
+  isPublished?: boolean;
+  variants: { id: string; label: string; price: number; mrp: number }[];
+  updatedAt?: string;
+}
+
+export interface BackendBannerDto {
+  id: string;
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  ctaText: string;
+  categoryId: string;
+  accentBg: string;
+  emoji: string;
+  isActive?: boolean;
+  sortOrder?: number;
+}
+
+export interface BackendCouponDto {
+  code: string;
+  title: string;
+  description: string;
+  minOrder: number;
+  discountType: 'flat' | 'percent';
+  discountValue: number;
+  maxDiscount?: number | null;
+  isActive?: boolean;
+}
+
+export interface BackendOrderDto {
+  id: string;
+  orderNumber: string;
+  userId?: string | null;
+  customerName: string;
+  customerPhone: string;
+  hubName: string;
+  addressSummary: string;
+  itemTotal: number;
+  handlingFee: number;
+  deliveryFee: number;
+  discount: number;
+  tip: number;
+  grandTotal: number;
+  savings: number;
+  paymentMethod: PaymentMethodId;
+  couponCode?: string | null;
+  stage: OrderStage;
+  riderName: string;
+  riderPhone: string;
+  riderRating: string;
+  riderVehicle?: string | null;
+  riderDistanceKm: number;
+  riderCheckpoint: string;
+  otp: string;
+  etaMins: number;
+  deliveryNote?: string | null;
+  deliverySlot?: string | null;
+  cancelReason?: string | null;
+  ratingGiven?: number | null;
+  createdAt: string;
+  items?: {
+    id?: number;
+    productId: string;
+    variantId: string;
+    name: string;
+    brand: string;
+    variantLabel: string;
+    price: number;
+    mrp: number;
+    quantity: number;
+  }[];
+  messages?: {
+    id: string;
+    sender: 'user' | 'rider' | 'crm_agent';
+    text: string;
+    createdAt: string;
+  }[];
+}
+
+export interface BackendTicketDto {
+  id: string;
+  orderNumber: string;
+  customerName?: string;
+  issueType: string;
+  message: string;
+  status: 'Open' | 'Resolved';
+  resolutionNote?: string | null;
+  createdAt: string;
+}
+
+const VALID_SHELF_TAGS = new Set<ProductShelfTag>([
+  'bestseller',
+  'deal',
+  'breakfast',
+  'munchies',
+  'fresh',
+  'impulse',
+]);
+
+export function mapBackendCategoryToMobile(dto: BackendCategoryDto): Category {
+  return {
+    id: dto.id,
+    name: dto.name,
+    shortName: dto.shortName,
+    emoji: dto.emoji || '🛒',
+    tintBg: dto.tintBg || '#FFF7ED',
+    tagline: dto.tagline || '',
+    subCategories: Array.isArray(dto.subCategories) ? dto.subCategories : [],
+  };
+}
+
+export function mapBackendProductToMobile(dto: BackendProductDto): Product {
+  const tags = (dto.tags ?? []).filter((t): t is ProductShelfTag =>
+    VALID_SHELF_TAGS.has(t as ProductShelfTag),
+  );
+  return {
+    id: dto.id,
+    categoryId: dto.categoryId,
+    subCategory: dto.subCategory,
+    name: dto.name,
+    brand: dto.brand,
+    emoji: dto.emoji || '📦',
+    badgeText: dto.badgeText ?? undefined,
+    deliveryMins: dto.deliveryMins ?? 10,
+    isVeg: dto.isVeg ?? true,
+    rating: Number(dto.rating ?? 4.7),
+    ratingCount: dto.ratingCount || '1k+',
+    description: dto.description || '',
+    highlights: Array.isArray(dto.highlights) ? dto.highlights : [],
+    shelfLife: dto.shelfLife || '3 days',
+    variants: Array.isArray(dto.variants) ? dto.variants : [],
+    tags,
+    stockLeft: dto.stockLeft ?? undefined,
+  };
+}
+
+export function mapBackendBannerToMobile(dto: BackendBannerDto): PromoBanner {
+  return {
+    id: dto.id,
+    eyebrow: dto.eyebrow,
+    title: dto.title,
+    subtitle: dto.subtitle,
+    ctaText: dto.ctaText,
+    categoryId: dto.categoryId,
+    accentBg: dto.accentBg || '#1C1917',
+    emoji: dto.emoji || '⚡',
+  };
+}
+
+export function mapBackendCouponToMobile(dto: BackendCouponDto): Coupon {
+  return {
+    code: dto.code,
+    title: dto.title,
+    description: dto.description,
+    minOrder: dto.minOrder,
+    discountType: dto.discountType,
+    discountValue: dto.discountValue,
+    maxDiscount: dto.maxDiscount ?? undefined,
+  };
+}
+
+export function mapBackendOrderToMobile(
+  dto: BackendOrderDto,
+  emojiByProductId?: Map<string, string>,
+): Order {
+  return {
+    id: dto.id,
+    orderNumber: dto.orderNumber,
+    createdAt: dto.createdAt,
+    hubName: dto.hubName,
+    addressSummary: dto.addressSummary,
+    items: (dto.items ?? []).map(item => ({
+      productId: item.productId,
+      variantId: item.variantId,
+      name: item.name,
+      brand: item.brand,
+      emoji: emojiByProductId?.get(item.productId) ?? '🛍️',
+      variantLabel: item.variantLabel,
+      price: item.price,
+      mrp: item.mrp,
+      quantity: item.quantity,
+    })),
+    itemTotal: dto.itemTotal,
+    handlingFee: dto.handlingFee,
+    deliveryFee: dto.deliveryFee,
+    discount: dto.discount,
+    tip: dto.tip,
+    grandTotal: dto.grandTotal,
+    savings: dto.savings,
+    paymentMethod: dto.paymentMethod,
+    couponCode: dto.couponCode ?? undefined,
+    stage: dto.stage,
+    riderName: dto.riderName,
+    riderPhone: dto.riderPhone,
+    riderRating: dto.riderRating,
+    riderVehicle: dto.riderVehicle ?? undefined,
+    riderDistanceKm: Number(dto.riderDistanceKm ?? 0),
+    riderCheckpoint: dto.riderCheckpoint,
+    riderMessages: (dto.messages ?? []).map(msg => ({
+      id: msg.id,
+      sender: msg.sender === 'user' ? 'user' : 'rider',
+      text: msg.text,
+      time: msg.createdAt,
+    })),
+    otp: dto.otp,
+    etaMins: dto.etaMins,
+    deliveryNote: dto.deliveryNote ?? undefined,
+    deliverySlot: dto.deliverySlot ?? undefined,
+    cancelReason: dto.cancelReason ?? undefined,
+    ratingGiven: dto.ratingGiven ?? undefined,
+  };
+}
+
+export function mapBackendTicketToMobile(
+  dto: BackendTicketDto,
+): SupportTicket {
+  return {
+    id: dto.id,
+    orderNumber: dto.orderNumber,
+    issueType: dto.issueType,
+    message: dto.message,
+    status: dto.status,
+    createdAt: dto.createdAt,
+  };
+}

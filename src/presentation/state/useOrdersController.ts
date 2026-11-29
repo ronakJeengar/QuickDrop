@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { AppContainer } from '../../core/di/container';
+import { mapBackendOrderToMobile } from '../../data/mappers/backendMappers';
 import {
   Address,
   CartItem,
@@ -13,6 +14,8 @@ import {
 
 export function useOrdersController(params: {
   container: AppContainer;
+  isRemoteMode: boolean;
+  backendUserId?: string;
   products: Product[];
   cartItems: CartItem[];
   setCartItems: React.Dispatch<React.SetStateAction<CartItem[]>>;
@@ -32,12 +35,15 @@ export function useOrdersController(params: {
   appendWalletTransaction: (tx: WalletTransaction) => void;
   clearCart: () => void;
   activeTrackingOrderId: string | null;
+  onSyncTrackingOrderId?: (prevId: string, nextId: string) => void;
   onOrderPlaced: (orderId: string) => void;
   onReorderOpened: () => void;
   showToast: (msg: string) => void;
 }) {
   const {
     container,
+    isRemoteMode,
+    backendUserId,
     products,
     cartItems,
     setCartItems,
@@ -57,6 +63,7 @@ export function useOrdersController(params: {
     appendWalletTransaction,
     clearCart,
     activeTrackingOrderId,
+    onSyncTrackingOrderId,
     onOrderPlaced,
     onReorderOpened,
     showToast,
@@ -140,6 +147,36 @@ export function useOrdersController(params: {
       clearCart();
       onOrderPlaced(order.id);
       showToast(`Order #${order.orderNumber} confirmed!`);
+
+      if (isRemoteMode) {
+        const emojiMap = new Map(products.map(p => [p.id, p.emoji]));
+        container.api
+          .placeOrder({
+            userId: backendUserId,
+            customerName: user.fullName,
+            customerPhone: user.phone,
+            hubName: order.hubName,
+            addressSummary: order.addressSummary,
+            paymentMethod: order.paymentMethod,
+            couponCode: order.couponCode ?? null,
+            tip: order.tip,
+            deliveryNote: order.deliveryNote,
+            items: order.items.map(i => ({
+              productId: i.productId,
+              variantId: i.variantId,
+              quantity: i.quantity,
+            })),
+          })
+          .then(serverOrder => {
+            const mapped = mapBackendOrderToMobile(serverOrder, emojiMap);
+            setOrders(prev =>
+              prev.map(o => (o.id === order.id ? { ...o, ...mapped } : o)),
+            );
+            onSyncTrackingOrderId?.(order.id, mapped.id);
+          })
+          .catch(() => {});
+      }
+
       return order;
     } finally {
       isPlacingOrderRef.current = false;
@@ -191,6 +228,9 @@ export function useOrdersController(params: {
     } else {
       showToast(`Order #${target.orderNumber} cancelled`);
     }
+    if (isRemoteMode) {
+      container.api.cancelOrder(orderId, reason).catch(() => {});
+    }
   };
 
   const rateOrder = (orderId: string, stars: number) => {
@@ -199,6 +239,9 @@ export function useOrdersController(params: {
         order.id === orderId ? { ...order, ratingGiven: stars } : order,
       ),
     );
+    if (isRemoteMode) {
+      container.api.rateOrder(orderId, stars).catch(() => {});
+    }
     showToast(`Rated ${stars}/5 stars — thank you!`);
   };
 
@@ -234,6 +277,9 @@ export function useOrdersController(params: {
         };
       }),
     );
+    if (isRemoteMode) {
+      container.api.postOrderMessage(orderId, 'user', clean).catch(() => {});
+    }
     showToast('Message sent to delivery partner');
   };
 
@@ -277,6 +323,7 @@ export function useOrdersController(params: {
 
   return {
     orders,
+    setOrders,
     activeTrackingOrder,
     placeOrder,
     advanceOrderStage,

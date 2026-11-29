@@ -37,6 +37,37 @@ const CreateTicketSchema = z.object({
   message: z.string().min(1),
 });
 
+const VerifyOtpSchema = z.object({
+  phone: z.string().min(6),
+  otp: z.string().min(4).max(6).default('1234'),
+  fullName: z.string().optional(),
+  email: z.string().optional(),
+  preferredHub: z.string().optional(),
+  authProvider: z.string().optional(),
+});
+
+const UpdateProfileSchema = z.object({
+  fullName: z.string().min(2).optional(),
+  email: z.string().email().optional(),
+  preferredHub: z.string().min(2).optional(),
+  isPassMember: z.boolean().optional(),
+  walletDelta: z.number().int().optional(),
+  loyaltyDelta: z.number().int().optional(),
+});
+
+const CancelOrderSchema = z.object({
+  reason: z.string().default('Cancelled by customer'),
+});
+
+const RateOrderSchema = z.object({
+  rating: z.number().int().min(1).max(5),
+});
+
+const CustomerOrderMessageSchema = z.object({
+  sender: z.enum(['user', 'rider']).default('user'),
+  text: z.string().min(1),
+});
+
 /**
  * Public Storefront REST endpoints designed for the QuickDrop React Native app.
  */
@@ -119,6 +150,61 @@ export function createStorefrontRouter(
   );
 
   router.post(
+    '/auth/otp/verify',
+    asyncRoute(async (req, res) => {
+      const parsed = VerifyOtpSchema.parse(req.body);
+      const user = await crmRepo.upsertCustomerAuth({
+        phone: parsed.phone,
+        fullName: parsed.fullName,
+        email: parsed.email,
+        preferredHub: parsed.preferredHub,
+        authProvider: parsed.authProvider,
+      });
+      res.status(200).json({
+        data: { user, verified: true },
+        source: 'backend_api',
+        timestamp: new Date().toISOString(),
+      });
+    }),
+  );
+
+  router.patch(
+    '/auth/profile/:id',
+    asyncRoute(async (req, res) => {
+      const parsed = UpdateProfileSchema.parse(req.body);
+      const user = await crmRepo.updateCustomerProfile(
+        paramStr(req.params.id),
+        parsed,
+      );
+      res.json({
+        data: user,
+        source: 'backend_api',
+        timestamp: new Date().toISOString(),
+      });
+    }),
+  );
+
+  router.get(
+    '/orders',
+    asyncRoute(async (req, res) => {
+      const phone =
+        typeof req.query.phone === 'string' ? req.query.phone : undefined;
+      const userId =
+        typeof req.query.userId === 'string' ? req.query.userId : undefined;
+      const orders = await crmRepo.listOrders({
+        phone,
+        userId,
+        includeDetails: true,
+      });
+      res.json({
+        data: orders,
+        source: 'backend_api',
+        timestamp: new Date().toISOString(),
+      });
+    }),
+  );
+
+  router.post(
     '/orders',
     asyncRoute(async (req, res) => {
       const parsed = PlaceOrderSchema.parse(req.body);
@@ -136,6 +222,55 @@ export function createStorefrontRouter(
     asyncRoute(async (req, res) => {
       const order = await crmRepo.getOrderDetail(paramStr(req.params.id));
       res.json({
+        data: order,
+        source: 'backend_api',
+        timestamp: new Date().toISOString(),
+      });
+    }),
+  );
+
+  router.post(
+    '/orders/:id/cancel',
+    asyncRoute(async (req, res) => {
+      const parsed = CancelOrderSchema.parse(req.body ?? {});
+      const order = await crmRepo.updateOrderCrm(paramStr(req.params.id), {
+        stage: 'cancelled',
+        cancelReason: parsed.reason,
+      });
+      res.json({
+        data: order,
+        source: 'backend_api',
+        timestamp: new Date().toISOString(),
+      });
+    }),
+  );
+
+  router.post(
+    '/orders/:id/rate',
+    asyncRoute(async (req, res) => {
+      const parsed = RateOrderSchema.parse(req.body);
+      const order = await crmRepo.rateOrder(
+        paramStr(req.params.id),
+        parsed.rating,
+      );
+      res.json({
+        data: order,
+        source: 'backend_api',
+        timestamp: new Date().toISOString(),
+      });
+    }),
+  );
+
+  router.post(
+    '/orders/:id/messages',
+    asyncRoute(async (req, res) => {
+      const parsed = CustomerOrderMessageSchema.parse(req.body);
+      const order = await crmRepo.addOrderMessage(
+        paramStr(req.params.id),
+        parsed.sender,
+        parsed.text,
+      );
+      res.status(201).json({
         data: order,
         source: 'backend_api',
         timestamp: new Date().toISOString(),

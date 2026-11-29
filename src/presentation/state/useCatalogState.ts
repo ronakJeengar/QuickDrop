@@ -1,6 +1,11 @@
 import { useCallback, useMemo, useState } from 'react';
 import { AppContainer } from '../../core/di/container';
-import { Product } from '../../domain/entities/commerce';
+import {
+  Category,
+  Coupon,
+  Product,
+  PromoBanner,
+} from '../../domain/entities/commerce';
 
 export function useCatalogState(
   container: AppContainer,
@@ -12,6 +17,11 @@ export function useCatalogState(
     [container],
   );
 
+  const [categories, setCategories] = useState<Category[]>(
+    initialCatalog.categories,
+  );
+  const [banners, setBanners] = useState<PromoBanner[]>(initialCatalog.banners);
+  const [coupons, setCoupons] = useState<Coupon[]>(initialCatalog.coupons);
   const [products, setProducts] = useState<Product[]>(initialCatalog.products);
   const [searchQuery, setSearchQuery] = useState('');
   const [recentSearches, setRecentSearches] = useState<string[]>(
@@ -98,10 +108,50 @@ export function useCatalogState(
     );
   };
 
+  const replaceCatalogFromApi = useCallback(
+    (next: {
+      categories?: Category[];
+      banners?: PromoBanner[];
+      coupons?: Coupon[];
+      products?: Product[];
+    }) => {
+      if (next.categories && next.categories.length > 0) {
+        setCategories(next.categories);
+      }
+      if (next.banners && next.banners.length > 0) {
+        setBanners(next.banners);
+      }
+      if (next.coupons && next.coupons.length > 0) {
+        setCoupons(next.coupons);
+      }
+      if (next.products && next.products.length > 0) {
+        setProducts(next.products);
+      }
+    },
+    [],
+  );
+
+  const upsertCatalogProduct = useCallback((product: Product) => {
+    setProducts(prev => {
+      const idx = prev.findIndex(p => p.id === product.id);
+      if (idx === -1) {
+        return [product, ...prev];
+      }
+      const next = [...prev];
+      next[idx] = product;
+      return next;
+    });
+  }, []);
+
+  const removeCatalogProduct = useCallback((productId: string) => {
+    setProducts(prev => prev.filter(p => p.id !== productId));
+  }, []);
+
   return {
-    categories: initialCatalog.categories,
+    categories,
+    banners,
     bundles: initialCatalog.bundles,
-    coupons: initialCatalog.coupons,
+    coupons,
     products,
     productById,
     searchQuery,
@@ -120,5 +170,8 @@ export function useCatalogState(
     toggleNotifyMe,
     deductStock,
     restoreStock,
+    replaceCatalogFromApi,
+    upsertCatalogProduct,
+    removeCatalogProduct,
   };
 }

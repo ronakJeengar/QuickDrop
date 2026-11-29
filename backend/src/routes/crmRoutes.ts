@@ -30,6 +30,15 @@ const ResolveTicketSchema = z.object({
   resolutionNote: z.string().default('Resolved by CRM team'),
 });
 
+const CustomerPatchSchema = z.object({
+  fullName: z.string().min(2).optional(),
+  email: z.string().email().optional(),
+  preferredHub: z.string().min(2).optional(),
+  isPassMember: z.boolean().optional(),
+  walletDelta: z.number().int().optional(),
+  loyaltyDelta: z.number().int().optional(),
+});
+
 export function createCrmRouter(crmRepo: CrmRepository): Router {
   const router = Router();
 
@@ -87,6 +96,18 @@ export function createCrmRouter(crmRepo: CrmRepository): Router {
     '/customers',
     asyncRoute(async (_req, res) => {
       const data = await crmRepo.listCustomers();
+      res.json({ data });
+    }),
+  );
+
+  router.patch(
+    '/customers/:id',
+    asyncRoute(async (req, res) => {
+      const parsed = CustomerPatchSchema.parse(req.body);
+      const data = await crmRepo.updateCustomerProfile(
+        paramStr(req.params.id),
+        parsed,
+      );
       res.json({ data });
     }),
   );

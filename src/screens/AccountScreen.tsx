@@ -74,6 +74,11 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
     setVegOnly,
     isDarkMode,
     toggleDarkMode,
+    apiMode,
+    setApiMode,
+    apiBaseUrl,
+    apiSyncStatus,
+    syncWithBackend,
     logout,
   } = useAppStore();
 
@@ -397,14 +402,26 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
               {
                 id: 'datasource',
                 kind: 'link',
+                testID: 'account-datasource-row',
                 icon: 'plug',
                 filled: false,
-                title: 'Data Source Mode',
-                sub: 'Static Mock Catalog · Clean Architecture DI',
-                onPress: () =>
-                  setInfoNote(
-                    'Running on static mock data via Clean Architecture DataSources & Repositories.',
-                  ),
+                title: 'API Mode & Backend Sync',
+                sub:
+                  apiMode === 'remote_http'
+                    ? `Live API (${apiSyncStatus}) · ${apiBaseUrl}`
+                    : 'Static Mock Catalog · Tap to connect Live API',
+                onPress: () => {
+                  const next =
+                    apiMode === 'remote_http' ? 'static_mock' : 'remote_http';
+                  setApiMode(next);
+                  if (next === 'remote_http') {
+                    syncWithBackend().catch(() => {});
+                  } else {
+                    setInfoNote(
+                      'Running on static mock data via Clean Architecture DataSources & Repositories.',
+                    );
+                  }
+                },
               },
             ] as AccountRowEntry[]
           ).map((entry, idx) => (

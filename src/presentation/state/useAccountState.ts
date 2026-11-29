@@ -23,6 +23,7 @@ export function useAccountState(params: {
   products: Product[];
   user: UserProfile;
   setUser: React.Dispatch<React.SetStateAction<UserProfile>>;
+  isRemoteMode: boolean;
   cartItems: CartItem[];
   setCartItems: React.Dispatch<React.SetStateAction<CartItem[]>>;
   onListAddedToCart?: () => void;
@@ -33,6 +34,7 @@ export function useAccountState(params: {
     products,
     user,
     setUser,
+    isRemoteMode,
     cartItems,
     setCartItems,
     onListAddedToCart,
@@ -185,6 +187,30 @@ export function useAccountState(params: {
   const createSupportTicket = (input: CreateSupportTicketInput) => {
     const ticket = container.accountUseCases.createSupportTicket(input);
     setSupportTickets(prev => [ticket, ...prev]);
+    if (isRemoteMode) {
+      container.api
+        .createSupportTicket({
+          orderNumber: input.orderNumber,
+          customerName: user.fullName,
+          issueType: input.issueType,
+          message: input.message,
+        })
+        .then(serverTicket => {
+          setSupportTickets(prev =>
+            prev.map(t =>
+              t.id === ticket.id
+                ? {
+                    ...t,
+                    id: serverTicket.id,
+                    status: serverTicket.status,
+                    createdAt: serverTicket.createdAt,
+                  }
+                : t,
+            ),
+          );
+        })
+        .catch(() => {});
+    }
     showToast(`Support ticket ${ticket.id} created`);
     return ticket;
   };
@@ -318,6 +344,7 @@ export function useAccountState(params: {
     claimReferralBonus,
     togglePassMembership,
     supportTickets,
+    setSupportTickets,
     createSupportTicket,
     notificationPrefs,
     toggleNotificationPref,

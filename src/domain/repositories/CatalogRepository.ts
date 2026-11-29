@@ -22,6 +22,7 @@ export interface CatalogRepository {
   getProducts(): Product[];
   getBundles(): ComboBundle[];
   getCoupons(): Coupon[];
+  getBanners(): PromoBanner[];
   searchProducts(query: string, categoryId?: string, products?: Product[]): Product[];
   sortProducts(list: Product[], sortBy: SortOption): Product[];
 }

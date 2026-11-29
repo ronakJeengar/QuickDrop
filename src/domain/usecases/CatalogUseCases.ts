@@ -10,6 +10,7 @@ export class CatalogUseCases {
       products: this.catalogRepo.getProducts(),
       bundles: this.catalogRepo.getBundles(),
       coupons: this.catalogRepo.getCoupons(),
+      banners: this.catalogRepo.getBanners(),
     };
   }
 

@@ -407,6 +407,15 @@ export class CmsRepository {
     };
   }
 
+  async deleteBanner(bannerId: string): Promise<void> {
+    const res = await this.db.query('DELETE FROM cms_banners WHERE id = $1', [
+      bannerId,
+    ]);
+    if ((res.rowCount ?? 0) === 0) {
+      throw new HttpError(404, `Banner ${bannerId} not found`, 'NOT_FOUND');
+    }
+  }
+
   async listCoupons(onlyActive = false): Promise<CouponRecord[]> {
     const sql = onlyActive
       ? 'SELECT * FROM coupons WHERE is_active = TRUE ORDER BY min_order ASC'
@@ -461,5 +470,15 @@ export class CmsRepository {
       maxDiscount: r.max_discount,
       isActive: r.is_active,
     };
+  }
+
+  async deleteCoupon(code: string): Promise<void> {
+    const normalized = code.trim().toUpperCase();
+    const res = await this.db.query('DELETE FROM coupons WHERE code = $1', [
+      normalized,
+    ]);
+    if ((res.rowCount ?? 0) === 0) {
+      throw new HttpError(404, `Coupon ${normalized} not found`, 'NOT_FOUND');
+    }
   }
 }

@@ -26,6 +26,7 @@ export function useNavigationState(initialCategoryId: string) {
   const [isListsModalOpen, setListsModalOpen] = useState(false);
   const [isSubscriptionsModalOpen, setSubscriptionsModalOpen] = useState(false);
   const [isRewardsModalOpen, setRewardsModalOpen] = useState(false);
+  const [isAdminConsoleOpen, setAdminConsoleOpen] = useState(false);
   const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
   const [isDarkMode, setIsDarkMode] = useState(false);
 
@@ -54,6 +55,7 @@ export function useNavigationState(initialCategoryId: string) {
     setListsModalOpen(false);
     setSubscriptionsModalOpen(false);
     setRewardsModalOpen(false);
+    setAdminConsoleOpen(false);
     setInvoiceOrder(null);
   };
 
@@ -93,6 +95,8 @@ export function useNavigationState(initialCategoryId: string) {
     setSubscriptionsModalOpen,
     isRewardsModalOpen,
     setRewardsModalOpen,
+    isAdminConsoleOpen,
+    setAdminConsoleOpen,
     invoiceOrder,
     setInvoiceOrder,
     isDarkMode,

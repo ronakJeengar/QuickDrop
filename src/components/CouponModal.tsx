@@ -9,8 +9,7 @@ import {
   View,
 } from 'react-native';
 import { QuickDropIcon } from './svg/QuickDropIcons';
-import { COUPONS } from '../data/mockCatalog';
-import { computeCouponDiscount, couponService } from '../services/quickDropApi';
+import { computeCouponDiscount } from '../services/quickDropApi';
 import { useAppStore } from '../store/AppStore';
 import { ThemePalette } from '../theme/colors';
 
@@ -22,6 +21,7 @@ export function CouponModal({ theme }: CouponModalProps) {
   const {
     isCouponModalOpen,
     setCouponModalOpen,
+    coupons,
     totals,
     appliedCouponCode,
     applyCoupon,
@@ -31,12 +31,17 @@ export function CouponModal({ theme }: CouponModalProps) {
   const [error, setError] = useState('');
 
   const handleApplyInput = () => {
-    const res = couponService.validateCoupon(codeInput, totals.itemTotal);
-    if (!res.valid || !res.coupon) {
-      setError(res.message);
+    const clean = codeInput.trim().toUpperCase();
+    const coupon = coupons.find(c => c.code.toUpperCase() === clean);
+    if (!coupon) {
+      setError('Invalid promo code. Try FIRSTDROP, QUICK50, or WEEKEND20');
       return;
     }
-    applyCoupon(res.coupon.code);
+    if (totals.itemTotal < coupon.minOrder) {
+      setError(`Add ₹${coupon.minOrder - totals.itemTotal} more to apply ${coupon.code}`);
+      return;
+    }
+    applyCoupon(coupon.code);
     setCodeInput('');
     setError('');
     setCouponModalOpen(false);
@@ -111,7 +116,7 @@ export function CouponModal({ theme }: CouponModalProps) {
           <ScrollView
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.list}>
-            {COUPONS.map(coupon => {
+            {coupons.map(coupon => {
               const eligible = totals.itemTotal >= coupon.minOrder;
               const isApplied = appliedCouponCode === coupon.code;
               const saving = computeCouponDiscount(coupon, totals.itemTotal);

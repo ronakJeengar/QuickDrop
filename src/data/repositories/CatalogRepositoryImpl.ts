@@ -4,6 +4,7 @@ import {
   ComboBundle,
   Coupon,
   Product,
+  PromoBanner,
   SortOption,
 } from '../../domain/entities/commerce';
 import {
@@ -46,6 +47,10 @@ export class CatalogRepositoryImpl implements CatalogRepository {
     return this.remoteDataSource
       .getSeedCoupons()
       .map(CatalogMapper.toCouponEntity);
+  }
+
+  getBanners(): PromoBanner[] {
+    return this.remoteDataSource.getSeedBanners();
   }
 
   searchProducts(

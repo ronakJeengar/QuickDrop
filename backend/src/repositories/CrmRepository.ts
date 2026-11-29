@@ -189,6 +189,9 @@ export class CrmRepository {
   async listOrders(filters?: {
     stage?: string;
     query?: string;
+    phone?: string;
+    userId?: string;
+    includeDetails?: boolean;
   }): Promise<OrderRecord[]> {
     const clauses: string[] = [];
     const params: unknown[] = [];
@@ -200,6 +203,16 @@ export class CrmRepository {
         params.push(filters.stage);
         clauses.push(`stage = $${params.length}`);
       }
+    }
+
+    if (filters?.phone?.trim()) {
+      params.push(`%${filters.phone.trim()}%`);
+      clauses.push(`customer_phone ILIKE $${params.length}`);
+    }
+
+    if (filters?.userId?.trim()) {
+      params.push(filters.userId.trim());
+      clauses.push(`user_id = $${params.length}`);
     }
 
     if (filters?.query?.trim()) {
@@ -215,7 +228,57 @@ export class CrmRepository {
       `SELECT * FROM orders ${where} ORDER BY created_at DESC`,
       params,
     );
-    return res.rows.map(mapOrder);
+    const orders = res.rows.map(mapOrder);
+
+    if (filters?.includeDetails && orders.length > 0) {
+      const ids = orders.map(o => o.id);
+      const [itemsRes, msgRes] = await Promise.all([
+        this.db.query<OrderItemRow>(
+          'SELECT * FROM order_items WHERE order_id = ANY($1) ORDER BY id ASC',
+          [ids],
+        ),
+        this.db.query<OrderMessageRow>(
+          'SELECT * FROM order_messages WHERE order_id = ANY($1) ORDER BY created_at ASC',
+          [ids],
+        ),
+      ]);
+      const itemsByOrder = new Map<string, OrderRecord['items']>();
+      for (const i of itemsRes.rows) {
+        const list = itemsByOrder.get(i.order_id) ?? [];
+        list.push({
+          id: Number(i.id),
+          productId: i.product_id,
+          variantId: i.variant_id,
+          name: i.name,
+          brand: i.brand,
+          variantLabel: i.variant_label,
+          price: i.price,
+          mrp: i.mrp,
+          quantity: i.quantity,
+        });
+        itemsByOrder.set(i.order_id, list);
+      }
+      const msgsByOrder = new Map<string, OrderRecord['messages']>();
+      for (const m of msgRes.rows) {
+        const list = msgsByOrder.get(m.order_id) ?? [];
+        list.push({
+          id: m.id,
+          sender: m.sender,
+          text: m.text,
+          createdAt:
+            m.created_at instanceof Date
+              ? m.created_at.toISOString()
+              : String(m.created_at),
+        });
+        msgsByOrder.set(m.order_id, list);
+      }
+      for (const order of orders) {
+        order.items = itemsByOrder.get(order.id) ?? [];
+        order.messages = msgsByOrder.get(order.id) ?? [];
+      }
+    }
+
+    return orders;
   }
 
   async getOrderDetail(orderId: string): Promise<OrderRecord> {
@@ -343,9 +406,35 @@ export class CrmRepository {
       const handlingFee = 4;
       const deliveryFee = itemTotal >= 199 ? 0 : 25;
       const tip = input.tip ?? 0;
-      const discount = 0;
-      const grandTotal = itemTotal + handlingFee + deliveryFee + tip - discount;
-      const savings = Math.max(0, mrpTotal - itemTotal) + (deliveryFee === 0 ? 25 : 0);
+      let discount = 0;
+
+      if (input.couponCode?.trim()) {
+        const couponRes = await client.query<{
+          min_order: number;
+          discount_type: 'flat' | 'percent';
+          discount_value: number;
+          max_discount: number | null;
+        }>(
+          'SELECT min_order, discount_type, discount_value, max_discount FROM coupons WHERE code = $1 AND is_active = TRUE',
+          [input.couponCode.trim().toUpperCase()],
+        );
+        const c = couponRes.rows[0];
+        if (c && itemTotal >= c.min_order) {
+          discount =
+            c.discount_type === 'flat'
+              ? c.discount_value
+              : Math.min(
+                  Math.round((itemTotal * c.discount_value) / 100),
+                  c.max_discount ?? Number.MAX_SAFE_INTEGER,
+                );
+        }
+      }
+
+      const grandTotal = Math.max(0, itemTotal + handlingFee + deliveryFee + tip - discount);
+      const savings =
+        Math.max(0, mrpTotal - itemTotal) +
+        (deliveryFee === 0 ? 25 : 0) +
+        discount;
 
       const orderId = `ord-${Date.now()}`;
       const orderNumber = `QD-${Math.floor(10000 + Math.random() * 89999)}`;
@@ -489,6 +578,126 @@ export class CrmRepository {
       [id, orderId, sender, text.trim()],
     );
     return this.getOrderDetail(orderId);
+  }
+
+  async rateOrder(orderId: string, rating: number): Promise<OrderRecord> {
+    const res = await this.db.query<{ id: string }>(
+      `UPDATE orders SET rating_given = $1, updated_at = NOW() WHERE id = $2 RETURNING id`,
+      [rating, orderId],
+    );
+    if (res.rows.length === 0) {
+      throw new HttpError(404, `Order ${orderId} not found`, 'NOT_FOUND');
+    }
+    return this.getOrderDetail(orderId);
+  }
+
+  async upsertCustomerAuth(input: {
+    id?: string;
+    phone: string;
+    fullName?: string;
+    email?: string;
+    preferredHub?: string;
+    authProvider?: string;
+  }): Promise<CustomerSummaryRecord> {
+    const phone = input.phone.trim();
+    const id = input.id?.trim() || `usr-${phone.replace(/\D/g, '').slice(-8) || Date.now()}`;
+    const res = await this.db.query<{
+      id: string;
+      full_name: string;
+      phone: string;
+      email: string;
+      wallet_balance: number;
+      loyalty_coins: number;
+      is_pass_member: boolean;
+      preferred_hub: string | null;
+    }>(
+      `INSERT INTO users (id, full_name, phone, email, preferred_hub, auth_provider)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (phone) DO UPDATE SET
+         full_name = COALESCE(NULLIF($2, ''), users.full_name),
+         email = COALESCE(NULLIF($4, ''), users.email),
+         preferred_hub = COALESCE($5, users.preferred_hub)
+       RETURNING id, full_name, phone, email, wallet_balance, loyalty_coins, is_pass_member, preferred_hub`,
+      [
+        id,
+        input.fullName?.trim() || 'QuickDrop Shopper',
+        phone,
+        input.email?.trim() || `${phone}@quickdrop.in`,
+        input.preferredHub ?? 'Indiranagar Dark Store',
+        input.authProvider ?? 'mobile',
+      ],
+    );
+    const r = res.rows[0];
+    return {
+      id: r.id,
+      fullName: r.full_name,
+      phone: r.phone,
+      email: r.email,
+      walletBalance: r.wallet_balance,
+      loyaltyCoins: r.loyalty_coins,
+      isPassMember: r.is_pass_member,
+      preferredHub: r.preferred_hub,
+      orderCount: 0,
+      totalSpent: 0,
+    };
+  }
+
+  async updateCustomerProfile(
+    userId: string,
+    patch: {
+      fullName?: string;
+      email?: string;
+      preferredHub?: string;
+      isPassMember?: boolean;
+      walletDelta?: number;
+      loyaltyDelta?: number;
+    },
+  ): Promise<CustomerSummaryRecord> {
+    const res = await this.db.query<{
+      id: string;
+      full_name: string;
+      phone: string;
+      email: string;
+      wallet_balance: number;
+      loyalty_coins: number;
+      is_pass_member: boolean;
+      preferred_hub: string | null;
+    }>(
+      `UPDATE users
+       SET full_name = COALESCE($1, full_name),
+           email = COALESCE($2, email),
+           preferred_hub = COALESCE($3, preferred_hub),
+           is_pass_member = COALESCE($4, is_pass_member),
+           wallet_balance = GREATEST(0, wallet_balance + COALESCE($5, 0)),
+           loyalty_coins = GREATEST(0, loyalty_coins + COALESCE($6, 0))
+       WHERE id = $7
+       RETURNING id, full_name, phone, email, wallet_balance, loyalty_coins, is_pass_member, preferred_hub`,
+      [
+        patch.fullName ?? null,
+        patch.email ?? null,
+        patch.preferredHub ?? null,
+        patch.isPassMember ?? null,
+        patch.walletDelta ?? 0,
+        patch.loyaltyDelta ?? 0,
+        userId,
+      ],
+    );
+    if (res.rows.length === 0) {
+      throw new HttpError(404, `Customer ${userId} not found`, 'NOT_FOUND');
+    }
+    const r = res.rows[0];
+    return {
+      id: r.id,
+      fullName: r.full_name,
+      phone: r.phone,
+      email: r.email,
+      walletBalance: r.wallet_balance,
+      loyaltyCoins: r.loyalty_coins,
+      isPassMember: r.is_pass_member,
+      preferredHub: r.preferred_hub,
+      orderCount: 0,
+      totalSpent: 0,
+    };
   }
 
   async listCustomers(): Promise<CustomerSummaryRecord[]> {

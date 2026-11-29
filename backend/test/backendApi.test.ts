@@ -242,3 +242,93 @@ test('GET /admin serves QuickDrop CMS & Order CRM web console', async () => {
     assert(html.includes('order-detail-dialog'));
   });
 });
+
+test('Storefront /api/v1/auth/otp/verify and /api/v1/orders/:id/rate work end-to-end', async () => {
+  const db = createMockDb((sql, params) => {
+    if (sql.includes('INSERT INTO users')) {
+      return {
+        rows: [
+          {
+            id: params?.[0],
+            full_name: params?.[1],
+            phone: params?.[2],
+            email: params?.[3],
+            wallet_balance: 150,
+            loyalty_coins: 45,
+            is_pass_member: false,
+            preferred_hub: 'Indiranagar Dark Store',
+          },
+        ],
+      };
+    }
+    if (sql.includes('UPDATE orders SET rating_given = $1')) {
+      return { rows: [{ id: 'ord-2001' }] };
+    }
+    if (sql.startsWith('SELECT * FROM orders WHERE id = $1')) {
+      return {
+        rows: [
+          {
+            id: 'ord-2001',
+            order_number: 'QD-90412',
+            user_id: 'usr-rohan',
+            customer_name: 'Rohan Verma',
+            customer_phone: '9876543210',
+            hub_name: 'Indiranagar Dark Store',
+            address_summary: 'Home',
+            item_total: 195,
+            handling_fee: 4,
+            delivery_fee: 0,
+            discount: 0,
+            tip: 0,
+            grand_total: 199,
+            savings: 45,
+            payment_method: 'upi',
+            coupon_code: null,
+            stage: 'delivered',
+            rider_name: 'Vikram K.',
+            rider_phone: '+91 98112 34560',
+            rider_rating: '4.9',
+            rider_vehicle: 'EV Scooter',
+            rider_distance_km: 0,
+            rider_checkpoint: 'Handed over at doorstep',
+            otp: '4821',
+            eta_mins: 0,
+            delivery_note: null,
+            delivery_slot: 'Instant',
+            cancel_reason: null,
+            rating_given: 5,
+            created_at: '2026-11-29T00:00:00.000Z',
+          },
+        ],
+      };
+    }
+    return { rows: [] };
+  });
+
+  await withServer(db, async baseUrl => {
+    const authRes = await fetch(`${baseUrl}/api/v1/auth/otp/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        phone: '9876543210',
+        otp: '1234',
+        fullName: 'Rohan Verma',
+      }),
+    });
+    assert.equal(authRes.status, 200);
+    const authBody = (await authRes.json()) as {
+      data: { verified: boolean; user: { fullName: string } };
+    };
+    assert.equal(authBody.data.verified, true);
+    assert.equal(authBody.data.user.fullName, 'Rohan Verma');
+
+    const rateRes = await fetch(`${baseUrl}/api/v1/orders/ord-2001/rate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rating: 5 }),
+    });
+    assert.equal(rateRes.status, 200);
+    const rateBody = (await rateRes.json()) as { data: { ratingGiven: number } };
+    assert.equal(rateBody.data.ratingGiven, 5);
+  });
+});

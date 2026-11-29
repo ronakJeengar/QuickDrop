@@ -153,6 +153,14 @@ export function createCmsRouter(cmsRepo: CmsRepository): Router {
     }),
   );
 
+  router.delete(
+    '/banners/:id',
+    asyncRoute(async (req, res) => {
+      await cmsRepo.deleteBanner(paramStr(req.params.id));
+      res.status(204).send();
+    }),
+  );
+
   // Coupons
   router.get(
     '/coupons',
@@ -168,6 +176,14 @@ export function createCmsRouter(cmsRepo: CmsRepository): Router {
       const parsed = CouponSchema.parse(req.body);
       const data = await cmsRepo.saveCoupon(parsed);
       res.status(201).json({ data });
+    }),
+  );
+
+  router.delete(
+    '/coupons/:code',
+    asyncRoute(async (req, res) => {
+      await cmsRepo.deleteCoupon(paramStr(req.params.code));
+      res.status(204).send();
     }),
   );
 
