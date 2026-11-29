@@ -225,3 +225,17 @@ CREATE TABLE IF NOT EXISTS user_shopping_lists (
 
 CREATE INDEX IF NOT EXISTS idx_cart_user ON user_cart_items (user_id);
 CREATE INDEX IF NOT EXISTS idx_lists_user ON user_shopping_lists (user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS user_subscriptions (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  product_id TEXT NOT NULL,
+  variant_id TEXT NOT NULL,
+  frequency TEXT NOT NULL CHECK (frequency IN ('Daily', 'Alternate Days', 'Weekends')),
+  slot_label TEXT NOT NULL DEFAULT '7:00 AM Morning Drop',
+  paused BOOLEAN NOT NULL DEFAULT FALSE,
+  next_delivery TEXT NOT NULL DEFAULT 'Tomorrow, 7:00 AM',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_subs_user ON user_subscriptions (user_id, created_at DESC);

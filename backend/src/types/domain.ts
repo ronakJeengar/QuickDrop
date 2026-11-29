@@ -110,6 +110,17 @@ export interface ShoppingListDto {
   items: CartItemDto[];
 }
 
+export interface SubscriptionDto {
+  id: string;
+  userId: string;
+  productId: string;
+  variantId: string;
+  frequency: 'Daily' | 'Alternate Days' | 'Weekends';
+  slotLabel: string;
+  paused: boolean;
+  nextDelivery: string;
+}
+
 export interface CouponRecord {
   code: string;
   title: string;

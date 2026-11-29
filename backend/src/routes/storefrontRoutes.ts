@@ -122,6 +122,17 @@ const ShoppingListSaveSchema = z.object({
   ),
 });
 
+const SubscriptionSaveSchema = z.object({
+  id: z.string().min(1),
+  userId: z.string().min(1).default('usr-rohan'),
+  productId: z.string().min(1),
+  variantId: z.string().min(1),
+  frequency: z.enum(['Daily', 'Alternate Days', 'Weekends']),
+  slotLabel: z.string().default('7:00 AM Morning Drop'),
+  paused: z.boolean().default(false),
+  nextDelivery: z.string().default('Tomorrow, 7:00 AM'),
+});
+
 /**
  * Public Storefront REST endpoints designed for the QuickDrop React Native app.
  */
@@ -394,6 +405,47 @@ export function createStorefrontRouter(
         source: 'backend_api',
         timestamp: new Date().toISOString(),
       });
+    }),
+  );
+
+  router.get(
+    '/account/subscriptions',
+    asyncRoute(async (req, res) => {
+      const userId =
+        typeof req.query.userId === 'string' && req.query.userId.trim()
+          ? req.query.userId.trim()
+          : 'usr-rohan';
+      const data = await crmRepo.listSubscriptions(userId);
+      res.json({
+        data,
+        source: 'backend_api',
+        timestamp: new Date().toISOString(),
+      });
+    }),
+  );
+
+  router.post(
+    '/account/subscriptions',
+    asyncRoute(async (req, res) => {
+      const parsed = SubscriptionSaveSchema.parse(req.body);
+      const data = await crmRepo.upsertSubscription(parsed);
+      res.status(201).json({
+        data,
+        source: 'backend_api',
+        timestamp: new Date().toISOString(),
+      });
+    }),
+  );
+
+  router.delete(
+    '/account/subscriptions/:id',
+    asyncRoute(async (req, res) => {
+      const userId =
+        typeof req.query.userId === 'string' && req.query.userId.trim()
+          ? req.query.userId.trim()
+          : 'usr-rohan';
+      await crmRepo.deleteSubscription(userId, paramStr(req.params.id));
+      res.status(204).send();
     }),
   );
 

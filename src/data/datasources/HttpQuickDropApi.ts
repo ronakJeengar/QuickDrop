@@ -8,6 +8,7 @@ import {
   BackendOrderDto,
   BackendProductDto,
   BackendShoppingListDto,
+  BackendSubscriptionDto,
   BackendTicketDto,
   BackendWalletTxDto,
 } from '../mappers/backendMappers';
@@ -242,6 +243,30 @@ export class HttpQuickDropApi {
       { method: 'POST', body: payload },
     );
     return res.data;
+  }
+
+  async listSubscriptions(userId: string): Promise<BackendSubscriptionDto[]> {
+    const res = await httpRequest<{ data: BackendSubscriptionDto[] }>(
+      `/api/v1/account/subscriptions?userId=${encodeURIComponent(userId)}`,
+    );
+    return res.data;
+  }
+
+  async saveSubscription(
+    payload: BackendSubscriptionDto,
+  ): Promise<BackendSubscriptionDto> {
+    const res = await httpRequest<{ data: BackendSubscriptionDto }>(
+      '/api/v1/account/subscriptions',
+      { method: 'POST', body: payload },
+    );
+    return res.data;
+  }
+
+  async deleteSubscription(userId: string, subId: string): Promise<void> {
+    await httpRequest<void>(
+      `/api/v1/account/subscriptions/${encodeURIComponent(subId)}?userId=${encodeURIComponent(userId)}`,
+      { method: 'DELETE' },
+    );
   }
 
   async listUserOrders(filters?: {

@@ -297,11 +297,15 @@ export function useAccountState(params: {
       s => s.productId === productId && s.variantId === variantId,
     );
     if (existing) {
+      const updated = { ...existing, frequency, paused: false };
       setSubscriptions(prev =>
-        prev.map(s =>
-          s.id === existing.id ? { ...s, frequency, paused: false } : s,
-        ),
+        prev.map(s => (s.id === existing.id ? updated : s)),
       );
+      if (isRemoteMode) {
+        container.api
+          .saveSubscription({ ...updated, userId: backendUserId })
+          .catch(() => {});
+      }
       showToast(
         `Updated ${product?.name ?? 'item'} subscription (${frequency})`,
       );
@@ -317,17 +321,35 @@ export function useAccountState(params: {
       nextDelivery: 'Tomorrow, 7:00 AM',
     };
     setSubscriptions(prev => [sub, ...prev]);
+    if (isRemoteMode) {
+      container.api
+        .saveSubscription({ ...sub, userId: backendUserId })
+        .catch(() => {});
+    }
     showToast(`Subscribed ${product?.name ?? 'item'} (${frequency} · 7 AM)`);
   };
 
   const toggleSubscriptionPause = (subId: string) => {
+    const target = subscriptions.find(s => s.id === subId);
     setSubscriptions(prev =>
       prev.map(s => (s.id === subId ? { ...s, paused: !s.paused } : s)),
     );
+    if (isRemoteMode && target) {
+      container.api
+        .saveSubscription({
+          ...target,
+          paused: !target.paused,
+          userId: backendUserId,
+        })
+        .catch(() => {});
+    }
   };
 
   const cancelSubscription = (subId: string) => {
     setSubscriptions(prev => prev.filter(s => s.id !== subId));
+    if (isRemoteMode) {
+      container.api.deleteSubscription(backendUserId, subId).catch(() => {});
+    }
     showToast('Subscription cancelled');
   };
 
@@ -389,6 +411,7 @@ export function useAccountState(params: {
     addListToCart,
     saveCartAsList,
     subscriptions,
+    setSubscriptions,
     subscribeProduct,
     toggleSubscriptionPause,
     cancelSubscription,

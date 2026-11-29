@@ -24,6 +24,7 @@ export interface ComputeCartTotalsParams {
   products: Product[];
   appliedCouponCode: string | null;
   tip: number;
+  surgeFee?: number;
   isPassMember: boolean;
   noCarryBag?: boolean;
   redeemCoins?: boolean;

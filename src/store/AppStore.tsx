@@ -23,9 +23,11 @@ import {
   mapBackendBannerToMobile,
   mapBackendCategoryToMobile,
   mapBackendCouponToMobile,
+  mapBackendDarkStoreToMobile,
   mapBackendOrderToMobile,
   mapBackendProductToMobile,
   mapBackendShoppingListToMobile,
+  mapBackendSubscriptionToMobile,
   mapBackendWalletTxToMobile,
 } from '../data/mappers/backendMappers';
 import {
@@ -37,6 +39,7 @@ import {
   Category,
   Coupon,
   DailyReward,
+  DarkStore,
   DeliverySubscription,
   MainTab,
   NotificationPrefs,
@@ -101,6 +104,8 @@ export interface AppStoreValue {
   banners: PromoBanner[];
   coupons: Coupon[];
   products: Product[];
+  darkStores: DarkStore[];
+  activeDarkStore: DarkStore | null;
   apiMode: ApiDataMode;
   setApiMode: (mode: ApiDataMode) => void;
   apiBaseUrl: string;
@@ -327,6 +332,8 @@ function AppStoreInner({
     [container],
   );
 
+  const [hubSurgeFee, setHubSurgeFee] = useState(0);
+
   const cartState = useCartController({
     container,
     products: catalogState.products,
@@ -335,6 +342,7 @@ function AppStoreInner({
     defaultSlotId: deliverySlots[0].id,
     isPassMember: user.isPassMember,
     loyaltyCoins: user.loyaltyCoins,
+    surgeFee: hubSurgeFee,
     showToast,
   });
 
@@ -352,6 +360,27 @@ function AppStoreInner({
     },
     showToast,
   });
+
+  const activeDarkStore = useMemo(() => {
+    if (catalogState.darkStores.length === 0) {
+      return null;
+    }
+    const areaFirst = accountState.selectedAddress.area
+      .split(',')[0]
+      .trim()
+      .toLowerCase();
+    return (
+      catalogState.darkStores.find(s =>
+        s.name.toLowerCase().includes(areaFirst),
+      ) ?? catalogState.darkStores[0]
+    );
+  }, [catalogState.darkStores, accountState.selectedAddress.area]);
+
+  useEffect(() => {
+    const fee =
+      activeDarkStore && activeDarkStore.isOpen ? activeDarkStore.surgeFee : 0;
+    setHubSurgeFee(fee);
+  }, [activeDarkStore]);
 
   const authController = useAuthController({
     container,
@@ -417,8 +446,12 @@ function AppStoreInner({
 
   const { replaceCatalogFromApi } = catalogState;
   const { setOrders, activeTrackingOrder } = ordersState;
-  const { setAddresses, setWalletTransactions, setShoppingLists } =
-    accountState;
+  const {
+    setAddresses,
+    setWalletTransactions,
+    setShoppingLists,
+    setSubscriptions,
+  } = accountState;
   const { cartItems, setCartItems } = cartState;
   const currentBackendUserId = authController.backendUserIdRef.current;
   const cartHydratedRef = useRef(false);
@@ -434,6 +467,7 @@ function AppStoreInner({
           addressesRes,
           walletTxRes,
           listsRes,
+          subsRes,
           cartRes,
         ] = await Promise.all([
           container.api.getHomeCatalog(),
@@ -444,6 +478,7 @@ function AppStoreInner({
             .listWalletTransactions(currentBackendUserId)
             .catch(() => []),
           container.api.listShoppingLists(currentBackendUserId).catch(() => []),
+          container.api.listSubscriptions(currentBackendUserId).catch(() => []),
           container.api.getUserCart(currentBackendUserId).catch(() => []),
         ]);
 
@@ -453,12 +488,16 @@ function AppStoreInner({
         );
         const mappedBanners = homeRes.banners.map(mapBackendBannerToMobile);
         const mappedCoupons = couponsRes.map(mapBackendCouponToMobile);
+        const mappedStores = (homeRes.darkStores ?? []).map(
+          mapBackendDarkStoreToMobile,
+        );
 
         replaceCatalogFromApi({
           categories: mappedCategories,
           banners: mappedBanners,
           coupons: mappedCoupons,
           products: mappedProducts,
+          darkStores: mappedStores,
         });
 
         const emojiMap = new Map(mappedProducts.map(p => [p.id, p.emoji]));
@@ -473,6 +512,9 @@ function AppStoreInner({
         }
         if (listsRes.length > 0) {
           setShoppingLists(listsRes.map(mapBackendShoppingListToMobile));
+        }
+        if (subsRes.length > 0) {
+          setSubscriptions(subsRes.map(mapBackendSubscriptionToMobile));
         }
         if (cartRes.length > 0) {
           setCartItems(cartRes);
@@ -502,6 +544,7 @@ function AppStoreInner({
       setCartItems,
       setOrders,
       setShoppingLists,
+      setSubscriptions,
       setWalletTransactions,
       showToast,
     ],
@@ -539,6 +582,7 @@ function AppStoreInner({
       return;
     }
     const orderId = activeTrackingOrder.id;
+    const prevStage = activeTrackingOrder.stage;
     const poll = setInterval(() => {
       container.api
         .getOrderDetail(orderId)
@@ -547,13 +591,18 @@ function AppStoreInner({
           setOrders(prev =>
             prev.map(o => (o.id === orderId ? { ...o, ...updated } : o)),
           );
+          if (updated.stage !== prevStage) {
+            showToast(
+              `Order #${updated.orderNumber}: ${updated.stage.replace(/_/g, ' ')}`,
+            );
+          }
         })
         .catch(() => {});
     }, 8000);
     const maybeNodeTimer = poll as unknown as { unref?: () => void };
     maybeNodeTimer.unref?.();
     return () => clearInterval(poll);
-  }, [isRemoteMode, activeTrackingOrder, container.api, setOrders]);
+  }, [isRemoteMode, activeTrackingOrder, container.api, setOrders, showToast]);
 
   const detailProduct = useMemo(
     () =>
@@ -619,6 +668,8 @@ function AppStoreInner({
     banners: catalogState.banners,
     coupons: catalogState.coupons,
     products: catalogState.products,
+    darkStores: catalogState.darkStores,
+    activeDarkStore,
     apiMode,
     setApiMode,
     apiBaseUrl,

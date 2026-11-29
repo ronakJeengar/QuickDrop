@@ -10,6 +10,7 @@ import {
   OrderRecord,
   OrderStage,
   ShoppingListDto,
+  SubscriptionDto,
   SupportTicketRecord,
   WalletTransactionRecord,
 } from '../types/domain';
@@ -408,7 +409,24 @@ export class CrmRepository {
         });
       }
 
+      const storeRes = await client.query<{
+        is_open: boolean;
+        surge_fee: number;
+      }>(
+        'SELECT is_open, surge_fee FROM dark_stores WHERE name ILIKE $1 LIMIT 1',
+        [`%${input.hubName.split(',')[0].trim()}%`],
+      );
+      const hubConfig = storeRes.rows[0];
+      if (hubConfig && !hubConfig.is_open) {
+        throw new HttpError(
+          409,
+          `${input.hubName} is temporarily closed for restocking`,
+          'STORE_CLOSED',
+        );
+      }
+
       const handlingFee = 4;
+      const surgeFee = hubConfig?.surge_fee ?? 0;
       const deliveryFee = itemTotal >= 199 ? 0 : 25;
       const tip = input.tip ?? 0;
       let discount = 0;
@@ -435,7 +453,10 @@ export class CrmRepository {
         }
       }
 
-      const grandTotal = Math.max(0, itemTotal + handlingFee + deliveryFee + tip - discount);
+      const grandTotal = Math.max(
+        0,
+        itemTotal + handlingFee + surgeFee + deliveryFee + tip - discount,
+      );
       const savings =
         Math.max(0, mrpTotal - itemTotal) +
         (deliveryFee === 0 ? 25 : 0) +
@@ -1128,5 +1149,81 @@ export class CrmRepository {
       subtitle: r.subtitle,
       items: Array.isArray(r.items) ? r.items : [],
     };
+  }
+
+  async listSubscriptions(userId: string): Promise<SubscriptionDto[]> {
+    const res = await this.db.query<{
+      id: string;
+      user_id: string;
+      product_id: string;
+      variant_id: string;
+      frequency: 'Daily' | 'Alternate Days' | 'Weekends';
+      slot_label: string;
+      paused: boolean;
+      next_delivery: string;
+    }>(
+      'SELECT * FROM user_subscriptions WHERE user_id = $1 ORDER BY created_at DESC',
+      [userId],
+    );
+    return res.rows.map(r => ({
+      id: r.id,
+      userId: r.user_id,
+      productId: r.product_id,
+      variantId: r.variant_id,
+      frequency: r.frequency,
+      slotLabel: r.slot_label,
+      paused: r.paused,
+      nextDelivery: r.next_delivery,
+    }));
+  }
+
+  async upsertSubscription(input: SubscriptionDto): Promise<SubscriptionDto> {
+    const res = await this.db.query<{
+      id: string;
+      user_id: string;
+      product_id: string;
+      variant_id: string;
+      frequency: 'Daily' | 'Alternate Days' | 'Weekends';
+      slot_label: string;
+      paused: boolean;
+      next_delivery: string;
+    }>(
+      `INSERT INTO user_subscriptions (id, user_id, product_id, variant_id, frequency, slot_label, paused, next_delivery)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       ON CONFLICT (id) DO UPDATE SET
+         frequency = EXCLUDED.frequency,
+         slot_label = EXCLUDED.slot_label,
+         paused = EXCLUDED.paused,
+         next_delivery = EXCLUDED.next_delivery
+       RETURNING *`,
+      [
+        input.id,
+        input.userId,
+        input.productId,
+        input.variantId,
+        input.frequency,
+        input.slotLabel,
+        input.paused,
+        input.nextDelivery,
+      ],
+    );
+    const r = res.rows[0];
+    return {
+      id: r.id,
+      userId: r.user_id,
+      productId: r.product_id,
+      variantId: r.variant_id,
+      frequency: r.frequency,
+      slotLabel: r.slot_label,
+      paused: r.paused,
+      nextDelivery: r.next_delivery,
+    };
+  }
+
+  async deleteSubscription(userId: string, subId: string): Promise<void> {
+    await this.db.query(
+      'DELETE FROM user_subscriptions WHERE id = $1 AND user_id = $2',
+      [subId, userId],
+    );
   }
 }

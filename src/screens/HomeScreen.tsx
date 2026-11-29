@@ -540,7 +540,17 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
                   <Text style={styles.bannerCtaText}>{banner.ctaText} →</Text>
                 </View>
               </View>
-              <PromoBannerSvg bannerId={banner.id} size={74} />
+              <View style={styles.bannerVisualWrap}>
+                {banner.imageUrl ? (
+                  <AppImage
+                    source={{ uri: banner.imageUrl }}
+                    size={74}
+                    borderRadius={14}
+                  />
+                ) : (
+                  <PromoBannerSvg bannerId={banner.id} size={74} />
+                )}
+              </View>
             </Pressable>
           ))}
         </ScrollView>
@@ -1654,5 +1664,9 @@ const styles = StyleSheet.create({
   hubFooterSub: {
     fontSize: 11.5,
     marginTop: 2,
+  },
+  bannerVisualWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

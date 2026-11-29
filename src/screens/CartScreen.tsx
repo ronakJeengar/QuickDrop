@@ -76,6 +76,7 @@ export function CartScreen({
     setPassModalOpen,
     openAuthModal,
     placeOrder,
+    activeDarkStore,
     user,
   } = useAppStore();
 
@@ -964,6 +965,38 @@ export function CartScreen({
                     ₹{totals.itemTotal}
                   </Text>
                 </View>
+                {activeDarkStore && !activeDarkStore.isOpen ? (
+                  <View
+                    style={[
+                      styles.closedHubBanner,
+                      {
+                        backgroundColor: theme.errorSoft,
+                        borderColor: theme.error,
+                      },
+                    ]}>
+                    <Text
+                      style={[
+                        styles.closedHubText,
+                        { color: theme.error },
+                      ]}>
+                      {activeDarkStore.name} is temporarily closed for restocking. Switch address hub or try shortly.
+                    </Text>
+                  </View>
+                ) : null}
+
+                {(totals.surgeFee ?? 0) > 0 ? (
+                  <View style={styles.billLine}>
+                    <Text
+                      style={[styles.billLabel, { color: theme.brandOrangeDark }]}>
+                      {activeDarkStore?.surgeReason || 'High Demand Surge Fee'}
+                    </Text>
+                    <Text
+                      style={[styles.billVal, { color: theme.brandOrangeDark }]}>
+                      ₹{totals.surgeFee}
+                    </Text>
+                  </View>
+                ) : null}
+
                 <View style={styles.billLine}>
                   <Text style={[styles.billLabel, { color: theme.textSecondary }]}>
                     Handling Fee
@@ -1252,13 +1285,23 @@ export function CartScreen({
 
                 <Pressable
                   testID="place-order-btn"
+                  disabled={activeDarkStore ? !activeDarkStore.isOpen : false}
                   onPress={placeOrder}
                   style={({ pressed }) => [
                     styles.placeOrderBtn,
-                    { backgroundColor: theme.brandOrange },
+                    {
+                      backgroundColor:
+                        activeDarkStore && !activeDarkStore.isOpen
+                          ? theme.textMuted
+                          : theme.brandOrange,
+                    },
                     pressed && styles.pressed,
                   ]}>
-                  <Text style={styles.placeOrderText}>Place Order</Text>
+                  <Text style={styles.placeOrderText}>
+                    {activeDarkStore && !activeDarkStore.isOpen
+                      ? 'Store Closed'
+                      : 'Place Order'}
+                  </Text>
                   <QuickDropIcon
                     name="arrow-right"
                     size={16}
@@ -1827,5 +1870,16 @@ const styles = StyleSheet.create({
   footerTotalSub: {
     fontSize: 11,
     fontWeight: '600',
+  },
+  closedHubBanner: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginBottom: 8,
+  },
+  closedHubText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
 });

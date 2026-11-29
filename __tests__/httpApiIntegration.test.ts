@@ -173,6 +173,35 @@ describe('HTTP REST API Integration (Storefront, Auth, Payments & Account)', () 
 
     const stores = await api.listDarkStores();
     expect(Array.isArray(stores)).toBe(true);
+
+    const savedSub = await api.saveSubscription({
+      id: 'sub-99',
+      userId: 'usr-99',
+      productId: 'prod-amul-milk',
+      variantId: 'v-amul-500',
+      frequency: 'Daily',
+      slotLabel: '7:00 AM Morning Drop',
+      paused: false,
+      nextDelivery: 'Tomorrow, 7:00 AM',
+    });
+    expect(savedSub).toBeTruthy();
+
+    const container = createAppContainer('static_mock');
+    const surgeTotals = container.cartUseCases.calculateTotals({
+      cartItems: [
+        {
+          productId: container.catalogUseCases.getInitialCatalog().products[0].id,
+          variantId: container.catalogUseCases.getInitialCatalog().products[0].variants[0].id,
+          quantity: 1,
+        },
+      ],
+      products: container.catalogUseCases.getInitialCatalog().products,
+      appliedCouponCode: null,
+      tip: 0,
+      surgeFee: 15,
+      isPassMember: false,
+    });
+    expect(surgeTotals.surgeFee).toBe(15);
   });
 
   test('HttpRemoteDataSources hydrate from API and gracefully fall back offline', async () => {

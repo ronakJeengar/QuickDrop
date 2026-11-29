@@ -16,6 +16,7 @@ export function useCartController(params: {
   defaultSlotId: string;
   isPassMember: boolean;
   loyaltyCoins: number;
+  surgeFee?: number;
   showToast: (msg: string) => void;
 }) {
   const {
@@ -26,6 +27,7 @@ export function useCartController(params: {
     defaultSlotId,
     isPassMember,
     loyaltyCoins,
+    surgeFee = 0,
     showToast,
   } = params;
 
@@ -51,6 +53,7 @@ export function useCartController(params: {
         products,
         appliedCouponCode,
         tip: selectedTip,
+        surgeFee,
         isPassMember,
         noCarryBag,
         redeemCoins,
@@ -62,6 +65,7 @@ export function useCartController(params: {
       products,
       appliedCouponCode,
       selectedTip,
+      surgeFee,
       isPassMember,
       noCarryBag,
       redeemCoins,

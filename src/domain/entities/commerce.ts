@@ -79,6 +79,7 @@ export interface CartTotals {
   handlingFee: number;
   bagFee: number;
   deliveryFee: number;
+  surgeFee?: number;
   freeDeliveryRemaining: number;
   couponDiscount: number;
   coinsDiscount: number;
@@ -287,4 +288,15 @@ export interface DailyReward {
   subtitle: string;
   type: 'cash' | 'coins';
   amount: number;
+}
+
+export interface DarkStore {
+  id: string;
+  name: string;
+  city: string;
+  pincode: string;
+  etaMins: number;
+  isOpen: boolean;
+  surgeFee: number;
+  surgeReason?: string;
 }

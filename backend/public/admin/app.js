@@ -14,6 +14,7 @@ const state = {
   orders: [],
   categories: [],
   products: [],
+  banners: [],
   coupons: [],
   stores: [],
   adminToken: sessionStorage.getItem(TOKEN_STORAGE_KEY) || '',
@@ -163,6 +164,14 @@ async function loadDashboardKpis() {
   document.getElementById('kpi-lowstock').textContent = String(
     data.lowStockProducts,
   );
+  const ordersTab = document.querySelector('.tab-btn[data-tab="orders"]');
+  if (ordersTab) {
+    ordersTab.textContent = data.liveOrders > 0 ? `Order CRM (${data.liveOrders} Live)` : 'Order CRM';
+  }
+  const ticketsTab = document.querySelector('.tab-btn[data-tab="tickets"]');
+  if (ticketsTab) {
+    ticketsTab.textContent = data.openTickets > 0 ? `Support Tickets (${data.openTickets})` : 'Support Tickets';
+  }
 }
 
 async function loadOrders() {
@@ -317,6 +326,7 @@ async function loadCmsData() {
   ]);
   state.categories = catsRes.data;
   state.products = prodRes.data;
+  state.banners = banRes.data;
 
   const catOpts = catsRes.data
     .map(c => `<option value="${c.id}">${c.emoji} ${c.name}</option>`)
@@ -349,13 +359,13 @@ async function loadCmsData() {
 
   document.getElementById('categories-list').innerHTML = catsRes.data
     .map(
-      c => `<div class="item-card"><span>${c.emoji} <strong>${c.name}</strong></span><small>${c.subCategories.join(', ')}</small></div>`,
+      c => `<div class="item-card"><div><span>${c.emoji} <strong>${c.name}</strong></span><br><small>${c.subCategories.join(', ')}</small></div><button type="button" class="btn btn-ghost btn-sm" data-edit-category="${c.id}">Edit</button></div>`,
     )
     .join('');
 
   document.getElementById('banners-list').innerHTML = banRes.data
     .map(
-      b => `<div class="item-card"><div><strong>${b.emoji} ${b.title}</strong><br><small>${b.eyebrow} · ${b.categoryId}</small></div><button type="button" class="btn btn-ghost btn-sm" data-delete-banner="${b.id}">Delete</button></div>`,
+      b => `<div class="item-card"><div><strong>${b.emoji} ${b.title}</strong><br><small>${b.eyebrow} · ${b.categoryId}</small></div><div class="toolbar-right"><button type="button" class="btn btn-ghost btn-sm" data-edit-banner="${b.id}">Edit</button><button type="button" class="btn btn-ghost btn-sm" data-delete-banner="${b.id}">Delete</button></div></div>`,
     )
     .join('');
 }
@@ -663,6 +673,41 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       showToast('Pass membership updated');
       await refreshAll();
+      return;
+    }
+
+    const editCatBtn = e.target.closest('[data-edit-category]');
+    if (editCatBtn) {
+      const cat = state.categories.find(c => c.id === editCatBtn.dataset.editCategory);
+      if (cat) {
+        const form = document.getElementById('category-cms-form');
+        form.elements.id.value = cat.id;
+        form.elements.name.value = cat.name;
+        form.elements.shortName.value = cat.shortName;
+        form.elements.emoji.value = cat.emoji;
+        form.elements.subCategories.value = (cat.subCategories || []).join(', ');
+        form.elements.tagline.value = cat.tagline || '';
+        document.getElementById('category-cms-dialog').showModal();
+      }
+      return;
+    }
+
+    const editBannerBtn = e.target.closest('[data-edit-banner]');
+    if (editBannerBtn) {
+      const ban = state.banners.find(b => b.id === editBannerBtn.dataset.editBanner);
+      if (ban) {
+        const form = document.getElementById('banner-cms-form');
+        form.elements.id.value = ban.id;
+        form.elements.categoryId.value = ban.categoryId;
+        form.elements.eyebrow.value = ban.eyebrow;
+        form.elements.emoji.value = ban.emoji;
+        form.elements.title.value = ban.title;
+        form.elements.subtitle.value = ban.subtitle;
+        form.elements.ctaText.value = ban.ctaText;
+        form.elements.accentBg.value = ban.accentBg;
+        form.elements.imageUrl.value = ban.imageUrl || '';
+        document.getElementById('banner-cms-dialog').showModal();
+      }
       return;
     }
 

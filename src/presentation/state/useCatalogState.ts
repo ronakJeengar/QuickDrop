@@ -3,6 +3,7 @@ import { AppContainer } from '../../core/di/container';
 import {
   Category,
   Coupon,
+  DarkStore,
   Product,
   PromoBanner,
 } from '../../domain/entities/commerce';
@@ -23,6 +24,7 @@ export function useCatalogState(
   const [banners, setBanners] = useState<PromoBanner[]>(initialCatalog.banners);
   const [coupons, setCoupons] = useState<Coupon[]>(initialCatalog.coupons);
   const [products, setProducts] = useState<Product[]>(initialCatalog.products);
+  const [darkStores, setDarkStores] = useState<DarkStore[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [recentSearches, setRecentSearches] = useState<string[]>(
     trendingSearches.slice(0, 4),
@@ -114,6 +116,7 @@ export function useCatalogState(
       banners?: PromoBanner[];
       coupons?: Coupon[];
       products?: Product[];
+      darkStores?: DarkStore[];
     }) => {
       if (next.categories && next.categories.length > 0) {
         setCategories(next.categories);
@@ -127,25 +130,12 @@ export function useCatalogState(
       if (next.products && next.products.length > 0) {
         setProducts(next.products);
       }
+      if (next.darkStores && next.darkStores.length > 0) {
+        setDarkStores(next.darkStores);
+      }
     },
     [],
   );
-
-  const upsertCatalogProduct = useCallback((product: Product) => {
-    setProducts(prev => {
-      const idx = prev.findIndex(p => p.id === product.id);
-      if (idx === -1) {
-        return [product, ...prev];
-      }
-      const next = [...prev];
-      next[idx] = product;
-      return next;
-    });
-  }, []);
-
-  const removeCatalogProduct = useCallback((productId: string) => {
-    setProducts(prev => prev.filter(p => p.id !== productId));
-  }, []);
 
   return {
     categories,
@@ -153,6 +143,7 @@ export function useCatalogState(
     bundles: initialCatalog.bundles,
     coupons,
     products,
+    darkStores,
     productById,
     searchQuery,
     setSearchQuery,
@@ -171,7 +162,5 @@ export function useCatalogState(
     deductStock,
     restoreStock,
     replaceCatalogFromApi,
-    upsertCatalogProduct,
-    removeCatalogProduct,
   };
 }

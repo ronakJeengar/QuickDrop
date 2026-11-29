@@ -300,6 +300,7 @@ export class CartRepositoryImpl implements CartRepository {
       products,
       appliedCouponCode,
       tip,
+      surgeFee = 0,
       isPassMember,
       noCarryBag = false,
       redeemCoins = false,
@@ -352,12 +353,14 @@ export class CartRepositoryImpl implements CartRepository {
       FREE_GIFT_TIERS.find(t => itemTotal < t.threshold) ?? null;
 
     const effectiveTip = itemCount > 0 ? tip : 0;
+    const effectiveSurge = itemCount > 0 ? Math.max(0, surgeFee) : 0;
     const grandTotal = Math.max(
       0,
       itemTotal +
         handlingFee +
         bagFee +
         deliveryFee +
+        effectiveSurge +
         effectiveTip -
         couponDiscount -
         coinsDiscount,
@@ -375,6 +378,7 @@ export class CartRepositoryImpl implements CartRepository {
       handlingFee,
       bagFee,
       deliveryFee,
+      surgeFee: effectiveSurge,
       freeDeliveryRemaining,
       couponDiscount,
       coinsDiscount,

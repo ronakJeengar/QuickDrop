@@ -452,5 +452,8 @@ test('CMS Dark Stores and Consumer Cart Sync endpoints work cleanly', async () =
       }),
     });
     assert.equal(cartRes.status, 200);
+
+    const subListRes = await fetch(`${baseUrl}/api/v1/account/subscriptions?userId=usr-rohan`);
+    assert.equal(subListRes.status, 200);
   });
 });

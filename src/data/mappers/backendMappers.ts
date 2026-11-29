@@ -3,6 +3,8 @@ import {
   Address,
   Category,
   Coupon,
+  DarkStore,
+  DeliverySubscription,
   Order,
   OrderStage,
   PaymentMethodId,
@@ -10,6 +12,7 @@ import {
   ProductShelfTag,
   PromoBanner,
   ShoppingList,
+  SubscriptionFrequency,
   SupportTicket,
   WalletTransaction,
 } from '../../domain/entities/commerce';
@@ -260,6 +263,44 @@ export function mapBackendShoppingListToMobile(
     emoji: dto.emoji || '📝',
     subtitle: dto.subtitle,
     items: Array.isArray(dto.items) ? dto.items : [],
+  };
+}
+
+export function mapBackendDarkStoreToMobile(dto: BackendDarkStoreDto): DarkStore {
+  return {
+    id: dto.id,
+    name: dto.name,
+    city: dto.city,
+    pincode: dto.pincode,
+    etaMins: dto.etaMins,
+    isOpen: dto.isOpen,
+    surgeFee: dto.surgeFee,
+    surgeReason: dto.surgeReason ?? undefined,
+  };
+}
+
+export interface BackendSubscriptionDto {
+  id: string;
+  userId: string;
+  productId: string;
+  variantId: string;
+  frequency: SubscriptionFrequency;
+  slotLabel: string;
+  paused: boolean;
+  nextDelivery: string;
+}
+
+export function mapBackendSubscriptionToMobile(
+  dto: BackendSubscriptionDto,
+): DeliverySubscription {
+  return {
+    id: dto.id,
+    productId: dto.productId,
+    variantId: dto.variantId,
+    frequency: dto.frequency,
+    slotLabel: dto.slotLabel,
+    paused: dto.paused,
+    nextDelivery: dto.nextDelivery,
   };
 }
 
