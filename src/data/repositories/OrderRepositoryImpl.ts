@@ -1,4 +1,5 @@
-import { AsyncResult, okResult } from '../../core/types/Result';
+import { NetworkError } from '../../core/errors/AppError';
+import { AsyncResult, errResult, okResult } from '../../core/types/Result';
 import {
   DeliverySlotOption,
   Order,
@@ -54,24 +55,49 @@ export const DOMAIN_ORDER_STAGE_TELEMETRY: Record<
 export class OrderRepositoryImpl implements OrderRepository {
   constructor(private readonly remoteDataSource: OrderRemoteDataSource) {}
 
-  async listOrders(): AsyncResult<Order[]> {
-    const raw = await this.remoteDataSource.fetchOrders();
-    return okResult(raw.map(OrderMapper.toOrderEntity));
-  }
-
-  getInitialOrders(): Order[] {
-    return this.remoteDataSource
-      .getSeedOrders()
-      .map(OrderMapper.toOrderEntity);
+  async listOrders(filters?: {
+    phone?: string;
+    userId?: string;
+  }): AsyncResult<Order[]> {
+    try {
+      const raw = await this.remoteDataSource.fetchOrders(filters);
+      return okResult(raw.map(OrderMapper.toOrderEntity), 'backend_api');
+    } catch (err) {
+      return errResult(
+        new NetworkError(
+          err instanceof Error ? err.message : 'Failed to fetch orders',
+        ),
+        'backend_api',
+      );
+    }
   }
 
   async getPaymentOptions(): AsyncResult<PaymentOption[]> {
-    const options = await this.remoteDataSource.fetchPaymentOptions();
-    return okResult(options);
+    try {
+      const options = await this.remoteDataSource.fetchPaymentOptions();
+      return okResult(options, 'backend_api');
+    } catch (err) {
+      return errResult(
+        new NetworkError(
+          err instanceof Error ? err.message : 'Failed to fetch payment options',
+        ),
+        'backend_api',
+      );
+    }
   }
 
-  getDeliverySlots(): DeliverySlotOption[] {
-    return this.remoteDataSource.getSeedDeliverySlots();
+  async getDeliverySlots(): AsyncResult<DeliverySlotOption[]> {
+    try {
+      const slots = await this.remoteDataSource.fetchDeliverySlots();
+      return okResult(slots, 'backend_api');
+    } catch (err) {
+      return errResult(
+        new NetworkError(
+          err instanceof Error ? err.message : 'Failed to fetch delivery slots',
+        ),
+        'backend_api',
+      );
+    }
   }
 
   buildOrderFromCart(params: BuildOrderParams): Order {

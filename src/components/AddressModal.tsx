@@ -9,7 +9,6 @@ import {
   View,
 } from 'react-native';
 import { QuickDropIcon } from './svg/QuickDropIcons';
-import { LAUNCH_HUBS } from '../data/mockCatalog';
 import { useAppStore } from '../store/AppStore';
 import { ThemePalette, useResponsive } from '../theme';
 import { AddressLabel } from '../types/commerce';
@@ -30,13 +29,15 @@ export function AddressModal({ theme }: AddressModalProps) {
     selectAddress,
     addAddress,
     deleteAddress,
+    storefrontConfig,
   } = useAppStore();
+  const launchHubs = storefrontConfig.launchHubs;
 
   const [showForm, setShowForm] = useState(false);
   const [label, setLabel] = useState<AddressLabel>('Home');
   const [flatDetails, setFlatDetails] = useState('');
   const [landmark, setLandmark] = useState('');
-  const [area, setArea] = useState(LAUNCH_HUBS[0]);
+  const [area, setArea] = useState(launchHubs[0] ?? '');
   const [error, setError] = useState('');
 
   const handleSave = () => {
@@ -106,7 +107,7 @@ export function AddressModal({ theme }: AddressModalProps) {
             {!showForm ? (
               <>
                 {addresses.map(addr => {
-                  const isActive = addr.id === selectedAddress.id;
+                  const isActive = addr.id === selectedAddress?.id;
                   return (
                     <Pressable
                       key={addr.id}
@@ -353,7 +354,7 @@ export function AddressModal({ theme }: AddressModalProps) {
                   horizontal
                   showsHorizontalScrollIndicator={false}
                   contentContainerStyle={styles.hubsRow}>
-                  {LAUNCH_HUBS.map(hub => {
+                  {launchHubs.map(hub => {
                     const selected = area.trim() === hub;
                     return (
                       <Pressable

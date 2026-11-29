@@ -275,3 +275,26 @@ CREATE TABLE IF NOT EXISTS cms_collections (
 
 CREATE INDEX IF NOT EXISTS idx_leads_stage ON sales_leads (stage, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_collections_sort ON cms_collections (sort_order ASC);
+
+-- CMS Smart Combo Bundles
+CREATE TABLE IF NOT EXISTS cms_combos (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  subtitle TEXT NOT NULL DEFAULT '',
+  emoji TEXT NOT NULL DEFAULT '🥪',
+  combo_savings_label TEXT NOT NULL DEFAULT 'SAVE',
+  tint_bg TEXT NOT NULL DEFAULT '#FFF7ED',
+  items JSONB NOT NULL DEFAULT '[]'::jsonb,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Storefront Configuration Key/Value Store
+CREATE TABLE IF NOT EXISTS app_storefront_config (
+  key TEXT PRIMARY KEY,
+  value JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_combos_sort ON cms_combos (sort_order ASC);

@@ -63,8 +63,14 @@ export function useAuthController(params: {
             ...prev,
             fullName: res.user.fullName || prev.fullName,
             email: res.user.email || prev.email,
-            walletBalance: res.user.walletBalance ?? prev.walletBalance,
-            loyaltyCoins: res.user.loyaltyCoins ?? prev.loyaltyCoins,
+            walletBalance: Math.max(
+              prev.walletBalance,
+              res.user.walletBalance ?? 0,
+            ),
+            loyaltyCoins: Math.max(
+              prev.loyaltyCoins,
+              res.user.loyaltyCoins ?? 0,
+            ),
             isPassMember:
               typeof res.user.isPassMember === 'boolean'
                 ? res.user.isPassMember

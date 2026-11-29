@@ -15,7 +15,6 @@ import {
 } from '../core/config/apiConfig';
 import { AppContainer, createAppContainer } from '../core/di/container';
 import { appStorage } from '../core/storage/appStorage';
-import { PASS_PLAN_PRICE, TRENDING_SEARCHES } from '../data/mockCatalog';
 import { setApiAuthToken } from '../data/datasources/httpClient';
 import { HttpQuickDropApi } from '../data/datasources/HttpQuickDropApi';
 import {
@@ -23,12 +22,15 @@ import {
   mapBackendBannerToMobile,
   mapBackendCategoryToMobile,
   mapBackendCollectionToMobile,
+  mapBackendComboToMobile,
   mapBackendCouponToMobile,
   mapBackendDarkStoreToMobile,
   mapBackendOrderToMobile,
   mapBackendProductToMobile,
   mapBackendShoppingListToMobile,
+  mapBackendStorefrontConfigToMobile,
   mapBackendSubscriptionToMobile,
+  mapBackendTicketToMobile,
   mapBackendWalletTxToMobile,
 } from '../data/mappers/backendMappers';
 import {
@@ -38,19 +40,23 @@ import {
   CartItem,
   CartTotals,
   Category,
+  ComboBundle,
   Coupon,
   DailyReward,
   DarkStore,
+  DeliverySlotOption,
   DeliverySubscription,
   MainTab,
   NotificationPrefs,
   Order,
   PaymentMethodId,
+  PaymentOption,
   Product,
   PromoBanner,
   ShoppingList,
   SubscriptionFrequency,
   StoreCollection,
+  StorefrontConfig,
   SupportTicket,
   UserProfile,
   WalletTransaction,
@@ -104,11 +110,17 @@ export interface AppStoreValue {
   setSupportModalOpen: (open: boolean) => void;
   categories: Category[];
   banners: PromoBanner[];
+  bundles: ComboBundle[];
   coupons: Coupon[];
   products: Product[];
   darkStores: DarkStore[];
   collections: StoreCollection[];
+  storefrontConfig: StorefrontConfig;
+  deliverySlots: DeliverySlotOption[];
+  paymentOptions: PaymentOption[];
   activeDarkStore: DarkStore | null;
+  isCatalogLoading: boolean;
+  apiSyncError: string | null;
   apiMode: ApiDataMode;
   setApiMode: (mode: ApiDataMode) => void;
   apiBaseUrl: string;
@@ -139,7 +151,7 @@ export interface AppStoreValue {
   selectedPaymentMethod: PaymentMethodId;
   setSelectedPaymentMethod: (method: PaymentMethodId) => void;
   addresses: Address[];
-  selectedAddress: Address;
+  selectedAddress: Address | null;
   selectAddress: (id: string) => void;
   addAddress: (input: {
     label: AddressLabel;
@@ -274,24 +286,21 @@ function AppStoreInner({
     API_RUNTIME_CONFIG.baseUrl,
   );
   const [apiSyncStatus, setApiSyncStatus] = useState<ApiSyncStatus>('idle');
+  const [isCatalogLoading, setIsCatalogLoading] = useState<boolean>(true);
+  const [apiSyncError, setApiSyncError] = useState<string | null>(null);
 
   const container = useMemo(
     () => injectedContainer ?? createAppContainer(apiMode),
     [injectedContainer, apiMode],
   );
 
-  const isRemoteMode = apiMode === 'remote_http';
+  const isRemoteMode = true;
 
   const setApiMode = useCallback(
     (nextMode: ApiDataMode) => {
       configureApiRuntime({ mode: nextMode });
       setApiModeState(nextMode);
-      if (nextMode === 'static_mock') {
-        setApiSyncStatus('idle');
-        showToast('Switched to Offline Static Mock mode');
-      } else {
-        showToast('Switched to Live Backend API mode');
-      }
+      showToast('Live PostgreSQL API mode active');
     },
     [showToast],
   );
@@ -322,18 +331,21 @@ function AppStoreInner({
     }
   }, []);
 
-  const catalogState = useCatalogState(container, TRENDING_SEARCHES, showToast);
-  const navState = useNavigationState(catalogState.categories[0].id);
+  const catalogState = useCatalogState(container, showToast);
+  const navState = useNavigationState('');
 
-  // User state bridges Account & Cart state slices cleanly
+  useEffect(() => {
+    if (!navState.selectedCategoryId && catalogState.categories[0]?.id) {
+      navState.setSelectedCategoryId(catalogState.categories[0].id);
+    }
+  }, [catalogState.categories, navState]);
+
   const [user, setUser] = useState<UserProfile>(() =>
-    container.authUseCases.getInitialUser(),
+    container.authUseCases.getGuestUser(),
   );
 
-  const deliverySlots = useMemo(
-    () => container.orderUseCases.getDeliverySlots(),
-    [container],
-  );
+  const deliverySlots = catalogState.storefrontConfig.deliverySlots;
+  const paymentOptions = catalogState.storefrontConfig.paymentOptions;
 
   const [hubSurgeFee, setHubSurgeFee] = useState(0);
 
@@ -342,7 +354,9 @@ function AppStoreInner({
     products: catalogState.products,
     coupons: catalogState.coupons,
     bundles: catalogState.bundles,
-    defaultSlotId: deliverySlots[0].id,
+    pricing: catalogState.storefrontConfig.pricing,
+    freeGiftTiers: catalogState.storefrontConfig.freeGiftTiers,
+    defaultSlotId: deliverySlots[0]?.id ?? 'slot-express',
     isPassMember: user.isPassMember,
     loyaltyCoins: user.loyaltyCoins,
     surgeFee: hubSurgeFee,
@@ -352,6 +366,7 @@ function AppStoreInner({
   const accountState = useAccountState({
     container,
     products: catalogState.products,
+    dailyRewards: catalogState.storefrontConfig.dailyRewards,
     user,
     setUser,
     isRemoteMode,
@@ -368,16 +383,19 @@ function AppStoreInner({
     if (catalogState.darkStores.length === 0) {
       return null;
     }
-    const areaFirst = accountState.selectedAddress.area
+    const areaFirst = (accountState.selectedAddress?.area ?? '')
       .split(',')[0]
       .trim()
       .toLowerCase();
+    if (!areaFirst) {
+      return catalogState.darkStores[0];
+    }
     return (
       catalogState.darkStores.find(s =>
         s.name.toLowerCase().includes(areaFirst),
       ) ?? catalogState.darkStores[0]
     );
-  }, [catalogState.darkStores, accountState.selectedAddress.area]);
+  }, [catalogState.darkStores, accountState.selectedAddress]);
 
   useEffect(() => {
     const fee =
@@ -409,6 +427,7 @@ function AppStoreInner({
     isRemoteMode,
     backendUserId: authController.backendUserIdRef.current,
     products: catalogState.products,
+    deliverySlots,
     cartItems: cartState.cartItems,
     setCartItems: cartState.setCartItems,
     totals: cartState.totals,
@@ -428,9 +447,9 @@ function AppStoreInner({
     clearCart: cartState.clearCart,
     activeTrackingOrderId: navState.activeTrackingOrderId,
     onSyncTrackingOrderId: (prevId, nextId) => {
-      if (navState.activeTrackingOrderId === prevId) {
-        navState.setActiveTrackingOrderId(nextId);
-      }
+      navState.setActiveTrackingOrderId(curr =>
+        curr === prevId ? nextId : curr,
+      );
     },
     onOrderPlaced: orderId => {
       navState.setCartOpen(false);
@@ -454,6 +473,7 @@ function AppStoreInner({
     setWalletTransactions,
     setShoppingLists,
     setSubscriptions,
+    setSupportTickets,
   } = accountState;
   const { cartItems, setCartItems } = cartState;
   const currentBackendUserId = authController.backendUserIdRef.current;
@@ -462,20 +482,24 @@ function AppStoreInner({
   const syncWithBackend = useCallback(
     async (options?: { silent?: boolean }): Promise<boolean> => {
       setApiSyncStatus('syncing');
+      setApiSyncError(null);
       try {
         const [
           homeRes,
           couponsRes,
           ordersRes,
+          profileRes,
           addressesRes,
           walletTxRes,
           listsRes,
           subsRes,
           cartRes,
+          ticketsRes,
         ] = await Promise.all([
           container.api.getHomeCatalog(),
-          container.api.getCoupons(),
+          container.api.getCoupons().catch(() => []),
           container.api.listUserOrders(),
+          container.api.getAuthProfile(currentBackendUserId).catch(() => null),
           container.api.listAddresses(currentBackendUserId).catch(() => []),
           container.api
             .listWalletTransactions(currentBackendUserId)
@@ -483,6 +507,7 @@ function AppStoreInner({
           container.api.listShoppingLists(currentBackendUserId).catch(() => []),
           container.api.listSubscriptions(currentBackendUserId).catch(() => []),
           container.api.getUserCart(currentBackendUserId).catch(() => []),
+          container.api.listSupportTickets().catch(() => []),
         ]);
 
         const mappedProducts = homeRes.products.map(mapBackendProductToMobile);
@@ -490,44 +515,61 @@ function AppStoreInner({
           mapBackendCategoryToMobile,
         );
         const mappedBanners = homeRes.banners.map(mapBackendBannerToMobile);
-        const mappedCoupons = couponsRes.map(mapBackendCouponToMobile);
+        const rawCoupons =
+          homeRes.coupons && homeRes.coupons.length > 0
+            ? homeRes.coupons
+            : couponsRes;
+        const mappedCoupons = rawCoupons.map(mapBackendCouponToMobile);
         const mappedStores = (homeRes.darkStores ?? []).map(
           mapBackendDarkStoreToMobile,
         );
         const mappedCollections = (homeRes.collections ?? []).map(
           mapBackendCollectionToMobile,
         );
+        const mappedBundles = (homeRes.combos ?? []).map(
+          mapBackendComboToMobile,
+        );
+        const mappedConfig = mapBackendStorefrontConfigToMobile(
+          homeRes.storefrontConfig,
+        );
 
         replaceCatalogFromApi({
           categories: mappedCategories,
           banners: mappedBanners,
+          bundles: mappedBundles,
           coupons: mappedCoupons,
           products: mappedProducts,
           darkStores: mappedStores,
           collections: mappedCollections,
+          storefrontConfig: mappedConfig,
         });
 
+        if (profileRes) {
+          setUser(prev => ({
+            ...prev,
+            fullName: profileRes.fullName,
+            phone: profileRes.phone,
+            email: profileRes.email,
+            walletBalance: Number(profileRes.walletBalance ?? 0),
+            loyaltyCoins: Number(profileRes.loyaltyCoins ?? 0),
+            isPassMember: Boolean(profileRes.isPassMember),
+            preferredHub: profileRes.preferredHub ?? prev.preferredHub,
+            isLoggedIn: true,
+          }));
+        }
+
         const emojiMap = new Map(mappedProducts.map(p => [p.id, p.emoji]));
-        if (ordersRes.length > 0) {
-          setOrders(ordersRes.map(o => mapBackendOrderToMobile(o, emojiMap)));
-        }
-        if (addressesRes.length > 0) {
-          setAddresses(addressesRes.map(mapBackendAddressToMobile));
-        }
-        if (walletTxRes.length > 0) {
-          setWalletTransactions(walletTxRes.map(mapBackendWalletTxToMobile));
-        }
-        if (listsRes.length > 0) {
-          setShoppingLists(listsRes.map(mapBackendShoppingListToMobile));
-        }
-        if (subsRes.length > 0) {
-          setSubscriptions(subsRes.map(mapBackendSubscriptionToMobile));
-        }
+        setOrders(ordersRes.map(o => mapBackendOrderToMobile(o, emojiMap)));
+        setAddresses(addressesRes.map(mapBackendAddressToMobile));
+        setWalletTransactions(walletTxRes.map(mapBackendWalletTxToMobile));
+        setShoppingLists(listsRes.map(mapBackendShoppingListToMobile));
+        setSubscriptions(subsRes.map(mapBackendSubscriptionToMobile));
+        setSupportTickets(ticketsRes.map(mapBackendTicketToMobile));
         if (cartRes.length > 0) {
           setCartItems(cartRes);
         }
         cartHydratedRef.current = true;
-
+        setIsCatalogLoading(false);
         setApiSyncStatus('live');
         if (!options?.silent) {
           showToast(
@@ -535,10 +577,16 @@ function AppStoreInner({
           );
         }
         return true;
-      } catch {
-        setApiSyncStatus('fallback');
+      } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'Unable to connect to QuickDrop PostgreSQL API';
+        setIsCatalogLoading(false);
+        setApiSyncStatus('error');
+        setApiSyncError(message);
         if (!options?.silent) {
-          showToast('Backend offline · using local mock catalog');
+          showToast('Backend connection failed · Tap Retry to sync PostgreSQL');
         }
         return false;
       }
@@ -552,20 +600,20 @@ function AppStoreInner({
       setOrders,
       setShoppingLists,
       setSubscriptions,
+      setSupportTickets,
+      setUser,
       setWalletTransactions,
       showToast,
     ],
   );
 
   useEffect(() => {
-    if (isRemoteMode) {
-      syncWithBackend({ silent: true }).catch(() => {});
-    }
-  }, [isRemoteMode, syncWithBackend]);
+    syncWithBackend({ silent: true }).catch(() => {});
+  }, [syncWithBackend]);
 
-  // Persist mobile cart changes to PostgreSQL in remote mode
+  // Persist mobile cart changes to PostgreSQL
   useEffect(() => {
-    if (!isRemoteMode || !cartHydratedRef.current) {
+    if (!cartHydratedRef.current) {
       return;
     }
     const timer = setTimeout(() => {
@@ -576,12 +624,11 @@ function AppStoreInner({
     const maybeNodeTimer = timer as unknown as { unref?: () => void };
     maybeNodeTimer.unref?.();
     return () => clearTimeout(timer);
-  }, [isRemoteMode, currentBackendUserId, cartItems, container.api]);
+  }, [currentBackendUserId, cartItems, container.api]);
 
   // Live order tracking telemetry sync while an active order tracker is open
   useEffect(() => {
     if (
-      !isRemoteMode ||
       !activeTrackingOrder ||
       activeTrackingOrder.stage === 'delivered' ||
       activeTrackingOrder.stage === 'cancelled'
@@ -609,7 +656,7 @@ function AppStoreInner({
     const maybeNodeTimer = poll as unknown as { unref?: () => void };
     maybeNodeTimer.unref?.();
     return () => clearInterval(poll);
-  }, [isRemoteMode, activeTrackingOrder, container.api, setOrders, showToast]);
+  }, [activeTrackingOrder, container.api, setOrders, showToast]);
 
   const detailProduct = useMemo(
     () =>
@@ -634,6 +681,8 @@ function AppStoreInner({
     }
     navState.setAuthModalOpen(true);
   };
+
+  const passPlanPrice = catalogState.storefrontConfig.pricing.passPlanPrice;
 
   const value: AppStoreValue = {
     activeTab: navState.activeTab,
@@ -673,11 +722,17 @@ function AppStoreInner({
     setSupportModalOpen: navState.setSupportModalOpen,
     categories: catalogState.categories,
     banners: catalogState.banners,
+    bundles: catalogState.bundles,
     coupons: catalogState.coupons,
     products: catalogState.products,
     darkStores: catalogState.darkStores,
     collections: catalogState.collections,
+    storefrontConfig: catalogState.storefrontConfig,
+    deliverySlots,
+    paymentOptions,
     activeDarkStore,
+    isCatalogLoading,
+    apiSyncError,
     apiMode,
     setApiMode,
     apiBaseUrl,
@@ -734,7 +789,7 @@ function AppStoreInner({
     topUpWallet: accountState.topUpWallet,
     referralClaimed: accountState.referralClaimed,
     claimReferralBonus: accountState.claimReferralBonus,
-    togglePassMembership: () => accountState.togglePassMembership(PASS_PLAN_PRICE),
+    togglePassMembership: () => accountState.togglePassMembership(passPlanPrice),
     supportTickets: accountState.supportTickets,
     createSupportTicket: accountState.createSupportTicket,
     notificationPrefs: accountState.notificationPrefs,

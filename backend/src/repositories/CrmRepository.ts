@@ -708,6 +708,105 @@ export class CrmRepository {
     };
   }
 
+  async getCustomerProfile(userId: string): Promise<CustomerSummaryRecord> {
+    const res = await this.db.query<{
+      id: string;
+      full_name: string;
+      phone: string;
+      email: string;
+      wallet_balance: number;
+      loyalty_coins: number;
+      is_pass_member: boolean;
+      preferred_hub: string | null;
+      order_count: string;
+      total_spent: string;
+    }>(
+      `SELECT u.*,
+              COUNT(o.id)::text AS order_count,
+              COALESCE(SUM(CASE WHEN o.stage <> 'cancelled' THEN o.grand_total ELSE 0 END), 0)::text AS total_spent
+       FROM users u
+       LEFT JOIN orders o ON o.user_id = u.id
+       WHERE u.id = $1
+       GROUP BY u.id`,
+      [userId],
+    );
+    if (res.rows.length === 0) {
+      throw new HttpError(404, `Customer ${userId} not found`, 'NOT_FOUND');
+    }
+    const r = res.rows[0];
+    return {
+      id: r.id,
+      fullName: r.full_name,
+      phone: r.phone,
+      email: r.email,
+      walletBalance: r.wallet_balance,
+      loyaltyCoins: r.loyalty_coins,
+      isPassMember: r.is_pass_member,
+      preferredHub: r.preferred_hub,
+      orderCount: Number(r.order_count),
+      totalSpent: Number(r.total_spent),
+    };
+  }
+
+  async claimDailyReward(
+    userId: string,
+    reward: { id: string; title: string; type: 'cash' | 'coins'; amount: number },
+  ): Promise<{ walletBalance: number; loyaltyCoins: number; transaction?: WalletTransactionRecord }> {
+    return this.db.withTransaction(async client => {
+      const cashDelta = reward.type === 'cash' ? reward.amount : 0;
+      const coinDelta = reward.type === 'coins' ? reward.amount : 0;
+      const userRes = await client.query<{ wallet_balance: number; loyalty_coins: number }>(
+        `UPDATE users
+         SET wallet_balance = wallet_balance + $1,
+             loyalty_coins = loyalty_coins + $2
+         WHERE id = $3
+         RETURNING wallet_balance, loyalty_coins`,
+        [cashDelta, coinDelta, userId],
+      );
+      if (userRes.rows.length === 0) {
+        throw new HttpError(404, `Customer ${userId} not found`, 'NOT_FOUND');
+      }
+      let transaction: WalletTransactionRecord | undefined;
+      if (cashDelta > 0) {
+        const txRes = await client.query<{
+          id: string;
+          user_id: string;
+          title: string;
+          subtitle: string;
+          amount: number;
+          tx_type: 'credit' | 'debit';
+          created_at: Date | string;
+        }>(
+          `INSERT INTO wallet_transactions (id, user_id, title, subtitle, amount, tx_type)
+           VALUES ($1,$2,$3,$4,$5,'credit') RETURNING *`,
+          [
+            `wtx-rew-${Date.now()}`,
+            userId,
+            `Daily Drop: ${reward.title}`,
+            'Mystery box reward credited',
+            cashDelta,
+          ],
+        );
+        const r = txRes.rows[0];
+        transaction = {
+          id: r.id,
+          userId: r.user_id,
+          title: r.title,
+          subtitle: r.subtitle,
+          amount: r.amount,
+          type: r.tx_type,
+          createdAt:
+            r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at),
+        };
+      }
+      return {
+        walletBalance: userRes.rows[0].wallet_balance,
+        loyaltyCoins: userRes.rows[0].loyalty_coins,
+        transaction,
+      };
+    });
+  }
+
   async updateCustomerProfile(
     userId: string,
     patch: {

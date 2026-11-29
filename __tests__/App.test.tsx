@@ -6,6 +6,7 @@ import React from 'react';
 import { Text } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import App from '../App';
+import { createMockFetch } from './helpers/mockApiFetch';
 
 jest.mock('react-native-safe-area-context', () => {
   const actual = jest.requireActual('react-native-safe-area-context');
@@ -30,13 +31,30 @@ function collectText(node: ReactTestRenderer.ReactTestInstance): string {
     .trim();
 }
 
-describe('QuickDrop Quick-Commerce App', () => {
-  test('renders splash overlay, home hero, flash deals, reorder card, and bottom tabs', async () => {
-    let renderer!: ReactTestRenderer.ReactTestRenderer;
+async function mountApp(): Promise<ReactTestRenderer.ReactTestRenderer> {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(<App />);
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+  return renderer;
+}
 
-    await ReactTestRenderer.act(() => {
-      renderer = ReactTestRenderer.create(<App />);
-    });
+describe('QuickDrop Quick-Commerce App', () => {
+  const originalFetch = globalThis.fetch;
+
+  beforeEach(() => {
+    globalThis.fetch = createMockFetch();
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  test('renders splash overlay, home hero, flash deals, reorder card, and bottom tabs', async () => {
+    const renderer = await mountApp();
 
     const root = renderer.root;
     expect(root.findByProps({ testID: 'splash-overlay' })).toBeTruthy();
@@ -69,11 +87,7 @@ describe('QuickDrop Quick-Commerce App', () => {
   });
 
   test('supports variant selection, sub-category filters, eco-bag toggle, coupon, checkout, and 5-star rating', async () => {
-    let renderer!: ReactTestRenderer.ReactTestRenderer;
-
-    await ReactTestRenderer.act(() => {
-      renderer = ReactTestRenderer.create(<App />);
-    });
+    const renderer = await mountApp();
 
     const root = renderer.root;
 
@@ -198,11 +212,7 @@ describe('QuickDrop Quick-Commerce App', () => {
   });
 
   test('supports live search, saved favorites, address switching, and 1-tap reorder', async () => {
-    let renderer!: ReactTestRenderer.ReactTestRenderer;
-
-    await ReactTestRenderer.act(() => {
-      renderer = ReactTestRenderer.create(<App />);
-    });
+    const renderer = await mountApp();
 
     const root = renderer.root;
 
@@ -240,7 +250,7 @@ describe('QuickDrop Quick-Commerce App', () => {
     });
     expect(
       collectText(root.findByProps({ testID: 'search-screen' })),
-    ).toContain('Hass Imported Avocado');
+    ).toContain('Hass Avocado');
 
     await ReactTestRenderer.act(() => {
       root.findByProps({ testID: 'search-back-btn' }).props.onPress();
@@ -271,11 +281,7 @@ describe('QuickDrop Quick-Commerce App', () => {
   });
 
   test('supports wallet top-up, referral bonus, pass toggle, support tickets, sorting, slots, and order cancellation refund', async () => {
-    let renderer!: ReactTestRenderer.ReactTestRenderer;
-
-    await ReactTestRenderer.act(() => {
-      renderer = ReactTestRenderer.create(<App />);
-    });
+    const renderer = await mountApp();
 
     const root = renderer.root;
 
@@ -350,11 +356,7 @@ describe('QuickDrop Quick-Commerce App', () => {
   });
 
   test('supports 1-tap combo bundles, Notify Me alerts, free gift tiers, QuickCoins redemption, gift messages, and tax invoice', async () => {
-    let renderer!: ReactTestRenderer.ReactTestRenderer;
-
-    await ReactTestRenderer.act(() => {
-      renderer = ReactTestRenderer.create(<App />);
-    });
+    const renderer = await mountApp();
 
     const root = renderer.root;
 
@@ -425,11 +427,7 @@ describe('QuickDrop Quick-Commerce App', () => {
   });
 
   test('supports daily mystery rewards, quick picks, smart shopping lists, save-for-later, and daily subscriptions', async () => {
-    let renderer!: ReactTestRenderer.ReactTestRenderer;
-
-    await ReactTestRenderer.act(() => {
-      renderer = ReactTestRenderer.create(<App />);
-    });
+    const renderer = await mountApp();
 
     const root = renderer.root;
 
@@ -513,11 +511,7 @@ describe('QuickDrop Quick-Commerce App', () => {
   });
 
   test('supports pre-add quantity selection in ProductDetailModal and enforces stock caps', async () => {
-    let renderer!: ReactTestRenderer.ReactTestRenderer;
-
-    await ReactTestRenderer.act(() => {
-      renderer = ReactTestRenderer.create(<App />);
-    });
+    const renderer = await mountApp();
 
     const root = renderer.root;
 
@@ -595,11 +589,7 @@ describe('QuickDrop Quick-Commerce App', () => {
   });
 
   test('supports expanded categories, protein combo, 1-tap best coupon, search category jump, and order filters', async () => {
-    let renderer!: ReactTestRenderer.ReactTestRenderer;
-
-    await ReactTestRenderer.act(() => {
-      renderer = ReactTestRenderer.create(<App />);
-    });
+    const renderer = await mountApp();
 
     const root = renderer.root;
 
@@ -674,11 +664,7 @@ describe('QuickDrop Quick-Commerce App', () => {
   });
 
   test('enforces live inventory deduction & restoration, coupon min-order guard, address deletion, and recent search clear', async () => {
-    let renderer!: ReactTestRenderer.ReactTestRenderer;
-
-    await ReactTestRenderer.act(() => {
-      renderer = ReactTestRenderer.create(<App />);
-    });
+    const renderer = await mountApp();
 
     const root = renderer.root;
 
@@ -776,11 +762,7 @@ describe('QuickDrop Quick-Commerce App', () => {
   });
 
   test('supports Edit Profile only for logged-in user, Sign Out -> Home, Sign Up with referral bonus, and Login flows', async () => {
-    let renderer!: ReactTestRenderer.ReactTestRenderer;
-
-    await ReactTestRenderer.act(() => {
-      renderer = ReactTestRenderer.create(<App />);
-    });
+    const renderer = await mountApp();
 
     const root = renderer.root;
 

@@ -34,6 +34,7 @@ export const CatalogMapper = {
       name: model.name,
       brand: model.brand,
       emoji: model.emoji,
+      imageUrl: model.imageUrl,
       badgeText: model.badgeText,
       deliveryMins: model.deliveryMins,
       isVeg: model.isVeg,

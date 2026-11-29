@@ -9,7 +9,6 @@ import {
   View,
 } from 'react-native';
 import { QuickDropIcon } from './svg/QuickDropIcons';
-import { FAQ_ITEMS, SUPPORT_ISSUES } from '../data/mockCatalog';
 import { useAppStore } from '../store/AppStore';
 import { ThemePalette, useResponsive } from '../theme';
 
@@ -25,18 +24,23 @@ export function SupportModal({ theme }: SupportModalProps) {
     orders,
     supportTickets,
     createSupportTicket,
+    storefrontConfig,
   } = useAppStore();
+  const supportIssues = storefrontConfig.supportIssues;
+  const faqItems = storefrontConfig.faqItems;
 
   const [selectedOrderNo, setSelectedOrderNo] = useState<string>(
     orders[0]?.orderNumber ?? 'General',
   );
-  const [selectedIssue, setSelectedIssue] = useState<string>(SUPPORT_ISSUES[0]);
+  const [selectedIssue, setSelectedIssue] = useState<string>(
+    supportIssues[0] ?? 'Missing or wrong item',
+  );
   const [note, setNote] = useState<string>('');
 
   const handleSubmit = () => {
     createSupportTicket({
       orderNumber: selectedOrderNo || orders[0]?.orderNumber || 'General',
-      issueType: selectedIssue,
+      issueType: selectedIssue || supportIssues[0] || 'General inquiry',
       message: note,
     });
     setNote('');
@@ -134,7 +138,7 @@ export function SupportModal({ theme }: SupportModalProps) {
               2. What can we help with?
             </Text>
             <View style={styles.issuesWrap}>
-              {SUPPORT_ISSUES.map(issue => {
+              {supportIssues.map(issue => {
                 const active = selectedIssue === issue;
                 return (
                   <Pressable
@@ -259,7 +263,7 @@ export function SupportModal({ theme }: SupportModalProps) {
                 styles.faqBox,
                 { borderColor: theme.divider, backgroundColor: theme.screenBg },
               ]}>
-              {FAQ_ITEMS.map((faq, idx) => (
+              {faqItems.map((faq, idx) => (
                 <View key={faq.q}>
                   {idx > 0 ? (
                     <View

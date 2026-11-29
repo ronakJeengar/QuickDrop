@@ -15,7 +15,6 @@ import {
   CategorySvgIcon,
   EmptyStateSvg,
 } from '../components/svg/QuickDropIllustrations';
-import { TRENDING_SEARCHES } from '../data/mockCatalog';
 import { catalogService } from '../services/quickDropApi';
 import { useAppStore } from '../store/AppStore';
 import { ThemePalette, useResponsive } from '../theme';
@@ -48,18 +47,21 @@ export function SearchScreen({
     recentSearches,
     addRecentSearch,
     clearRecentSearches,
+    products,
     categories,
     openCategory,
     vegOnly,
+    storefrontConfig,
   } = useAppStore();
+  const trendingSearches = storefrontConfig.trendingSearches;
 
   const [sortBy, setSortBy] = useState<SortOption>('relevance');
 
   const results = useMemo(() => {
-    const matched = catalogService.searchProducts(searchQuery);
+    const matched = catalogService.searchProducts(searchQuery, undefined, products);
     const vegFiltered = vegOnly ? matched.filter(p => p.isVeg) : matched;
     return catalogService.sortProducts(vegFiltered, sortBy);
-  }, [searchQuery, vegOnly, sortBy]);
+  }, [searchQuery, products, vegOnly, sortBy]);
 
   const handleSelectChip = (term: string) => {
     setSearchQuery(term);
@@ -211,7 +213,7 @@ export function SearchScreen({
                   Trending Near You
                 </Text>
                 <View style={styles.chipsWrap}>
-                  {TRENDING_SEARCHES.map(term => (
+                  {trendingSearches.map(term => (
                     <Pressable
                       key={term}
                       testID={`trending-chip-${term}`}

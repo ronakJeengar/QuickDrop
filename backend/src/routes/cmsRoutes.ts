@@ -96,6 +96,20 @@ const CollectionSchema = z.object({
   isActive: z.boolean().default(true),
 });
 
+const ComboSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(2),
+  subtitle: z.string().default(''),
+  emoji: z.string().default('🥪'),
+  comboSavingsLabel: z.string().default('SAVE'),
+  tintBg: z.string().default('#FFF7ED'),
+  items: z
+    .array(z.object({ productId: z.string().min(1), variantId: z.string().min(1) }))
+    .min(1),
+  sortOrder: z.number().int().default(0),
+  isActive: z.boolean().default(true),
+});
+
 export function createCmsRouter(cmsRepo: CmsRepository): Router {
   const router = Router();
 
@@ -282,6 +296,32 @@ export function createCmsRouter(cmsRepo: CmsRepository): Router {
     '/collections/:id',
     asyncRoute(async (req, res) => {
       await cmsRepo.deleteCollection(paramStr(req.params.id));
+      res.status(204).send();
+    }),
+  );
+
+  // CMS Combos
+  router.get(
+    '/combos',
+    asyncRoute(async (_req, res) => {
+      const data = await cmsRepo.listCombos(false);
+      res.json({ data });
+    }),
+  );
+
+  router.post(
+    '/combos',
+    asyncRoute(async (req, res) => {
+      const parsed = ComboSchema.parse(req.body);
+      const data = await cmsRepo.saveCombo(parsed);
+      res.status(201).json({ data });
+    }),
+  );
+
+  router.delete(
+    '/combos/:id',
+    asyncRoute(async (req, res) => {
+      await cmsRepo.deleteCombo(paramStr(req.params.id));
       res.status(204).send();
     }),
   );

@@ -8,12 +8,12 @@ import {
 export class AuthUseCases {
   constructor(private readonly authRepo: AuthRepository) {}
 
-  getSession() {
-    return this.authRepo.getSession();
+  getSession(userId?: string) {
+    return this.authRepo.getSession(userId);
   }
 
-  getInitialUser() {
-    return this.authRepo.getInitialUser();
+  getGuestUser() {
+    return this.authRepo.getGuestUser();
   }
 
   login(currentUser: UserProfile, input: LoginInput) {

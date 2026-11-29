@@ -20,7 +20,6 @@ import {
 } from '../components/svg/QuickDropIllustrations';
 import { APP_CONSTANTS, APP_STRINGS } from '../core/constants';
 import { formatCountdown, getInitials } from '../core/utils';
-import { COMBO_BUNDLES } from '../data/mockCatalog';
 import { useAppStore } from '../store/AppStore';
 import { ThemePalette, useResponsive } from '../theme';
 
@@ -86,10 +85,15 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
   const {
     categories,
     banners,
+    bundles,
     collections,
     products,
     orders,
     selectedAddress,
+    activeDarkStore,
+    isCatalogLoading,
+    apiSyncError,
+    syncWithBackend,
     setAddressModalOpen,
     setSearchOpen,
     openCategory,
@@ -111,6 +115,12 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
     totals,
     user,
   } = useAppStore();
+
+  const etaMins = selectedAddress?.etaMins ?? activeDarkStore?.etaMins ?? 10;
+  const areaPrefix =
+    selectedAddress?.area.split(',')[0] ||
+    activeDarkStore?.name.split(' ')[0] ||
+    'Nearby';
 
   const [quickTag, setQuickTag] = useState<
     'all' | 'under49' | 'protein' | 'chilled' | 'toprated' | 'wellness'
@@ -232,7 +242,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
                       styles.etaBadgeText,
                       { color: theme.badgeYellowText },
                     ]}>
-                    {selectedAddress.etaMins} MINS
+                    {etaMins} MINS
                   </Text>
                 </View>
               </View>
@@ -241,7 +251,9 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
                 onPress={() => setAddressModalOpen(true)}
                 style={styles.locationRow}>
                 <Text numberOfLines={1} style={styles.locationText}>
-                  {selectedAddress.label} · {selectedAddress.area}
+                  {selectedAddress
+                    ? `${selectedAddress.label} · ${selectedAddress.area}`
+                    : 'Select delivery address'}
                 </Text>
                 <QuickDropIcon
                   name="chevron-down"
@@ -378,7 +390,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
               color={theme.badgeYellowBg}
             />
             <Text numberOfLines={1} style={styles.slaHeroText}>
-              {selectedAddress.area.split(',')[0]} hub · 0.8 km
+              {areaPrefix} hub · 0.8 km
             </Text>
           </View>
         </View>
@@ -388,6 +400,34 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
       {/* Rounded White Sheet Body */}
       <View style={[styles.sheetBody, { backgroundColor: theme.screenBg }]}>
         <View style={[styles.responsiveContainer, { maxWidth: r.pageMaxWidth }]}>
+        {products.length === 0 && (isCatalogLoading || apiSyncError) ? (
+          <View
+            style={[
+              styles.apiBanner,
+              {
+                backgroundColor: apiSyncError ? theme.errorSoft : theme.accentSoft,
+                borderColor: apiSyncError ? theme.error : theme.accentBorder,
+              },
+            ]}>
+            <Text style={[styles.apiBannerTitle, { color: theme.textPrimary }]}>
+              {isCatalogLoading
+                ? 'Loading fresh groceries from PostgreSQL...'
+                : 'Could not reach QuickDrop backend'}
+            </Text>
+            {apiSyncError ? (
+              <Pressable
+                onPress={() => {
+                  syncWithBackend().catch(() => {});
+                }}
+                style={[
+                  styles.apiRetryBtn,
+                  { backgroundColor: theme.brandOrange },
+                ]}>
+                <Text style={styles.apiRetryBtnText}>Retry Sync</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
         {!user.isLoggedIn ? (
           <AuthPromptCard
             theme={theme}
@@ -653,7 +693,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
             </Text>
             <Text style={[styles.sectionSub, { color: theme.textSecondary }]}>
               Most reordered essentials around{' '}
-              {selectedAddress.area.split(',')[0]}
+              {areaPrefix}
             </Text>
           </View>
         </View>
@@ -732,7 +772,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
               Smart 1-Tap Combos
             </Text>
             <Text style={[styles.sectionSub, { color: theme.textSecondary }]}>
-              Curated kits from {selectedAddress.area.split(',')[0]} Dark Store
+              Curated kits from {areaPrefix} Dark Store
             </Text>
           </View>
         </View>
@@ -740,7 +780,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.combosRail}>
-          {COMBO_BUNDLES.map(combo => (
+          {bundles.map(combo => (
             <View
               key={combo.id}
               testID={`combo-card-${combo.id}`}
@@ -1023,7 +1063,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
               filled
             />
             <Text style={[styles.hubFooterTitle, { color: theme.textPrimary }]}>
-              {selectedAddress.area.split(',')[0]} Dark Store · Open 24×7
+              {areaPrefix} Dark Store · Open 24×7
             </Text>
           </View>
           <Text
@@ -1038,6 +1078,31 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
 }
 
 const styles = StyleSheet.create({
+  apiBanner: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 12,
+    marginBottom: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  apiBannerTitle: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    flex: 1,
+  },
+  apiRetryBtn: {
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  apiRetryBtnText: {
+    color: '#FFFFFF',
+    fontSize: 11.5,
+    fontWeight: '800',
+  },
   scrollContent: {
     paddingBottom: 28,
   },

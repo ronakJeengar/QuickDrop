@@ -3,10 +3,6 @@ import {
   AccountRemoteDataSource,
   AuthRemoteDataSource,
   CatalogRemoteDataSource,
-  DummyAccountRemoteDataSource,
-  DummyAuthRemoteDataSource,
-  DummyCatalogRemoteDataSource,
-  DummyOrderRemoteDataSource,
   HttpAccountRemoteDataSource,
   HttpAuthRemoteDataSource,
   HttpCatalogRemoteDataSource,
@@ -40,30 +36,25 @@ export interface AppContainer {
 }
 
 /**
- * Composition root wiring RemoteDataSources -> RepositoryImpls -> UseCases.
- * Uses Http*RemoteDataSource when `mode === 'remote_http'` with graceful dummy fallback.
+ * Composition root wiring live Http*RemoteDataSources -> RepositoryImpls -> UseCases.
  */
 export function createAppContainer(
-  mode: ApiDataMode = API_RUNTIME_CONFIG.mode,
+  _mode: ApiDataMode = API_RUNTIME_CONFIG.mode,
   api: HttpQuickDropApi = quickDropApi,
 ): AppContainer {
-  const isRemote = mode === 'remote_http';
-
-  const catalogDataSource: CatalogRemoteDataSource = isRemote
-    ? new HttpCatalogRemoteDataSource(api)
-    : new DummyCatalogRemoteDataSource();
-  const orderDataSource: OrderRemoteDataSource = isRemote
-    ? new HttpOrderRemoteDataSource(api)
-    : new DummyOrderRemoteDataSource();
-  const authDataSource: AuthRemoteDataSource = isRemote
-    ? new HttpAuthRemoteDataSource()
-    : new DummyAuthRemoteDataSource();
-  const accountDataSource: AccountRemoteDataSource = isRemote
-    ? new HttpAccountRemoteDataSource()
-    : new DummyAccountRemoteDataSource();
+  const catalogDataSource: CatalogRemoteDataSource =
+    new HttpCatalogRemoteDataSource(api);
+  const orderDataSource: OrderRemoteDataSource = new HttpOrderRemoteDataSource(
+    api,
+  );
+  const authDataSource: AuthRemoteDataSource = new HttpAuthRemoteDataSource(
+    api,
+  );
+  const accountDataSource: AccountRemoteDataSource =
+    new HttpAccountRemoteDataSource(api);
 
   const catalogRepo = new CatalogRepositoryImpl(catalogDataSource);
-  const cartRepo = new CartRepositoryImpl(catalogDataSource);
+  const cartRepo = new CartRepositoryImpl();
   const orderRepo = new OrderRepositoryImpl(orderDataSource);
   const authRepo = new AuthRepositoryImpl(authDataSource);
   const accountRepo = new AccountRepositoryImpl(accountDataSource);

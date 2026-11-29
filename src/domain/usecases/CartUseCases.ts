@@ -1,4 +1,4 @@
-import { CartItem, Product } from '../entities/commerce';
+import { CartItem, Coupon, Product } from '../entities/commerce';
 import {
   CartRepository,
   ComputeCartTotalsParams,
@@ -72,11 +72,11 @@ export class CartUseCases {
     return this.cartRepo.computeTotals(params);
   }
 
-  validateCoupon(code: string, itemTotal: number) {
-    return this.cartRepo.validateCoupon(code, itemTotal);
+  validateCoupon(code: string, itemTotal: number, coupons: Coupon[] = []) {
+    return this.cartRepo.validateCoupon(code, itemTotal, coupons);
   }
 
-  findBestCoupon(itemTotal: number) {
-    return this.cartRepo.findBestCoupon(itemTotal);
+  findBestCoupon(itemTotal: number, coupons: Coupon[] = []) {
+    return this.cartRepo.findBestCoupon(itemTotal, coupons);
   }
 }

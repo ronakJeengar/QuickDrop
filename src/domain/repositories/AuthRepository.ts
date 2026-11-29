@@ -18,8 +18,8 @@ export interface SignUpInput {
 }
 
 export interface AuthRepository {
-  getSession(): AsyncResult<UserProfile>;
-  getInitialUser(): UserProfile;
+  getSession(userId?: string): AsyncResult<UserProfile>;
+  getGuestUser(): UserProfile;
   login(currentUser: UserProfile, input: LoginInput): UserProfile;
   signUp(
     currentUser: UserProfile,

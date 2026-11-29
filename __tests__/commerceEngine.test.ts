@@ -1,7 +1,11 @@
-import { PRODUCTS } from '../src/data/mockCatalog';
+import { appContainer } from '../src/core/di/container';
+import {
+  mapBackendCouponToMobile,
+  mapBackendProductToMobile,
+  mapBackendStorefrontConfigToMobile,
+} from '../src/data/mappers/backendMappers';
 import {
   catalogService,
-  computeCartTotals,
   couponService,
   deductProductStock,
   findBestCoupon,
@@ -9,24 +13,36 @@ import {
   restoreProductStock,
   setCartItemQuantityWithStock,
 } from '../src/services/quickDropApi';
+import {
+  TEST_COUPONS,
+  TEST_PRODUCTS,
+  TEST_STOREFRONT_CONFIG,
+} from './helpers/mockApiFetch';
+
+const PRODUCTS = TEST_PRODUCTS.map(mapBackendProductToMobile);
+const COUPONS = TEST_COUPONS.map(mapBackendCouponToMobile);
+const CONFIG = mapBackendStorefrontConfigToMobile(TEST_STOREFRONT_CONFIG);
 
 describe('QuickDrop Pure Commerce Engine', () => {
-  test('computeCartTotals calculates fees, pass waiver, coins, and 3-tier gifts', () => {
+  test('computeCartTotals calculates fees, pass waiver, coins, and 3-tier gifts from API config', () => {
     const items = [
       { productId: 'prod-peanut-butter', variantId: 'v-pb-1kg', quantity: 1 }, // ₹349
       { productId: 'prod-vitc-fizz', variantId: 'v-vitc-20', quantity: 1 }, // ₹249 -> total ₹598
     ];
 
-    const totals = computeCartTotals(
-      items,
-      PRODUCTS,
-      'PROTEIN15',
-      20,
-      true,
-      true,
-      true,
-      45,
-    );
+    const totals = appContainer.cartUseCases.calculateTotals({
+      cartItems: items,
+      products: PRODUCTS,
+      appliedCouponCode: 'PROTEIN15',
+      tip: 20,
+      isPassMember: true,
+      noCarryBag: true,
+      redeemCoins: true,
+      availableCoins: 45,
+      coupons: COUPONS,
+      pricing: CONFIG.pricing,
+      freeGiftTiers: CONFIG.freeGiftTiers,
+    });
 
     expect(totals.itemCount).toBe(2);
     expect(totals.itemTotal).toBe(598);
@@ -40,22 +56,32 @@ describe('QuickDrop Pure Commerce Engine', () => {
   });
 
   test('findBestCoupon picks highest eligible discount', () => {
-    expect(findBestCoupon(100)).toBeNull();
-    expect(findBestCoupon(200)?.coupon.code).toBe('FIRSTDROP'); // 20% = ₹40 > WEEKEND20 ₹30
-    expect(findBestCoupon(500)?.coupon.code).toBe('FIRSTDROP'); // 20% capped at ₹80 > PROTEIN15 ₹75
-    expect(findBestCoupon(600)?.coupon.code).toBe('PROTEIN15'); // 15% = ₹90 > FIRSTDROP ₹80
+    expect(findBestCoupon(100, COUPONS)).toBeNull();
+    expect(findBestCoupon(200, COUPONS)?.coupon.code).toBe('FIRSTDROP');
+    expect(findBestCoupon(500, COUPONS)?.coupon.code).toBe('FIRSTDROP');
+    expect(findBestCoupon(600, COUPONS)?.coupon.code).toBe('PROTEIN15');
   });
 
   test('couponService validates minOrder and invalid codes', () => {
-    expect(couponService.validateCoupon('BADCODE', 500).valid).toBe(false);
-    const minCheck = couponService.validateCoupon('QUICK50', 200);
+    expect(couponService.validateCoupon('BADCODE', 500, COUPONS).valid).toBe(
+      false,
+    );
+    const minCheck = couponService.validateCoupon('QUICK50', 200, COUPONS);
     expect(minCheck.valid).toBe(false);
     expect(minCheck.message).toContain('₹99 more');
-    expect(couponService.validateCoupon('quick50', 300).valid).toBe(true);
+    expect(couponService.validateCoupon('quick50', 300, COUPONS).valid).toBe(
+      true,
+    );
   });
 
   test('mergeCartItemWithStock and setCartItemQuantityWithStock enforce stockLeft', () => {
-    const first = mergeCartItemWithStock([], PRODUCTS, 'prod-avocado', 'v-avo-1', 5);
+    const first = mergeCartItemWithStock(
+      [],
+      PRODUCTS,
+      'prod-avocado',
+      'v-avo-1',
+      5,
+    );
     expect(first.addedQty).toBe(3); // stockLeft: 3
     expect(first.nextItems[0].quantity).toBe(3);
 
@@ -100,7 +126,7 @@ describe('QuickDrop Pure Commerce Engine', () => {
   });
 
   test('catalogService searches and sorts products', () => {
-    const matches = catalogService.searchProducts('peanut');
+    const matches = catalogService.searchProducts('peanut', undefined, PRODUCTS);
     expect(matches.some(p => p.id === 'prod-peanut-butter')).toBe(true);
 
     const asc = catalogService.sortProducts(PRODUCTS, 'price_asc');

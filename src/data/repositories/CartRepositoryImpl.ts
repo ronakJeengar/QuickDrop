@@ -1,3 +1,4 @@
+import { APP_CONSTANTS } from '../../core/constants/appConstants';
 import {
   CartItem,
   CartTotals,
@@ -10,22 +11,10 @@ import {
   CouponValidationOutcome,
   StockMergeOutcome,
 } from '../../domain/repositories/CartRepository';
-import { CatalogRemoteDataSource } from '../datasources/RemoteDataSources';
-import {
-  BASE_DELIVERY_FEE,
-  FREE_DELIVERY_THRESHOLD,
-  FREE_GIFT_TIERS,
-  HANDLING_FEE,
-} from '../mockCatalog';
 
-export const CART_CARRY_BAG_FEE = 5;
+export const CART_CARRY_BAG_FEE = APP_CONSTANTS.CARRY_BAG_FEE;
 
 export class CartRepositoryImpl implements CartRepository {
-  constructor(private readonly catalogDataSource: CatalogRemoteDataSource) {}
-
-  private getCoupons(): Coupon[] {
-    return this.catalogDataSource.getSeedCoupons();
-  }
 
   mergeItemWithStock(
     items: CartItem[],
@@ -261,7 +250,7 @@ export class CartRepositoryImpl implements CartRepository {
 
   findBestCoupon(
     itemTotal: number,
-    coupons: Coupon[] = this.getCoupons(),
+    coupons: Coupon[] = [],
   ): { coupon: Coupon; saving: number } | null {
     let best: { coupon: Coupon; saving: number } | null = null;
     for (const coupon of coupons) {
@@ -273,16 +262,20 @@ export class CartRepositoryImpl implements CartRepository {
     return best;
   }
 
-  validateCoupon(code: string, itemTotal: number): CouponValidationOutcome {
+  validateCoupon(
+    code: string,
+    itemTotal: number,
+    coupons: Coupon[] = [],
+  ): CouponValidationOutcome {
     const normalized = code.trim().toUpperCase();
     if (!normalized) {
       return { valid: false, message: 'Enter a promo code' };
     }
-    const found = this.getCoupons().find(c => c.code === normalized);
+    const found = coupons.find(c => c.code === normalized);
     if (!found) {
       return {
         valid: false,
-        message: 'Invalid code. Try QUICK50, FIRSTDROP or WEEKEND20',
+        message: 'Invalid or expired promo code.',
       };
     }
     if (itemTotal < found.minOrder) {
@@ -305,7 +298,21 @@ export class CartRepositoryImpl implements CartRepository {
       noCarryBag = false,
       redeemCoins = false,
       availableCoins = 0,
+      coupons = [],
+      pricing,
+      freeGiftTiers = [],
     } = params;
+
+    const handlingRate = pricing?.handlingFee ?? APP_CONSTANTS.HANDLING_FEE;
+    const bagRate = pricing?.carryBagFee ?? CART_CARRY_BAG_FEE;
+    const baseDeliveryFee =
+      pricing?.baseDeliveryFee ?? APP_CONSTANTS.BASE_DELIVERY_FEE;
+    const regularFreeThreshold =
+      pricing?.freeDeliveryThreshold ??
+      APP_CONSTANTS.FREE_DELIVERY_THRESHOLD_REGULAR;
+    const passFreeThreshold =
+      pricing?.passFreeDeliveryThreshold ??
+      APP_CONSTANTS.FREE_DELIVERY_THRESHOLD_PASS;
 
     const productById = new Map(products.map(p => [p.id, p]));
     let itemCount = 0;
@@ -324,15 +331,17 @@ export class CartRepositoryImpl implements CartRepository {
     }
 
     const productSavings = Math.max(0, mrpTotal - itemTotal);
-    const handlingFee = itemCount > 0 ? HANDLING_FEE : 0;
-    const bagFee = itemCount > 0 && !noCarryBag ? CART_CARRY_BAG_FEE : 0;
-    const freeThreshold = isPassMember ? 99 : FREE_DELIVERY_THRESHOLD;
+    const handlingFee = itemCount > 0 ? handlingRate : 0;
+    const bagFee = itemCount > 0 && !noCarryBag ? bagRate : 0;
+    const freeThreshold = isPassMember
+      ? passFreeThreshold
+      : regularFreeThreshold;
     const freeDeliveryRemaining = Math.max(0, freeThreshold - itemTotal);
     const deliveryFee =
-      itemCount === 0 || itemTotal >= freeThreshold ? 0 : BASE_DELIVERY_FEE;
+      itemCount === 0 || itemTotal >= freeThreshold ? 0 : baseDeliveryFee;
 
     const coupon = appliedCouponCode
-      ? this.getCoupons().find(
+      ? coupons.find(
           c => c.code.toUpperCase() === appliedCouponCode.trim().toUpperCase(),
         )
       : undefined;
@@ -340,17 +349,17 @@ export class CartRepositoryImpl implements CartRepository {
 
     const maxCoinDiscount = Math.min(
       availableCoins,
-      30,
-      Math.floor(itemTotal * 0.2),
+      APP_CONSTANTS.MAX_COINS_DISCOUNT_PER_ORDER,
+      Math.floor(itemTotal * APP_CONSTANTS.COINS_MAX_PERCENT_OF_TOTAL),
     );
     const coinsDiscount =
       redeemCoins && itemCount > 0 ? Math.max(0, maxCoinDiscount) : 0;
 
-    const unlockedTiers = FREE_GIFT_TIERS.filter(t => itemTotal >= t.threshold);
+    const unlockedTiers = freeGiftTiers.filter(t => itemTotal >= t.threshold);
     const unlockedGift =
       unlockedTiers.length > 0 ? unlockedTiers[unlockedTiers.length - 1] : null;
     const nextGiftTier =
-      FREE_GIFT_TIERS.find(t => itemTotal < t.threshold) ?? null;
+      freeGiftTiers.find(t => itemTotal < t.threshold) ?? null;
 
     const effectiveTip = itemCount > 0 ? tip : 0;
     const effectiveSurge = itemCount > 0 ? Math.max(0, surgeFee) : 0;
@@ -366,7 +375,7 @@ export class CartRepositoryImpl implements CartRepository {
         coinsDiscount,
     );
     const deliveryWaivedSaving =
-      itemCount > 0 && deliveryFee === 0 ? BASE_DELIVERY_FEE : 0;
+      itemCount > 0 && deliveryFee === 0 ? baseDeliveryFee : 0;
     const coinsEarned =
       itemCount > 0 ? Math.max(2, Math.floor(itemTotal / 25)) : 0;
 

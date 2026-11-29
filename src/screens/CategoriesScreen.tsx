@@ -56,22 +56,26 @@ export function CategoriesScreen({ theme, topInset }: CategoriesScreenProps) {
   const [sortBy, setSortBy] = useState<SortOption>('relevance');
 
   const activeCategory =
-    categories.find(c => c.id === selectedCategoryId) ?? categories[0];
+    categories.find(c => c.id === selectedCategoryId) ?? categories[0] ?? null;
+  const activeCategoryId = activeCategory?.id ?? '';
 
   useEffect(() => {
     setSelectedSubCat('All');
     setFilter('all');
     setSortBy('relevance');
-  }, [activeCategory.id]);
+  }, [activeCategoryId]);
 
   const subCatOptions = useMemo(
-    () => ['All', ...activeCategory.subCategories],
-    [activeCategory.subCategories],
+    () => ['All', ...(activeCategory?.subCategories ?? [])],
+    [activeCategory],
   );
 
   const filteredProducts = useMemo(() => {
+    if (!activeCategoryId) {
+      return [];
+    }
     const matched = products.filter(p => {
-      if (p.categoryId !== activeCategory.id) {
+      if (p.categoryId !== activeCategoryId) {
         return false;
       }
       if (selectedSubCat !== 'All' && p.subCategory !== selectedSubCat) {
@@ -81,6 +85,9 @@ export function CategoriesScreen({ theme, topInset }: CategoriesScreenProps) {
         return false;
       }
       const primary = p.variants[0];
+      if (!primary) {
+        return false;
+      }
       if (filter === 'under99') {
         return primary.price <= 99;
       }
@@ -96,7 +103,7 @@ export function CategoriesScreen({ theme, topInset }: CategoriesScreenProps) {
       return true;
     });
     return catalogService.sortProducts(matched, sortBy);
-  }, [products, activeCategory.id, selectedSubCat, vegOnly, filter, sortBy]);
+  }, [products, activeCategoryId, selectedSubCat, vegOnly, filter, sortBy]);
 
   return (
     <View
@@ -120,10 +127,10 @@ export function CategoriesScreen({ theme, topInset }: CategoriesScreenProps) {
           ]}>
           <View style={styles.headerMeta}>
             <Text numberOfLines={1} style={[styles.headerTitle, { fontSize: r.fs(19) }]}>
-              {activeCategory.name}
+              {activeCategory?.name ?? 'Categories'}
             </Text>
             <Text numberOfLines={1} style={styles.headerSub}>
-              {activeCategory.tagline}
+              {activeCategory?.tagline ?? 'Loading categories from PostgreSQL...'}
             </Text>
           </View>
           <View style={styles.headerActions}>
@@ -178,7 +185,7 @@ export function CategoriesScreen({ theme, topInset }: CategoriesScreenProps) {
             },
           ]}>
           {categories.map(cat => {
-            const active = cat.id === activeCategory.id;
+            const active = cat.id === activeCategoryId;
             return (
               <Pressable
                 key={cat.id}
@@ -231,16 +238,16 @@ export function CategoriesScreen({ theme, topInset }: CategoriesScreenProps) {
             style={[
               styles.paneSummaryBar,
               {
-                backgroundColor: activeCategory.tintBg,
+                backgroundColor: activeCategory?.tintBg ?? theme.surfaceAlt,
                 borderColor: theme.divider,
               },
             ]}>
             <View style={styles.paneSummaryLeft}>
-              <CategorySvgIcon categoryId={activeCategory.id} size={20} />
+              <CategorySvgIcon categoryId={activeCategoryId} size={20} />
               <Text
                 numberOfLines={1}
                 style={[styles.paneSummaryTitle, { color: theme.textPrimary }]}>
-                {activeCategory.shortName}
+                {activeCategory?.shortName ?? 'Catalog'}
               </Text>
             </View>
             <View style={styles.paneSummaryRight}>

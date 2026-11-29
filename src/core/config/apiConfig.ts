@@ -1,8 +1,8 @@
 import { Platform } from 'react-native';
 
-export type ApiDataMode = 'static_mock' | 'remote_http';
+export type ApiDataMode = 'remote_http';
 
-export type ApiSyncStatus = 'idle' | 'syncing' | 'live' | 'fallback';
+export type ApiSyncStatus = 'idle' | 'syncing' | 'live' | 'error';
 
 export interface ApiRuntimeConfig {
   baseUrl: string;
@@ -17,17 +17,13 @@ export function getDefaultBackendBaseUrl(): string {
     : 'http://127.0.0.1:4000';
 }
 
-const isTestEnvironment =
-  typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
-
 /**
  * Central API configuration.
- * Defaults to live Node/PostgreSQL backend in app runtime (with seamless mock fallback)
- * and keeps Jest tests fast/hermetic in `'static_mock'` unless explicitly switched.
+ * All storefront data loads directly from PostgreSQL via the Node/Express REST API.
  */
 export const API_RUNTIME_CONFIG: ApiRuntimeConfig = {
   baseUrl: getDefaultBackendBaseUrl(),
-  mode: isTestEnvironment ? 'static_mock' : 'remote_http',
+  mode: 'remote_http',
   timeoutMs: 6000,
 };
 

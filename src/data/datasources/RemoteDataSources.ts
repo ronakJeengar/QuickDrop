@@ -3,7 +3,6 @@ import {
   CategoryModel,
   ComboBundleModel,
   CouponModel,
-  DailyRewardModel,
   DeliverySlotModel,
   DeliverySubscriptionModel,
   OrderModel,
@@ -15,39 +14,42 @@ import {
   UserProfileModel,
   WalletTransactionModel,
 } from '../models';
+import {
+  DarkStore,
+  StorefrontConfig,
+  SupportTicket,
+} from '../../domain/entities/commerce';
+
+export interface RemoteHomeFeedPayload {
+  categories: CategoryModel[];
+  banners: PromoBannerModel[];
+  stores: StoreCollectionModel[];
+  products: ProductModel[];
+  darkStores: DarkStore[];
+  bundles: ComboBundleModel[];
+  coupons: CouponModel[];
+  storefrontConfig: StorefrontConfig;
+}
 
 export interface CatalogRemoteDataSource {
-  fetchHomeFeed(): Promise<{
-    categories: CategoryModel[];
-    banners: PromoBannerModel[];
-    stores: StoreCollectionModel[];
-    products: ProductModel[];
-  }>;
-  getSeedCategories(): CategoryModel[];
-  getSeedProducts(): ProductModel[];
-  getSeedBundles(): ComboBundleModel[];
-  getSeedCoupons(): CouponModel[];
-  getSeedBanners(): PromoBannerModel[];
-  getSeedStores(): StoreCollectionModel[];
+  fetchHomeFeed(): Promise<RemoteHomeFeedPayload>;
+  fetchCoupons(): Promise<CouponModel[]>;
 }
 
 export interface OrderRemoteDataSource {
-  fetchOrders(): Promise<OrderModel[]>;
+  fetchOrders(filters?: { phone?: string; userId?: string }): Promise<OrderModel[]>;
   fetchPaymentOptions(): Promise<PaymentOptionModel[]>;
-  getSeedOrders(): OrderModel[];
-  getSeedDeliverySlots(): DeliverySlotModel[];
+  fetchDeliverySlots(): Promise<DeliverySlotModel[]>;
 }
 
 export interface AuthRemoteDataSource {
-  fetchCurrentSession(): Promise<UserProfileModel>;
-  getSeedUser(): UserProfileModel;
+  fetchCurrentSession(userId?: string): Promise<UserProfileModel>;
 }
 
 export interface AccountRemoteDataSource {
-  fetchAddresses(): Promise<AddressModel[]>;
-  getSeedAddresses(): AddressModel[];
-  getSeedWalletTransactions(): WalletTransactionModel[];
-  getSeedShoppingLists(): ShoppingListModel[];
-  getSeedSubscriptions(): DeliverySubscriptionModel[];
-  getSeedDailyRewards(): DailyRewardModel[];
+  fetchAddresses(userId: string): Promise<AddressModel[]>;
+  fetchWalletTransactions(userId: string): Promise<WalletTransactionModel[]>;
+  fetchShoppingLists(userId: string): Promise<ShoppingListModel[]>;
+  fetchSubscriptions(userId: string): Promise<DeliverySubscriptionModel[]>;
+  fetchSupportTickets(): Promise<SupportTicket[]>;
 }

@@ -1,5 +1,6 @@
 import { formatIndianPhone } from '../../core/utils';
-import { AsyncResult, okResult } from '../../core/types/Result';
+import { NetworkError } from '../../core/errors/AppError';
+import { AsyncResult, errResult, okResult } from '../../core/types/Result';
 import { UserProfile } from '../../domain/entities/commerce';
 import {
   AuthRepository,
@@ -12,13 +13,32 @@ import { AccountMapper } from '../models/AccountModel';
 export class AuthRepositoryImpl implements AuthRepository {
   constructor(private readonly remoteDataSource: AuthRemoteDataSource) {}
 
-  async getSession(): AsyncResult<UserProfile> {
-    const model = await this.remoteDataSource.fetchCurrentSession();
-    return okResult(AccountMapper.toUserEntity(model));
+  async getSession(userId?: string): AsyncResult<UserProfile> {
+    try {
+      const model = await this.remoteDataSource.fetchCurrentSession(userId);
+      return okResult(AccountMapper.toUserEntity(model), 'backend_api');
+    } catch (err) {
+      return errResult(
+        new NetworkError(
+          err instanceof Error ? err.message : 'Failed to fetch user session',
+        ),
+        'backend_api',
+      );
+    }
   }
 
-  getInitialUser(): UserProfile {
-    return AccountMapper.toUserEntity(this.remoteDataSource.getSeedUser());
+  getGuestUser(): UserProfile {
+    return {
+      fullName: 'Guest Shopper',
+      phone: '',
+      email: '',
+      walletBalance: 0,
+      loyaltyCoins: 0,
+      isPassMember: false,
+      isLoggedIn: false,
+      preferredHub: '',
+      authProvider: 'mobile',
+    };
   }
 
   login(currentUser: UserProfile, input: LoginInput): UserProfile {
@@ -28,7 +48,7 @@ export class AuthRepositoryImpl implements AuthRepository {
       input.fullName?.trim() ||
       (currentUser.fullName && currentUser.fullName !== 'Guest Shopper'
         ? currentUser.fullName
-        : 'Rohan Verma');
+        : 'QuickDrop Member');
 
     return {
       ...currentUser,

@@ -1,7 +1,6 @@
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { QuickDropIcon } from './svg/QuickDropIcons';
-import { PASS_PLAN_PRICE } from '../data/mockCatalog';
 import { useAppStore } from '../store/AppStore';
 import { ThemePalette, useResponsive } from '../theme';
 
@@ -23,7 +22,9 @@ export function PassModal({ theme }: PassModalProps) {
     setPassModalOpen,
     user,
     togglePassMembership,
+    storefrontConfig,
   } = useAppStore();
+  const passPlanPrice = storefrontConfig.pricing.passPlanPrice;
 
   return (
     <Modal
@@ -62,7 +63,7 @@ export function PassModal({ theme }: PassModalProps) {
             <Text style={styles.heroTitle}>
               {user.isPassMember
                 ? 'Your Pass is Active!'
-                : `Unlock Free Delivery at ₹${PASS_PLAN_PRICE}/mo`}
+                : `Unlock Free Delivery at ₹${passPlanPrice}/mo`}
             </Text>
             <Text style={styles.heroSub}>
               Save up to ₹650 every month on quick grocery runs
@@ -106,7 +107,7 @@ export function PassModal({ theme }: PassModalProps) {
                 ]}>
                 {user.isPassMember
                   ? 'Pause Auto-Renewal'
-                  : `Activate Pass · ₹${PASS_PLAN_PRICE}/mo`}
+                  : `Activate Pass · ₹${passPlanPrice}/mo`}
               </Text>
             </Pressable>
           </View>

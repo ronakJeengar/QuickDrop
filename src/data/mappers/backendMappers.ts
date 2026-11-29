@@ -2,17 +2,23 @@ import { API_RUNTIME_CONFIG } from '../../core/config/apiConfig';
 import {
   Address,
   Category,
+  ComboBundle,
   Coupon,
+  DailyReward,
   DarkStore,
+  DeliverySlotOption,
   DeliverySubscription,
+  FreeGiftTier,
   Order,
   OrderStage,
   PaymentMethodId,
+  PaymentOption,
   Product,
   ProductShelfTag,
   PromoBanner,
   ShoppingList,
   StoreCollection,
+  StorefrontConfig,
   SubscriptionFrequency,
   SupportTicket,
   WalletTransaction,
@@ -428,5 +434,87 @@ export function mapBackendTicketToMobile(
     message: dto.message,
     status: dto.status,
     createdAt: dto.createdAt,
+  };
+}
+
+export interface BackendComboDto {
+  id: string;
+  title: string;
+  subtitle: string;
+  emoji: string;
+  comboSavingsLabel: string;
+  tintBg: string;
+  items: { productId: string; variantId: string }[];
+  sortOrder?: number;
+  isActive?: boolean;
+}
+
+export function mapBackendComboToMobile(dto: BackendComboDto): ComboBundle {
+  return {
+    id: dto.id,
+    title: dto.title,
+    subtitle: dto.subtitle,
+    emoji: dto.emoji || '🧺',
+    comboSavingsLabel: dto.comboSavingsLabel || 'COMBO DEAL',
+    tintBg: dto.tintBg || '#FFF7ED',
+    items: Array.isArray(dto.items) ? dto.items : [],
+  };
+}
+
+export interface BackendStorefrontConfigDto {
+  pricing?: {
+    baseDeliveryFee?: number;
+    freeDeliveryThreshold?: number;
+    passFreeDeliveryThreshold?: number;
+    handlingFee?: number;
+    carryBagFee?: number;
+    passPlanPrice?: number;
+  };
+  deliverySlots?: DeliverySlotOption[];
+  paymentOptions?: PaymentOption[];
+  dailyRewards?: DailyReward[];
+  freeGiftTiers?: FreeGiftTier[];
+  trendingSearches?: string[];
+  launchHubs?: string[];
+  supportIssues?: string[];
+  faqItems?: { q: string; a: string }[];
+  deliveryInstructionChips?: string[];
+  tipAmounts?: number[];
+  riderQuickMessages?: string[];
+}
+
+export function mapBackendStorefrontConfigToMobile(
+  dto?: BackendStorefrontConfigDto | null,
+): StorefrontConfig {
+  return {
+    pricing: {
+      baseDeliveryFee: Number(dto?.pricing?.baseDeliveryFee ?? 25),
+      freeDeliveryThreshold: Number(dto?.pricing?.freeDeliveryThreshold ?? 199),
+      passFreeDeliveryThreshold: Number(
+        dto?.pricing?.passFreeDeliveryThreshold ?? 99,
+      ),
+      handlingFee: Number(dto?.pricing?.handlingFee ?? 4),
+      carryBagFee: Number(dto?.pricing?.carryBagFee ?? 5),
+      passPlanPrice: Number(dto?.pricing?.passPlanPrice ?? 49),
+    },
+    deliverySlots: Array.isArray(dto?.deliverySlots) ? dto.deliverySlots : [],
+    paymentOptions: Array.isArray(dto?.paymentOptions)
+      ? dto.paymentOptions
+      : [],
+    dailyRewards: Array.isArray(dto?.dailyRewards) ? dto.dailyRewards : [],
+    freeGiftTiers: Array.isArray(dto?.freeGiftTiers) ? dto.freeGiftTiers : [],
+    trendingSearches: Array.isArray(dto?.trendingSearches)
+      ? dto.trendingSearches
+      : [],
+    launchHubs: Array.isArray(dto?.launchHubs) ? dto.launchHubs : [],
+    supportIssues: Array.isArray(dto?.supportIssues) ? dto.supportIssues : [],
+    faqItems: Array.isArray(dto?.faqItems) ? dto.faqItems : [],
+    deliveryInstructionChips: Array.isArray(dto?.deliveryInstructionChips)
+      ? dto.deliveryInstructionChips
+      : [],
+    tipAmounts: Array.isArray(dto?.tipAmounts) ? dto.tipAmounts : [],
+    riderQuickMessages: Array.isArray(dto?.riderQuickMessages)
+      ? dto.riderQuickMessages
+      : [],
   };
 }

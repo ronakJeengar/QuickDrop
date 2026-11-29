@@ -1,7 +1,7 @@
-import { AsyncResult, okResult } from '../../core/types/Result';
+import { NetworkError } from '../../core/errors/AppError';
+import { AsyncResult, errResult, okResult } from '../../core/types/Result';
 import {
   Address,
-  DailyReward,
   DeliverySubscription,
   ShoppingList,
   SupportTicket,
@@ -18,33 +18,82 @@ import { AccountMapper } from '../models/AccountModel';
 export class AccountRepositoryImpl implements AccountRepository {
   constructor(private readonly remoteDataSource: AccountRemoteDataSource) {}
 
-  async listAddresses(): AsyncResult<Address[]> {
-    const models = await this.remoteDataSource.fetchAddresses();
-    return okResult(models.map(AccountMapper.toAddressEntity));
+  async listAddresses(userId: string): AsyncResult<Address[]> {
+    try {
+      const models = await this.remoteDataSource.fetchAddresses(userId);
+      return okResult(models.map(AccountMapper.toAddressEntity), 'backend_api');
+    } catch (err) {
+      return errResult(
+        new NetworkError(
+          err instanceof Error ? err.message : 'Failed to load addresses',
+        ),
+        'backend_api',
+      );
+    }
   }
 
-  getInitialAddresses(): Address[] {
-    return this.remoteDataSource
-      .getSeedAddresses()
-      .map(AccountMapper.toAddressEntity);
+  async listWalletTransactions(
+    userId: string,
+  ): AsyncResult<WalletTransaction[]> {
+    try {
+      const models =
+        await this.remoteDataSource.fetchWalletTransactions(userId);
+      return okResult(
+        models.map(AccountMapper.toWalletTxEntity),
+        'backend_api',
+      );
+    } catch (err) {
+      return errResult(
+        new NetworkError(
+          err instanceof Error ? err.message : 'Failed to load wallet ledger',
+        ),
+        'backend_api',
+      );
+    }
   }
 
-  getInitialWalletTransactions(): WalletTransaction[] {
-    return this.remoteDataSource
-      .getSeedWalletTransactions()
-      .map(AccountMapper.toWalletTxEntity);
+  async listShoppingLists(userId: string): AsyncResult<ShoppingList[]> {
+    try {
+      const lists = await this.remoteDataSource.fetchShoppingLists(userId);
+      return okResult(lists, 'backend_api');
+    } catch (err) {
+      return errResult(
+        new NetworkError(
+          err instanceof Error ? err.message : 'Failed to load shopping lists',
+        ),
+        'backend_api',
+      );
+    }
   }
 
-  getInitialShoppingLists(): ShoppingList[] {
-    return this.remoteDataSource.getSeedShoppingLists();
+  async listSubscriptions(
+    userId: string,
+  ): AsyncResult<DeliverySubscription[]> {
+    try {
+      const subs = await this.remoteDataSource.fetchSubscriptions(userId);
+      return okResult(subs, 'backend_api');
+    } catch (err) {
+      return errResult(
+        new NetworkError(
+          err instanceof Error ? err.message : 'Failed to load subscriptions',
+        ),
+        'backend_api',
+      );
+    }
   }
 
-  getInitialSubscriptions(): DeliverySubscription[] {
-    return this.remoteDataSource.getSeedSubscriptions();
-  }
-
-  getDailyRewards(): DailyReward[] {
-    return this.remoteDataSource.getSeedDailyRewards();
+  async listSupportTickets(): AsyncResult<SupportTicket[]> {
+    try {
+      const tickets = await this.remoteDataSource.fetchSupportTickets();
+      return okResult(tickets, 'backend_api');
+    } catch (err) {
+      return errResult(
+        new NetworkError(
+          err instanceof Error ? err.message : 'Failed to load support tickets',
+        ),
+        'backend_api',
+      );
+    }
   }
 
   createAddress(input: CreateAddressInput): Address {

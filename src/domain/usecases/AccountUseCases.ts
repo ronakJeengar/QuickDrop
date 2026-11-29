@@ -7,18 +7,24 @@ import {
 export class AccountUseCases {
   constructor(private readonly accountRepo: AccountRepository) {}
 
-  getInitialAccountData() {
-    return {
-      addresses: this.accountRepo.getInitialAddresses(),
-      walletTransactions: this.accountRepo.getInitialWalletTransactions(),
-      shoppingLists: this.accountRepo.getInitialShoppingLists(),
-      subscriptions: this.accountRepo.getInitialSubscriptions(),
-      dailyRewards: this.accountRepo.getDailyRewards(),
-    };
+  listAddresses(userId: string) {
+    return this.accountRepo.listAddresses(userId);
   }
 
-  listAddresses() {
-    return this.accountRepo.listAddresses();
+  listWalletTransactions(userId: string) {
+    return this.accountRepo.listWalletTransactions(userId);
+  }
+
+  listShoppingLists(userId: string) {
+    return this.accountRepo.listShoppingLists(userId);
+  }
+
+  listSubscriptions(userId: string) {
+    return this.accountRepo.listSubscriptions(userId);
+  }
+
+  listSupportTickets() {
+    return this.accountRepo.listSupportTickets();
   }
 
   createAddress(input: CreateAddressInput) {

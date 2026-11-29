@@ -5,6 +5,7 @@ import {
   Address,
   CartItem,
   CartTotals,
+  DeliverySlotOption,
   Order,
   PaymentMethodId,
   Product,
@@ -17,10 +18,11 @@ export function useOrdersController(params: {
   isRemoteMode: boolean;
   backendUserId?: string;
   products: Product[];
+  deliverySlots: DeliverySlotOption[];
   cartItems: CartItem[];
   setCartItems: React.Dispatch<React.SetStateAction<CartItem[]>>;
   totals: CartTotals;
-  selectedAddress: Address;
+  selectedAddress: Address | null;
   selectedSlotId: string;
   selectedPaymentMethod: PaymentMethodId;
   appliedCouponCode: string | null;
@@ -45,6 +47,7 @@ export function useOrdersController(params: {
     isRemoteMode,
     backendUserId,
     products,
+    deliverySlots,
     cartItems,
     setCartItems,
     totals,
@@ -69,16 +72,7 @@ export function useOrdersController(params: {
     showToast,
   } = params;
 
-  const initialOrders = useMemo(
-    () => container.orderUseCases.getInitialOrders(),
-    [container],
-  );
-  const deliverySlots = useMemo(
-    () => container.orderUseCases.getDeliverySlots(),
-    [container],
-  );
-
-  const [orders, setOrders] = useState<Order[]>(initialOrders);
+  const [orders, setOrders] = useState<Order[]>([]);
   const isPlacingOrderRef = useRef(false);
 
   const activeTrackingOrder = useMemo(
@@ -88,6 +82,10 @@ export function useOrdersController(params: {
 
   const placeOrder = (): Order | null => {
     if (isPlacingOrderRef.current || cartItems.length === 0) {
+      return null;
+    }
+    if (!selectedAddress) {
+      showToast('Please add or select a delivery address first');
       return null;
     }
     if (
@@ -111,7 +109,7 @@ export function useOrdersController(params: {
         paymentMethod: selectedPaymentMethod,
         couponCode: appliedCouponCode,
         deliveryNote,
-        deliverySlot: chosenSlot.label,
+        deliverySlot: chosenSlot?.label ?? '⚡ Instant (10 mins)',
         isGiftOrder,
         giftMessage,
       });
@@ -178,7 +176,20 @@ export function useOrdersController(params: {
           });
           const mapped = mapBackendOrderToMobile(serverOrder, emojiMap);
           setOrders(prev =>
-            prev.map(o => (o.id === order.id ? { ...o, ...mapped } : o)),
+            prev.map(o =>
+              o.id === order.id
+                ? {
+                    ...o,
+                    ...mapped,
+                    deliverySlot: mapped.deliverySlot ?? o.deliverySlot,
+                    freeGiftTitle: mapped.freeGiftTitle ?? o.freeGiftTitle,
+                    coinsDiscount: mapped.coinsDiscount ?? o.coinsDiscount,
+                    coinsEarned: mapped.coinsEarned ?? o.coinsEarned,
+                    isGiftOrder: mapped.isGiftOrder ?? o.isGiftOrder,
+                    giftMessage: mapped.giftMessage ?? o.giftMessage,
+                  }
+                : o,
+            ),
           );
           onSyncTrackingOrderId?.(order.id, mapped.id);
         };

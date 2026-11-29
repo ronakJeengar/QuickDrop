@@ -1,48 +1,60 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { APP_CONSTANTS } from '../../core/constants/appConstants';
 import { AppContainer } from '../../core/di/container';
-import { STORE_COLLECTIONS } from '../../data/mockCatalog';
 import {
   Category,
+  ComboBundle,
   Coupon,
   DarkStore,
   Product,
   PromoBanner,
   StoreCollection,
+  StorefrontConfig,
 } from '../../domain/entities/commerce';
+
+const EMPTY_STOREFRONT_CONFIG: StorefrontConfig = {
+  pricing: {
+    baseDeliveryFee: APP_CONSTANTS.BASE_DELIVERY_FEE,
+    freeDeliveryThreshold: APP_CONSTANTS.FREE_DELIVERY_THRESHOLD_REGULAR,
+    passFreeDeliveryThreshold: APP_CONSTANTS.FREE_DELIVERY_THRESHOLD_PASS,
+    handlingFee: APP_CONSTANTS.HANDLING_FEE,
+    carryBagFee: APP_CONSTANTS.CARRY_BAG_FEE,
+    passPlanPrice: 49,
+  },
+  deliverySlots: [],
+  paymentOptions: [],
+  dailyRewards: [],
+  freeGiftTiers: [],
+  trendingSearches: [],
+  launchHubs: [],
+  supportIssues: [],
+  faqItems: [],
+  deliveryInstructionChips: [],
+  tipAmounts: [],
+  riderQuickMessages: [],
+};
 
 export function useCatalogState(
   container: AppContainer,
-  trendingSearches: string[],
   showToast: (msg: string) => void,
 ) {
-  const initialCatalog = useMemo(
-    () => container.catalogUseCases.getInitialCatalog(),
-    [container],
-  );
-
-  const [categories, setCategories] = useState<Category[]>(
-    initialCatalog.categories,
-  );
-  const [banners, setBanners] = useState<PromoBanner[]>(initialCatalog.banners);
-  const [coupons, setCoupons] = useState<Coupon[]>(initialCatalog.coupons);
-  const [products, setProducts] = useState<Product[]>(initialCatalog.products);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [banners, setBanners] = useState<PromoBanner[]>([]);
+  const [bundles, setBundles] = useState<ComboBundle[]>([]);
+  const [coupons, setCoupons] = useState<Coupon[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [darkStores, setDarkStores] = useState<DarkStore[]>([]);
-  const [collections, setCollections] =
-    useState<StoreCollection[]>(STORE_COLLECTIONS);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [recentSearches, setRecentSearches] = useState<string[]>(
-    trendingSearches.slice(0, 4),
+  const [collections, setCollections] = useState<StoreCollection[]>([]);
+  const [storefrontConfig, setStorefrontConfig] = useState<StorefrontConfig>(
+    EMPTY_STOREFRONT_CONFIG,
   );
-  const [recentlyViewedIds, setRecentlyViewedIds] = useState<string[]>([
-    'prod-avocado',
-    'prod-cold-coffee',
-  ]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const [recentlyViewedIds, setRecentlyViewedIds] = useState<string[]>([]);
   const [vegOnly, setVegOnly] = useState<boolean>(false);
-  const [favoriteIds, setFavoriteIds] = useState<string[]>([
-    'prod-amul-milk',
-    'prod-avocado',
-  ]);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [notifyMeIds, setNotifyMeIds] = useState<string[]>([]);
+  const recentInitializedRef = useRef(false);
 
   const productById = useMemo(
     () => new Map(products.map(p => [p.id, p])),
@@ -118,28 +130,43 @@ export function useCatalogState(
     (next: {
       categories?: Category[];
       banners?: PromoBanner[];
+      bundles?: ComboBundle[];
       coupons?: Coupon[];
       products?: Product[];
       darkStores?: DarkStore[];
       collections?: StoreCollection[];
+      storefrontConfig?: StorefrontConfig;
     }) => {
-      if (next.categories && next.categories.length > 0) {
+      if (next.categories) {
         setCategories(next.categories);
       }
-      if (next.banners && next.banners.length > 0) {
+      if (next.banners) {
         setBanners(next.banners);
       }
-      if (next.coupons && next.coupons.length > 0) {
+      if (next.bundles) {
+        setBundles(next.bundles);
+      }
+      if (next.coupons) {
         setCoupons(next.coupons);
       }
-      if (next.products && next.products.length > 0) {
+      if (next.products) {
         setProducts(next.products);
       }
-      if (next.darkStores && next.darkStores.length > 0) {
+      if (next.darkStores) {
         setDarkStores(next.darkStores);
       }
-      if (next.collections && next.collections.length > 0) {
+      if (next.collections) {
         setCollections(next.collections);
+      }
+      if (next.storefrontConfig) {
+        setStorefrontConfig(next.storefrontConfig);
+        if (
+          !recentInitializedRef.current &&
+          next.storefrontConfig.trendingSearches.length > 0
+        ) {
+          recentInitializedRef.current = true;
+          setRecentSearches(next.storefrontConfig.trendingSearches.slice(0, 4));
+        }
       }
     },
     [],
@@ -148,11 +175,12 @@ export function useCatalogState(
   return {
     categories,
     banners,
-    bundles: initialCatalog.bundles,
+    bundles,
     coupons,
     products,
     darkStores,
     collections,
+    storefrontConfig,
     productById,
     searchQuery,
     setSearchQuery,

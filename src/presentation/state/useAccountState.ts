@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { AppContainer } from '../../core/di/container';
+import { mapBackendWalletTxToMobile } from '../../data/mappers/backendMappers';
 import {
   Address,
   CartItem,
@@ -21,6 +22,7 @@ import {
 export function useAccountState(params: {
   container: AppContainer;
   products: Product[];
+  dailyRewards: DailyReward[];
   user: UserProfile;
   setUser: React.Dispatch<React.SetStateAction<UserProfile>>;
   isRemoteMode: boolean;
@@ -33,6 +35,7 @@ export function useAccountState(params: {
   const {
     container,
     products,
+    dailyRewards,
     user,
     setUser,
     isRemoteMode,
@@ -43,18 +46,11 @@ export function useAccountState(params: {
     showToast,
   } = params;
 
-  const initialAccount = useMemo(
-    () => container.accountUseCases.getInitialAccountData(),
-    [container],
-  );
-
-  const [addresses, setAddresses] = useState<Address[]>(initialAccount.addresses);
-  const [selectedAddressId, setSelectedAddressId] = useState<string>(
-    initialAccount.addresses[0].id,
-  );
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState<string>('');
   const [walletTransactions, setWalletTransactions] = useState<
     WalletTransaction[]
-  >(initialAccount.walletTransactions);
+  >([]);
   const [referralClaimed, setReferralClaimed] = useState(false);
   const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
   const [notificationPrefs, setNotificationPrefs] = useState<NotificationPrefs>(
@@ -64,17 +60,19 @@ export function useAccountState(params: {
       whatsappUpdates: false,
     },
   );
-  const [shoppingLists, setShoppingLists] = useState<ShoppingList[]>(
-    initialAccount.shoppingLists,
-  );
+  const [shoppingLists, setShoppingLists] = useState<ShoppingList[]>([]);
   const [subscriptions, setSubscriptions] = useState<DeliverySubscription[]>(
-    initialAccount.subscriptions,
+    [],
   );
   const [dailyRewardClaimed, setDailyRewardClaimed] = useState(false);
   const [claimedReward, setClaimedReward] = useState<DailyReward | null>(null);
 
   const selectedAddress = useMemo(
-    () => addresses.find(a => a.id === selectedAddressId) ?? addresses[0],
+    () =>
+      addresses.find(a => a.id === selectedAddressId) ??
+      addresses.find(a => a.isDefault) ??
+      addresses[0] ??
+      null,
     [addresses, selectedAddressId],
   );
 
@@ -192,6 +190,16 @@ export function useAccountState(params: {
       type: 'credit',
       date: 'Just now',
     });
+    if (isRemoteMode) {
+      container.api
+        .topUpWallet({
+          userId: backendUserId,
+          amount: 50,
+          title: 'Referral Bonus · QUICKREF50',
+          subtitle: 'Reward credited to QuickDrop Cash',
+        })
+        .catch(() => {});
+    }
     showToast('₹50 referral bonus credited to Wallet!');
   };
 
@@ -210,6 +218,11 @@ export function useAccountState(params: {
       showToast('QuickDrop Pass activated! Free delivery ₹99+');
     } else {
       showToast('QuickDrop Pass auto-renewal paused');
+    }
+    if (isRemoteMode) {
+      container.api
+        .updateAuthProfile(backendUserId, { isPassMember: enabling })
+        .catch(() => {});
     }
   };
 
@@ -359,8 +372,11 @@ export function useAccountState(params: {
       return;
     }
     const reward =
-      initialAccount.dailyRewards.find(r => r.id === rewardId) ??
-      initialAccount.dailyRewards[0];
+      dailyRewards.find(r => r.id === rewardId) ?? dailyRewards[0];
+    if (!reward) {
+      showToast('Rewards are loading from server, please wait');
+      return;
+    }
     setDailyRewardClaimed(true);
     setClaimedReward(reward);
     if (reward.type === 'cash') {
@@ -381,6 +397,27 @@ export function useAccountState(params: {
         ...prev,
         loyaltyCoins: prev.loyaltyCoins + reward.amount,
       }));
+    }
+    if (isRemoteMode) {
+      container.api
+        .claimDailyReward(backendUserId, reward.id)
+        .then(res => {
+          setUser(prev => ({
+            ...prev,
+            walletBalance: res.walletBalance,
+            loyaltyCoins: res.loyaltyCoins,
+          }));
+          if (res.transaction) {
+            const mapped = mapBackendWalletTxToMobile(res.transaction);
+            setWalletTransactions(prev => [
+              mapped,
+              ...prev.filter(
+                tx => !tx.id.startsWith('wtx-') || tx.id === mapped.id,
+              ),
+            ]);
+          }
+        })
+        .catch(() => {});
     }
     showToast(`Won ${reward.title}!`);
   };

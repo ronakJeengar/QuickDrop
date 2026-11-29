@@ -4,16 +4,22 @@ import {
   BackendBannerDto,
   BackendCategoryDto,
   BackendCollectionDto,
+  BackendComboDto,
   BackendCouponDto,
   BackendDarkStoreDto,
   BackendOrderDto,
   BackendProductDto,
   BackendShoppingListDto,
+  BackendStorefrontConfigDto,
   BackendSubscriptionDto,
   BackendTicketDto,
   BackendWalletTxDto,
 } from '../mappers/backendMappers';
-import { CartItem, PaymentMethodId } from '../../domain/entities/commerce';
+import {
+  CartItem,
+  DailyReward,
+  PaymentMethodId,
+} from '../../domain/entities/commerce';
 
 export interface CustomerProfileDto {
   id: string;
@@ -63,6 +69,9 @@ export class HttpQuickDropApi {
     products: BackendProductDto[];
     darkStores?: BackendDarkStoreDto[];
     collections?: BackendCollectionDto[];
+    combos?: BackendComboDto[];
+    coupons?: BackendCouponDto[];
+    storefrontConfig?: BackendStorefrontConfigDto;
   }> {
     const res = await httpRequest<{
       data: {
@@ -71,8 +80,18 @@ export class HttpQuickDropApi {
         products: BackendProductDto[];
         darkStores?: BackendDarkStoreDto[];
         collections?: BackendCollectionDto[];
+        combos?: BackendComboDto[];
+        coupons?: BackendCouponDto[];
+        storefrontConfig?: BackendStorefrontConfigDto;
       };
     }>('/api/v1/catalog/home');
+    return res.data;
+  }
+
+  async getStorefrontConfig(): Promise<BackendStorefrontConfigDto> {
+    const res = await httpRequest<{ data: BackendStorefrontConfigDto }>(
+      '/api/v1/storefront/config',
+    );
     return res.data;
   }
 
@@ -116,6 +135,13 @@ export class HttpQuickDropApi {
       method: 'POST',
       body: { code, itemTotal },
     });
+  }
+
+  async getAuthProfile(userId: string): Promise<CustomerProfileDto> {
+    const res = await httpRequest<{ data: CustomerProfileDto }>(
+      `/api/v1/auth/profile/${encodeURIComponent(userId)}`,
+    );
+    return res.data;
   }
 
   async verifyOtpLogin(
@@ -341,6 +367,36 @@ export class HttpQuickDropApi {
         method: 'POST',
         body: { sender, text },
       },
+    );
+    return res.data;
+  }
+
+  async claimDailyReward(
+    userId: string,
+    rewardId: string,
+  ): Promise<{
+    walletBalance: number;
+    loyaltyCoins: number;
+    transaction?: BackendWalletTxDto;
+    reward: DailyReward;
+  }> {
+    const res = await httpRequest<{
+      data: {
+        walletBalance: number;
+        loyaltyCoins: number;
+        transaction?: BackendWalletTxDto;
+        reward: DailyReward;
+      };
+    }>('/api/v1/account/rewards/claim', {
+      method: 'POST',
+      body: { userId, rewardId },
+    });
+    return res.data;
+  }
+
+  async listSupportTickets(): Promise<BackendTicketDto[]> {
+    const res = await httpRequest<{ data: BackendTicketDto[] }>(
+      '/api/v1/support/tickets',
     );
     return res.data;
   }

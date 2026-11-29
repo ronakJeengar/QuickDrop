@@ -2,7 +2,6 @@ import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { QuickDropIcon } from './svg/QuickDropIcons';
 import { MysteryBoxSvg } from './svg/QuickDropIllustrations';
-import { DAILY_REWARDS } from '../data/mockCatalog';
 import { useAppStore } from '../store/AppStore';
 import { ThemePalette, useResponsive } from '../theme';
 
@@ -18,7 +17,9 @@ export function RewardsModal({ theme }: RewardsModalProps) {
     dailyRewardClaimed,
     claimedReward,
     claimDailyReward,
+    storefrontConfig,
   } = useAppStore();
+  const dailyRewards = storefrontConfig.dailyRewards;
 
   return (
     <Modal
@@ -70,7 +71,7 @@ export function RewardsModal({ theme }: RewardsModalProps) {
 
           <View style={styles.body}>
             <View style={styles.boxesRow}>
-              {DAILY_REWARDS.map((reward, idx) => {
+              {dailyRewards.map((reward, idx) => {
                 const isWinner = claimedReward?.id === reward.id;
                 return (
                   <Pressable

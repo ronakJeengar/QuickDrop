@@ -2,7 +2,9 @@ import {
   CartItem,
   CartTotals,
   Coupon,
+  FreeGiftTier,
   Product,
+  StorefrontPricing,
 } from '../entities/commerce';
 
 export interface StockMergeOutcome {
@@ -29,6 +31,9 @@ export interface ComputeCartTotalsParams {
   noCarryBag?: boolean;
   redeemCoins?: boolean;
   availableCoins?: number;
+  coupons?: Coupon[];
+  pricing?: StorefrontPricing;
+  freeGiftTiers?: FreeGiftTier[];
 }
 
 export interface CartRepository {
@@ -64,6 +69,10 @@ export interface CartRepository {
     itemTotal: number,
     coupons?: Coupon[],
   ): { coupon: Coupon; saving: number } | null;
-  validateCoupon(code: string, itemTotal: number): CouponValidationOutcome;
+  validateCoupon(
+    code: string,
+    itemTotal: number,
+    coupons?: Coupon[],
+  ): CouponValidationOutcome;
   computeTotals(params: ComputeCartTotalsParams): CartTotals;
 }

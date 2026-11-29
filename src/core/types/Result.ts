@@ -1,6 +1,6 @@
 import { AppError } from '../errors/AppError';
 
-export type DataSourceOrigin = 'static_mock' | 'backend_api';
+export type DataSourceOrigin = 'backend_api';
 
 export interface ResponseMeta {
   source: DataSourceOrigin;
@@ -15,7 +15,7 @@ export type AsyncResult<T, E = AppError> = Promise<Result<T, E>>;
 
 export function okResult<T>(
   data: T,
-  source: DataSourceOrigin = 'static_mock',
+  source: DataSourceOrigin = 'backend_api',
 ): Result<T, never> {
   return {
     ok: true,
@@ -29,7 +29,7 @@ export function okResult<T>(
 
 export function errResult<E = AppError>(
   error: E,
-  source: DataSourceOrigin = 'static_mock',
+  source: DataSourceOrigin = 'backend_api',
 ): Result<never, E> {
   return {
     ok: false,

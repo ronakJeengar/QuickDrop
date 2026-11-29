@@ -5,11 +5,13 @@ import { quickDropEvents } from '../services/eventBus';
 import {
   BannerRecord,
   CategoryRecord,
+  ComboBundleRecord,
   CouponRecord,
   DarkStoreRecord,
   ProductRecord,
   ProductVariantDto,
   StoreCollectionRecord,
+  StorefrontConfigRecord,
 } from '../types/domain';
 
 interface CategoryRow extends QueryResultRow {
@@ -722,5 +724,137 @@ export class CmsRepository {
       id: collectionId,
       timestamp: new Date().toISOString(),
     });
+  }
+
+  async listCombos(onlyActive = false): Promise<ComboBundleRecord[]> {
+    const sql = onlyActive
+      ? 'SELECT * FROM cms_combos WHERE is_active = TRUE ORDER BY sort_order ASC, title ASC'
+      : 'SELECT * FROM cms_combos ORDER BY sort_order ASC, title ASC';
+    const res = await this.db.query<{
+      id: string;
+      title: string;
+      subtitle: string;
+      emoji: string;
+      combo_savings_label: string;
+      tint_bg: string;
+      items: { productId: string; variantId: string }[];
+      sort_order: number;
+      is_active: boolean;
+    }>(sql);
+    return res.rows.map(r => ({
+      id: r.id,
+      title: r.title,
+      subtitle: r.subtitle,
+      emoji: r.emoji,
+      comboSavingsLabel: r.combo_savings_label,
+      tintBg: r.tint_bg,
+      items: Array.isArray(r.items) ? r.items : [],
+      sortOrder: r.sort_order,
+      isActive: r.is_active,
+    }));
+  }
+
+  async saveCombo(input: ComboBundleRecord): Promise<ComboBundleRecord> {
+    const res = await this.db.query<{
+      id: string;
+      title: string;
+      subtitle: string;
+      emoji: string;
+      combo_savings_label: string;
+      tint_bg: string;
+      items: { productId: string; variantId: string }[];
+      sort_order: number;
+      is_active: boolean;
+    }>(
+      `INSERT INTO cms_combos (id, title, subtitle, emoji, combo_savings_label, tint_bg, items, sort_order, is_active, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,NOW())
+       ON CONFLICT (id) DO UPDATE SET
+         title = EXCLUDED.title,
+         subtitle = EXCLUDED.subtitle,
+         emoji = EXCLUDED.emoji,
+         combo_savings_label = EXCLUDED.combo_savings_label,
+         tint_bg = EXCLUDED.tint_bg,
+         items = EXCLUDED.items,
+         sort_order = EXCLUDED.sort_order,
+         is_active = EXCLUDED.is_active,
+         updated_at = NOW()
+       RETURNING *`,
+      [
+        input.id,
+        input.title,
+        input.subtitle,
+        input.emoji,
+        input.comboSavingsLabel,
+        input.tintBg,
+        JSON.stringify(input.items),
+        input.sortOrder,
+        input.isActive,
+      ],
+    );
+    const r = res.rows[0];
+    return {
+      id: r.id,
+      title: r.title,
+      subtitle: r.subtitle,
+      emoji: r.emoji,
+      comboSavingsLabel: r.combo_savings_label,
+      tintBg: r.tint_bg,
+      items: Array.isArray(r.items) ? r.items : [],
+      sortOrder: r.sort_order,
+      isActive: r.is_active,
+    };
+  }
+
+  async deleteCombo(comboId: string): Promise<void> {
+    const res = await this.db.query(
+      'DELETE FROM cms_combos WHERE id = $1',
+      [comboId],
+    );
+    if ((res.rowCount ?? 0) === 0) {
+      throw new HttpError(404, `Combo ${comboId} not found`, 'NOT_FOUND');
+    }
+  }
+
+  async getStorefrontConfig(): Promise<StorefrontConfigRecord> {
+    const res = await this.db.query<{ key: string; value: unknown }>(
+      'SELECT key, value FROM app_storefront_config',
+    );
+    const map = new Map<string, unknown>();
+    for (const row of res.rows) {
+      map.set(row.key, row.value);
+    }
+    const pricing = (map.get('pricing') as StorefrontConfigRecord['pricing'] | undefined) ?? {
+      freeDeliveryThreshold: 199,
+      passFreeDeliveryThreshold: 99,
+      baseDeliveryFee: 25,
+      handlingFee: 4,
+      carryBagFee: 5,
+      passPlanPrice: 49,
+    };
+    return {
+      pricing,
+      deliverySlots:
+        (map.get('delivery_slots') as StorefrontConfigRecord['deliverySlots']) ?? [],
+      paymentOptions:
+        (map.get('payment_options') as StorefrontConfigRecord['paymentOptions']) ?? [],
+      dailyRewards:
+        (map.get('daily_rewards') as StorefrontConfigRecord['dailyRewards']) ?? [],
+      freeGiftTiers:
+        (map.get('free_gift_tiers') as StorefrontConfigRecord['freeGiftTiers']) ?? [],
+      trendingSearches:
+        (map.get('trending_searches') as string[]) ?? [],
+      launchHubs:
+        (map.get('launch_hubs') as string[]) ?? [],
+      supportIssues:
+        (map.get('support_issues') as string[]) ?? [],
+      faqItems:
+        (map.get('faq_items') as StorefrontConfigRecord['faqItems']) ?? [],
+      deliveryInstructionChips:
+        (map.get('delivery_instruction_chips') as string[]) ?? [],
+      tipAmounts:
+        (map.get('tip_amounts') as number[]) ?? [],
+      riderQuickMessages:
+        (map.get('rider_quick_messages') as string[]) ?? [],
+    };
   }
 }

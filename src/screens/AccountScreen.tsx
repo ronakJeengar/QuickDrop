@@ -75,8 +75,6 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
     setVegOnly,
     isDarkMode,
     toggleDarkMode,
-    apiMode,
-    setApiMode,
     apiBaseUrl,
     apiSyncStatus,
     syncWithBackend,
@@ -420,22 +418,18 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
                 testID: 'account-datasource-row',
                 icon: 'plug',
                 filled: false,
-                title: 'API Mode & Backend Sync',
-                sub:
-                  apiMode === 'remote_http'
-                    ? `Live API (${apiSyncStatus}) · ${apiBaseUrl}`
-                    : 'Static Mock Catalog · Tap to connect Live API',
+                title: 'PostgreSQL API Sync',
+                sub: `Live API (${apiSyncStatus}) · ${apiBaseUrl}`,
                 onPress: () => {
-                  const next =
-                    apiMode === 'remote_http' ? 'static_mock' : 'remote_http';
-                  setApiMode(next);
-                  if (next === 'remote_http') {
-                    syncWithBackend().catch(() => {});
-                  } else {
-                    setInfoNote(
-                      'Running on static mock data via Clean Architecture DataSources & Repositories.',
-                    );
-                  }
+                  syncWithBackend()
+                    .then(ok => {
+                      if (ok) {
+                        setInfoNote('Synced fresh catalog & customer data from PostgreSQL.');
+                      } else {
+                        setInfoNote('Could not reach backend server. Ensure Node API is running.');
+                      }
+                    })
+                    .catch(() => {});
                 },
               },
             ] as AccountRowEntry[]

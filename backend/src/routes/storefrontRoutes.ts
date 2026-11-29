@@ -145,16 +145,48 @@ export function createStorefrontRouter(
   router.get(
     '/catalog/home',
     asyncRoute(async (_req, res) => {
-      const [categories, banners, products, darkStores, collections] =
-        await Promise.all([
-          cmsRepo.listCategories(true),
-          cmsRepo.listBanners(true),
-          cmsRepo.listProducts({ onlyPublished: true }),
-          cmsRepo.listDarkStores(),
-          cmsRepo.listCollections(true),
-        ]);
+      const [
+        categories,
+        banners,
+        products,
+        darkStores,
+        collections,
+        combos,
+        coupons,
+        storefrontConfig,
+      ] = await Promise.all([
+        cmsRepo.listCategories(true),
+        cmsRepo.listBanners(true),
+        cmsRepo.listProducts({ onlyPublished: true }),
+        cmsRepo.listDarkStores(),
+        cmsRepo.listCollections(true),
+        cmsRepo.listCombos(true),
+        cmsRepo.listCoupons(true),
+        cmsRepo.getStorefrontConfig(),
+      ]);
       res.json({
-        data: { categories, banners, products, darkStores, collections },
+        data: {
+          categories,
+          banners,
+          products,
+          darkStores,
+          collections,
+          combos,
+          coupons,
+          storefrontConfig,
+        },
+        source: 'backend_api',
+        timestamp: new Date().toISOString(),
+      });
+    }),
+  );
+
+  router.get(
+    '/storefront/config',
+    asyncRoute(async (_req, res) => {
+      const storefrontConfig = await cmsRepo.getStorefrontConfig();
+      res.json({
+        data: storefrontConfig,
         source: 'backend_api',
         timestamp: new Date().toISOString(),
       });
@@ -451,6 +483,44 @@ export function createStorefrontRouter(
     }),
   );
 
+  router.get(
+    '/auth/profile/:id',
+    asyncRoute(async (req, res) => {
+      const user = await crmRepo.getCustomerProfile(paramStr(req.params.id));
+      res.json({
+        data: user,
+        source: 'backend_api',
+        timestamp: new Date().toISOString(),
+      });
+    }),
+  );
+
+  router.post(
+    '/account/rewards/claim',
+    asyncRoute(async (req, res) => {
+      const parsed = z
+        .object({
+          userId: z.string().min(1).default('usr-rohan'),
+          rewardId: z.string().min(1),
+        })
+        .parse(req.body);
+      const config = await cmsRepo.getStorefrontConfig();
+      const reward =
+        config.dailyRewards.find(r => r.id === parsed.rewardId) ??
+        config.dailyRewards[0];
+      if (!reward) {
+        res.status(404).json({ error: 'No reward tier configured' });
+        return;
+      }
+      const data = await crmRepo.claimDailyReward(parsed.userId, reward);
+      res.status(201).json({
+        data: { ...data, reward },
+        source: 'backend_api',
+        timestamp: new Date().toISOString(),
+      });
+    }),
+  );
+
   router.patch(
     '/auth/profile/:id',
     asyncRoute(async (req, res) => {
@@ -555,6 +625,18 @@ export function createStorefrontRouter(
       );
       res.status(201).json({
         data: order,
+        source: 'backend_api',
+        timestamp: new Date().toISOString(),
+      });
+    }),
+  );
+
+  router.get(
+    '/support/tickets',
+    asyncRoute(async (_req, res) => {
+      const tickets = await crmRepo.listSupportTickets();
+      res.json({
+        data: tickets,
         source: 'backend_api',
         timestamp: new Date().toISOString(),
       });

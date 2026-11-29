@@ -1,12 +1,6 @@
-import { AsyncResult, okResult } from '../../core/types/Result';
-import {
-  Category,
-  ComboBundle,
-  Coupon,
-  Product,
-  PromoBanner,
-  SortOption,
-} from '../../domain/entities/commerce';
+import { NetworkError } from '../../core/errors/AppError';
+import { AsyncResult, errResult, okResult } from '../../core/types/Result';
+import { Coupon, Product, SortOption } from '../../domain/entities/commerce';
 import {
   CatalogRepository,
   HomeFeedData,
@@ -18,45 +12,49 @@ export class CatalogRepositoryImpl implements CatalogRepository {
   constructor(private readonly remoteDataSource: CatalogRemoteDataSource) {}
 
   async getHomeFeed(): AsyncResult<HomeFeedData> {
-    const raw = await this.remoteDataSource.fetchHomeFeed();
-    return okResult({
-      categories: raw.categories.map(CatalogMapper.toCategoryEntity),
-      banners: raw.banners,
-      stores: raw.stores,
-      products: raw.products.map(CatalogMapper.toProductEntity),
-    });
+    try {
+      const raw = await this.remoteDataSource.fetchHomeFeed();
+      return okResult(
+        {
+          categories: raw.categories.map(CatalogMapper.toCategoryEntity),
+          banners: raw.banners,
+          stores: raw.stores,
+          products: raw.products.map(CatalogMapper.toProductEntity),
+          darkStores: raw.darkStores,
+          bundles: raw.bundles,
+          coupons: raw.coupons.map(CatalogMapper.toCouponEntity),
+          storefrontConfig: raw.storefrontConfig,
+        },
+        'backend_api',
+      );
+    } catch (err) {
+      return errResult(
+        new NetworkError(
+          err instanceof Error ? err.message : 'Failed to load catalog feed',
+        ),
+        'backend_api',
+      );
+    }
   }
 
-  getCategories(): Category[] {
-    return this.remoteDataSource
-      .getSeedCategories()
-      .map(CatalogMapper.toCategoryEntity);
-  }
-
-  getProducts(): Product[] {
-    return this.remoteDataSource
-      .getSeedProducts()
-      .map(CatalogMapper.toProductEntity);
-  }
-
-  getBundles(): ComboBundle[] {
-    return this.remoteDataSource.getSeedBundles();
-  }
-
-  getCoupons(): Coupon[] {
-    return this.remoteDataSource
-      .getSeedCoupons()
-      .map(CatalogMapper.toCouponEntity);
-  }
-
-  getBanners(): PromoBanner[] {
-    return this.remoteDataSource.getSeedBanners();
+  async getCoupons(): AsyncResult<Coupon[]> {
+    try {
+      const raw = await this.remoteDataSource.fetchCoupons();
+      return okResult(raw.map(CatalogMapper.toCouponEntity), 'backend_api');
+    } catch (err) {
+      return errResult(
+        new NetworkError(
+          err instanceof Error ? err.message : 'Failed to load coupons',
+        ),
+        'backend_api',
+      );
+    }
   }
 
   searchProducts(
     query: string,
     categoryId?: string,
-    products: Product[] = this.getProducts(),
+    products: Product[] = [],
   ): Product[] {
     const q = query.trim().toLowerCase();
     return products.filter(product => {

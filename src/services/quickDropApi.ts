@@ -31,7 +31,7 @@ export type { CartTotals };
  */
 export const API_CONFIG = {
   baseUrl: API_RUNTIME_CONFIG.baseUrl,
-  mode: 'static_mock' as const,
+  mode: API_RUNTIME_CONFIG.mode,
 };
 
 function toApiResponse<T>(result: Result<T>, fallback: () => T): ApiResponse<T> {
@@ -44,7 +44,7 @@ function toApiResponse<T>(result: Result<T>, fallback: () => T): ApiResponse<T> 
   }
   return {
     data: fallback(),
-    source: 'static_mock',
+    source: 'backend_api',
     timestamp: result.meta.timestamp,
   };
 }
@@ -62,19 +62,9 @@ export function computeCouponDiscount(
 
 export function findBestCoupon(
   itemTotal: number,
-  coupons?: Coupon[],
+  coupons: Coupon[] = [],
 ): { coupon: Coupon; saving: number } | null {
-  if (!coupons) {
-    return appContainer.cartUseCases.findBestCoupon(itemTotal);
-  }
-  let best: { coupon: Coupon; saving: number } | null = null;
-  for (const coupon of coupons) {
-    const saving = computeCouponDiscount(coupon, itemTotal);
-    if (saving > 0 && (!best || saving > best.saving)) {
-      best = { coupon, saving };
-    }
-  }
-  return best;
+  return appContainer.cartUseCases.findBestCoupon(itemTotal, coupons);
 }
 
 export function mergeCartItemWithStock(
@@ -136,6 +126,7 @@ export function computeCartTotals(
   noCarryBag = false,
   redeemCoins = false,
   availableCoins = 0,
+  coupons: Coupon[] = [],
 ): CartTotals {
   return appContainer.cartUseCases.calculateTotals({
     cartItems,
@@ -146,6 +137,7 @@ export function computeCartTotals(
     noCarryBag,
     redeemCoins,
     availableCoins,
+    coupons,
   });
 }
 
@@ -158,48 +150,67 @@ export const catalogService = {
       products: Product[];
     }>
   > =>
-    toApiResponse(await appContainer.catalogUseCases.getHomeFeed(), () => {
-      const seed = appContainer.catalogUseCases.getInitialCatalog();
-      return {
-        categories: seed.categories,
-        banners: [],
-        stores: [],
-        products: seed.products,
-      };
-    }),
+    toApiResponse(await appContainer.catalogUseCases.getHomeFeed(), () => ({
+      categories: [],
+      banners: [],
+      stores: [],
+      products: [],
+      darkStores: [],
+      bundles: [],
+      coupons: [],
+      storefrontConfig: {
+        pricing: {
+          baseDeliveryFee: 25,
+          freeDeliveryThreshold: 199,
+          passFreeDeliveryThreshold: 99,
+          handlingFee: 4,
+          carryBagFee: 5,
+          passPlanPrice: 49,
+        },
+        deliverySlots: [],
+        paymentOptions: [],
+        dailyRewards: [],
+        freeGiftTiers: [],
+        trendingSearches: [],
+        launchHubs: [],
+        supportIssues: [],
+        faqItems: [],
+        deliveryInstructionChips: [],
+        tipAmounts: [],
+        riderQuickMessages: [],
+      },
+    })),
 
-  searchProducts: (query: string, categoryId?: string): Product[] =>
-    appContainer.catalogUseCases.searchProducts(query, categoryId),
+  searchProducts: (
+    query: string,
+    categoryId?: string,
+    products: Product[] = [],
+  ): Product[] =>
+    appContainer.catalogUseCases.searchProducts(query, categoryId, products),
 
   sortProducts: (list: Product[], sortBy: SortOption): Product[] =>
     appContainer.catalogUseCases.sortProducts(list, sortBy),
 };
 
 export const couponService = {
-  listCoupons: async (): Promise<ApiResponse<Coupon[]>> => ({
-    data: appContainer.catalogUseCases.getInitialCatalog().coupons,
-    source: 'static_mock',
-    timestamp: new Date().toISOString(),
-  }),
+  listCoupons: async (): Promise<ApiResponse<Coupon[]>> =>
+    toApiResponse(await appContainer.catalogUseCases.getCoupons(), () => []),
 
-  validateCoupon: (code: string, itemTotal: number) =>
-    appContainer.cartUseCases.validateCoupon(code, itemTotal),
+  validateCoupon: (code: string, itemTotal: number, coupons: Coupon[] = []) =>
+    appContainer.cartUseCases.validateCoupon(code, itemTotal, coupons),
 };
 
 export const addressService = {
-  listAddresses: async (): Promise<ApiResponse<Address[]>> =>
+  listAddresses: async (userId = 'usr-rohan'): Promise<ApiResponse<Address[]>> =>
     toApiResponse(
-      await appContainer.accountUseCases.listAddresses(),
-      () => appContainer.accountUseCases.getInitialAccountData().addresses,
+      await appContainer.accountUseCases.listAddresses(userId),
+      () => [],
     ),
 };
 
 export const orderService = {
   listOrders: async (): Promise<ApiResponse<Order[]>> =>
-    toApiResponse(
-      await appContainer.orderUseCases.listOrders(),
-      () => appContainer.orderUseCases.getInitialOrders(),
-    ),
+    toApiResponse(await appContainer.orderUseCases.listOrders(), () => []),
 
   listPaymentOptions: async () =>
     toApiResponse(
@@ -213,9 +224,8 @@ export const orderService = {
 };
 
 export const authService = {
-  getSession: async (): Promise<ApiResponse<UserProfile>> =>
-    toApiResponse(
-      await appContainer.authUseCases.getSession(),
-      () => appContainer.authUseCases.getInitialUser(),
+  getSession: async (userId = 'usr-rohan'): Promise<ApiResponse<UserProfile>> =>
+    toApiResponse(await appContainer.authUseCases.getSession(userId), () =>
+      appContainer.authUseCases.getGuestUser(),
     ),
 };

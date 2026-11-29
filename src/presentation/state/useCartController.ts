@@ -4,8 +4,10 @@ import {
   CartItem,
   ComboBundle,
   Coupon,
+  FreeGiftTier,
   PaymentMethodId,
   Product,
+  StorefrontPricing,
 } from '../../domain/entities/commerce';
 
 export function useCartController(params: {
@@ -13,6 +15,8 @@ export function useCartController(params: {
   products: Product[];
   coupons: Coupon[];
   bundles: ComboBundle[];
+  pricing?: StorefrontPricing;
+  freeGiftTiers?: FreeGiftTier[];
   defaultSlotId: string;
   isPassMember: boolean;
   loyaltyCoins: number;
@@ -24,6 +28,8 @@ export function useCartController(params: {
     products,
     coupons,
     bundles,
+    pricing,
+    freeGiftTiers,
     defaultSlotId,
     isPassMember,
     loyaltyCoins,
@@ -46,6 +52,12 @@ export function useCartController(params: {
   const [isGiftOrder, setIsGiftOrder] = useState<boolean>(false);
   const [giftMessage, setGiftMessage] = useState<string>('');
 
+  useEffect(() => {
+    if (!selectedSlotId && defaultSlotId) {
+      setSelectedSlotId(defaultSlotId);
+    }
+  }, [defaultSlotId, selectedSlotId]);
+
   const totals = useMemo(
     () =>
       container.cartUseCases.calculateTotals({
@@ -58,6 +70,9 @@ export function useCartController(params: {
         noCarryBag,
         redeemCoins,
         availableCoins: loyaltyCoins,
+        coupons,
+        pricing,
+        freeGiftTiers,
       }),
     [
       container,
@@ -70,6 +85,9 @@ export function useCartController(params: {
       noCarryBag,
       redeemCoins,
       loyaltyCoins,
+      coupons,
+      pricing,
+      freeGiftTiers,
     ],
   );
 
@@ -221,7 +239,11 @@ export function useCartController(params: {
   };
 
   const applyCoupon = (code: string) => {
-    const check = container.cartUseCases.validateCoupon(code, totals.itemTotal);
+    const check = container.cartUseCases.validateCoupon(
+      code,
+      totals.itemTotal,
+      coupons,
+    );
     if (!check.valid || !check.coupon) {
       showToast(check.message);
       return;

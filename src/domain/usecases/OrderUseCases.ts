@@ -7,20 +7,16 @@ import {
 export class OrderUseCases {
   constructor(private readonly orderRepo: OrderRepository) {}
 
-  getInitialOrders() {
-    return this.orderRepo.getInitialOrders();
-  }
-
-  getDeliverySlots() {
-    return this.orderRepo.getDeliverySlots();
-  }
-
-  listOrders() {
-    return this.orderRepo.listOrders();
+  listOrders(filters?: { phone?: string; userId?: string }) {
+    return this.orderRepo.listOrders(filters);
   }
 
   getPaymentOptions() {
     return this.orderRepo.getPaymentOptions();
+  }
+
+  getDeliverySlots() {
+    return this.orderRepo.getDeliverySlots();
   }
 
   placeOrderFromCart(params: BuildOrderParams) {

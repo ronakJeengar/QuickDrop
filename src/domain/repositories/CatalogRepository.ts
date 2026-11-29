@@ -3,10 +3,12 @@ import {
   Category,
   ComboBundle,
   Coupon,
+  DarkStore,
   Product,
   PromoBanner,
   SortOption,
   StoreCollection,
+  StorefrontConfig,
 } from '../entities/commerce';
 
 export interface HomeFeedData {
@@ -14,15 +16,15 @@ export interface HomeFeedData {
   banners: PromoBanner[];
   stores: StoreCollection[];
   products: Product[];
+  darkStores: DarkStore[];
+  bundles: ComboBundle[];
+  coupons: Coupon[];
+  storefrontConfig: StorefrontConfig;
 }
 
 export interface CatalogRepository {
   getHomeFeed(): AsyncResult<HomeFeedData>;
-  getCategories(): Category[];
-  getProducts(): Product[];
-  getBundles(): ComboBundle[];
-  getCoupons(): Coupon[];
-  getBanners(): PromoBanner[];
+  getCoupons(): AsyncResult<Coupon[]>;
   searchProducts(query: string, categoryId?: string, products?: Product[]): Product[];
   sortProducts(list: Product[], sortBy: SortOption): Product[];
 }

@@ -15,12 +15,6 @@ import { ProductCard } from '../components/ProductCard';
 import { ProductSvgArt } from '../components/svg/ProductSvgArt';
 import { QuickDropIcon } from '../components/svg/QuickDropIcons';
 import { APP_STRINGS } from '../core/constants';
-import {
-  DELIVERY_INSTRUCTION_CHIPS,
-  DELIVERY_SLOTS,
-  PAYMENT_OPTIONS,
-  TIP_AMOUNTS,
-} from '../data/mockCatalog';
 import { findBestCoupon } from '../services/quickDropApi';
 import { useAppStore } from '../store/AppStore';
 import { ThemePalette, useResponsive } from '../theme';
@@ -42,6 +36,10 @@ export function CartScreen({
     setCartOpen,
     cartItems,
     products,
+    coupons,
+    deliverySlots,
+    paymentOptions,
+    storefrontConfig,
     totals,
     getItemQuantity,
     addToCart,
@@ -86,7 +84,13 @@ export function CartScreen({
     .filter(p => p.tags.includes('impulse') && !cartProductIds.has(p.id))
     .slice(0, 5);
 
-  const freeThreshold = user.isPassMember ? 99 : 199;
+  const freeThreshold = user.isPassMember
+    ? storefrontConfig.pricing.passFreeDeliveryThreshold
+    : storefrontConfig.pricing.freeDeliveryThreshold;
+  const deliveryEtaMins =
+    selectedAddress?.etaMins ?? activeDarkStore?.etaMins ?? 10;
+  const deliveryChips = storefrontConfig.deliveryInstructionChips;
+  const tipAmounts = storefrontConfig.tipAmounts;
   const progressRatio = Math.min(1, totals.itemTotal / freeThreshold);
 
   return (
@@ -128,7 +132,7 @@ export function CartScreen({
               <Text style={styles.headerTitle}>Checkout</Text>
               <Text style={styles.headerSub}>
                 {totals.itemCount} {totals.itemCount === 1 ? 'item' : 'items'} ·
-                Delivery in {selectedAddress.etaMins} mins
+                Delivery in {deliveryEtaMins} mins
               </Text>
             </View>
             {cartItems.length > 0 ? (
@@ -217,7 +221,7 @@ export function CartScreen({
                         styles.slaBadgeText,
                         { color: theme.badgeYellowText },
                       ]}>
-                      {selectedAddress.etaMins} MINS
+                      {deliveryEtaMins} MINS
                     </Text>
                   </View>
                   <Text
@@ -536,7 +540,7 @@ export function CartScreen({
 
               {/* Coupon Row */}
               {(() => {
-                const bestCoupon = findBestCoupon(totals.itemTotal);
+                const bestCoupon = findBestCoupon(totals.itemTotal, coupons);
 
                 return (
                   <Pressable
@@ -642,7 +646,7 @@ export function CartScreen({
                   horizontal
                   showsHorizontalScrollIndicator={false}
                   contentContainerStyle={styles.chipsRow}>
-                  {DELIVERY_SLOTS.map(slot => {
+                  {deliverySlots.map(slot => {
                     const active = selectedSlotId === slot.id;
                     return (
                       <Pressable
@@ -740,7 +744,7 @@ export function CartScreen({
                   horizontal
                   showsHorizontalScrollIndicator={false}
                   contentContainerStyle={styles.chipsRow}>
-                  {DELIVERY_INSTRUCTION_CHIPS.map(chip => {
+                  {deliveryChips.map(chip => {
                     const active = deliveryNote === chip;
                     return (
                       <Pressable
@@ -784,7 +788,7 @@ export function CartScreen({
                   Tip Your Delivery Partner
                 </Text>
                 <View style={styles.tipsRow}>
-                  {TIP_AMOUNTS.map(amount => {
+                  {tipAmounts.map(amount => {
                     const active = selectedTip === amount;
                     return (
                       <Pressable
@@ -1151,7 +1155,7 @@ export function CartScreen({
                   ]}>
                   Pay Using
                 </Text>
-                {PAYMENT_OPTIONS.map(opt => {
+                {paymentOptions.map(opt => {
                   const selected = selectedPaymentMethod === opt.id;
                   const insufficientWallet =
                     opt.id === 'wallet' &&
@@ -1270,9 +1274,9 @@ export function CartScreen({
                     style={[styles.addrBarText, { color: theme.textPrimary }]}>
                     Delivering to{' '}
                     <Text style={styles.addrLabelBold}>
-                      {selectedAddress.label}
+                      {selectedAddress?.label ?? 'Add Address'}
                     </Text>{' '}
-                    · {selectedAddress.flatDetails}
+                    · {selectedAddress?.flatDetails ?? 'Tap Change to select'}
                   </Text>
                 </View>
                 <Text

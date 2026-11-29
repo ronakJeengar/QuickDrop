@@ -24,10 +24,9 @@ export interface BuildOrderParams {
 }
 
 export interface OrderRepository {
-  listOrders(): AsyncResult<Order[]>;
-  getInitialOrders(): Order[];
+  listOrders(filters?: { phone?: string; userId?: string }): AsyncResult<Order[]>;
   getPaymentOptions(): AsyncResult<PaymentOption[]>;
-  getDeliverySlots(): DeliverySlotOption[];
+  getDeliverySlots(): AsyncResult<DeliverySlotOption[]>;
   buildOrderFromCart(params: BuildOrderParams): Order;
   getNextOrderStage(order: Order): Order;
   generateRiderReply(userMessage: string): string;

@@ -21,7 +21,6 @@ import {
   isValidIndianMobile,
   isValidReferralCode,
 } from '../core/utils';
-import { LAUNCH_HUBS } from '../data/mockCatalog';
 import { formatIndianPhoneInput } from '../services/quickDropApi';
 import { useAppStore } from '../store/AppStore';
 import { ThemePalette, useResponsive } from '../theme';
@@ -45,7 +44,10 @@ export function AuthModal({ theme }: AuthModalProps) {
     loginUser,
     signUpUser,
     showToast,
+    storefrontConfig,
   } = useAppStore();
+  const launchHubs = storefrontConfig.launchHubs;
+  const defaultHub = launchHubs[0] ?? '';
 
   const [loginMethod, setLoginMethod] = useState<'mobile' | 'email'>('mobile');
   const [fullName, setFullName] = useState(user.fullName);
@@ -54,7 +56,7 @@ export function AuthModal({ theme }: AuthModalProps) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [selectedHub, setSelectedHub] = useState(
-    user.preferredHub ?? LAUNCH_HUBS[0],
+    user.preferredHub ?? launchHubs[0] ?? '',
   );
   const [referralCode, setReferralCode] = useState('');
   const [signupPureVeg, setSignupPureVeg] = useState(vegOnly);
@@ -73,7 +75,7 @@ export function AuthModal({ theme }: AuthModalProps) {
     setOtp('');
     setError('');
     setResendSeconds(APP_CONSTANTS.OTP_RESEND_SECONDS);
-    setSelectedHub(user.preferredHub ?? LAUNCH_HUBS[0]);
+    setSelectedHub(user.preferredHub ?? defaultHub);
     if (user.isLoggedIn || authModalMode === 'edit') {
       setFullName(user.fullName);
       setEmail(user.email);
@@ -98,6 +100,7 @@ export function AuthModal({ theme }: AuthModalProps) {
     user.email,
     user.phone,
     user.preferredHub,
+    defaultHub,
     vegOnly,
   ]);
 
@@ -824,7 +827,7 @@ export function AuthModal({ theme }: AuthModalProps) {
                     horizontal
                     showsHorizontalScrollIndicator={false}
                     contentContainerStyle={styles.hubChipsRow}>
-                    {LAUNCH_HUBS.map(hub => {
+                    {launchHubs.map(hub => {
                       const shortHub = hub.split(',')[0];
                       const active = selectedHub === hub;
                       return (

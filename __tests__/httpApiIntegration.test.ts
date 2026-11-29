@@ -7,6 +7,8 @@ import {
   HttpQuickDropApi,
   setApiAuthToken,
 } from '../src/data/datasources';
+import { createMockFetch, TEST_PRODUCTS } from './helpers/mockApiFetch';
+import { mapBackendProductToMobile } from '../src/data/mappers/backendMappers';
 
 describe('HTTP REST API Integration (Storefront, Auth, Payments & Account)', () => {
   const originalFetch = globalThis.fetch;
@@ -186,16 +188,17 @@ describe('HTTP REST API Integration (Storefront, Auth, Payments & Account)', () 
     });
     expect(savedSub).toBeTruthy();
 
-    const container = createAppContainer('static_mock');
+    const container = createAppContainer('remote_http', api);
+    const sampleProducts = TEST_PRODUCTS.map(mapBackendProductToMobile);
     const surgeTotals = container.cartUseCases.calculateTotals({
       cartItems: [
         {
-          productId: container.catalogUseCases.getInitialCatalog().products[0].id,
-          variantId: container.catalogUseCases.getInitialCatalog().products[0].variants[0].id,
+          productId: sampleProducts[0].id,
+          variantId: sampleProducts[0].variants[0].id,
           quantity: 1,
         },
       ],
-      products: container.catalogUseCases.getInitialCatalog().products,
+      products: sampleProducts,
       appliedCouponCode: null,
       tip: 0,
       surgeFee: 15,
@@ -204,11 +207,8 @@ describe('HTTP REST API Integration (Storefront, Auth, Payments & Account)', () 
     expect(surgeTotals.surgeFee).toBe(15);
   });
 
-  test('HttpRemoteDataSources hydrate from API and gracefully fall back offline', async () => {
-    globalThis.fetch = (async () => {
-      throw new Error('ECONNREFUSED');
-    }) as typeof fetch;
-
+  test('HttpRemoteDataSources hydrate full catalog and surface backend network errors explicitly', async () => {
+    globalThis.fetch = createMockFetch();
     const api = new HttpQuickDropApi();
     const catalogDs = new HttpCatalogRemoteDataSource(api);
     const orderDs = new HttpOrderRemoteDataSource(api);
@@ -220,8 +220,11 @@ describe('HTTP REST API Integration (Storefront, Auth, Payments & Account)', () 
     const orders = await orderDs.fetchOrders();
     expect(orders.length).toBeGreaterThanOrEqual(1);
 
-    const remoteContainer = createAppContainer('remote_http', api);
-    expect(remoteContainer.api).toBe(api);
+    globalThis.fetch = (async () => {
+      throw new Error('ECONNREFUSED');
+    }) as typeof fetch;
+
+    await expect(catalogDs.fetchHomeFeed()).rejects.toThrow('ECONNREFUSED');
   });
 
   test('HttpQuickDropApi surfaces typed HttpClientError on non-2xx responses', async () => {

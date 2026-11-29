@@ -1,31 +1,22 @@
-import { SortOption } from '../entities/commerce';
+import { Product, SortOption } from '../entities/commerce';
 import { CatalogRepository } from '../repositories/CatalogRepository';
 
 export class CatalogUseCases {
   constructor(private readonly catalogRepo: CatalogRepository) {}
 
-  getInitialCatalog() {
-    return {
-      categories: this.catalogRepo.getCategories(),
-      products: this.catalogRepo.getProducts(),
-      bundles: this.catalogRepo.getBundles(),
-      coupons: this.catalogRepo.getCoupons(),
-      banners: this.catalogRepo.getBanners(),
-    };
-  }
-
   getHomeFeed() {
     return this.catalogRepo.getHomeFeed();
   }
 
-  searchProducts(query: string, categoryId?: string) {
-    return this.catalogRepo.searchProducts(query, categoryId);
+  getCoupons() {
+    return this.catalogRepo.getCoupons();
   }
 
-  sortProducts<T extends ReturnType<CatalogRepository['getProducts']>>(
-    products: T,
-    sortBy: SortOption,
-  ) {
+  searchProducts(query: string, categoryId?: string, products: Product[] = []) {
+    return this.catalogRepo.searchProducts(query, categoryId, products);
+  }
+
+  sortProducts<T extends Product[]>(products: T, sortBy: SortOption) {
     return this.catalogRepo.sortProducts(products, sortBy);
   }
 }

@@ -22,9 +22,4 @@ export const APP_CONSTANTS = {
   REFERRAL_COINS_BONUS: 25,
   DEFAULT_SIGNUP_COINS_BONUS: 10,
   VALID_REFERRAL_CODES: ['QUICKREF50', 'WELCOME50'] as const,
-  DEMO_FALLBACK_USER: {
-    fullName: 'Rohan Verma',
-    phone: '9876543210',
-    email: 'rohan@gmail.com',
-  },
 } as const;

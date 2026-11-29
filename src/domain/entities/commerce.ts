@@ -258,8 +258,37 @@ export interface UserProfile {
 
 export interface ApiResponse<T> {
   data: T;
-  source: 'static_mock' | 'backend_api';
+  source: 'backend_api';
   timestamp: string;
+}
+
+export interface StorefrontPricing {
+  baseDeliveryFee: number;
+  freeDeliveryThreshold: number;
+  passFreeDeliveryThreshold: number;
+  handlingFee: number;
+  carryBagFee: number;
+  passPlanPrice: number;
+}
+
+export interface StorefrontFaqItem {
+  q: string;
+  a: string;
+}
+
+export interface StorefrontConfig {
+  pricing: StorefrontPricing;
+  deliverySlots: DeliverySlotOption[];
+  paymentOptions: PaymentOption[];
+  dailyRewards: DailyReward[];
+  freeGiftTiers: FreeGiftTier[];
+  trendingSearches: string[];
+  launchHubs: string[];
+  supportIssues: string[];
+  faqItems: StorefrontFaqItem[];
+  deliveryInstructionChips: string[];
+  tipAmounts: number[];
+  riderQuickMessages: string[];
 }
 
 export type SubscriptionFrequency = 'Daily' | 'Alternate Days' | 'Weekends';

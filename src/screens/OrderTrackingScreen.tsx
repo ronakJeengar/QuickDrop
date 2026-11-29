@@ -12,11 +12,6 @@ import DeliveryScooterHeroSvg from '../assets/svg/delivery-scooter-hero.svg';
 import { LiveDeliveryMap } from '../components/LiveDeliveryMap';
 import { ProductSvgArt } from '../components/svg/ProductSvgArt';
 import { QuickDropIcon } from '../components/svg/QuickDropIcons';
-import {
-  DELIVERY_INSTRUCTION_CHIPS,
-  RIDER_QUICK_MESSAGES,
-  TIP_AMOUNTS,
-} from '../data/mockCatalog';
 import { useAppStore } from '../store/AppStore';
 import { ThemePalette, useResponsive } from '../theme';
 import { OrderStage } from '../types/commerce';
@@ -73,7 +68,11 @@ export function OrderTrackingScreen({
     addPostOrderTip,
     setInvoiceOrder,
     showToast,
+    storefrontConfig,
   } = useAppStore();
+  const deliveryChips = storefrontConfig.deliveryInstructionChips;
+  const riderQuickMessages = storefrontConfig.riderQuickMessages;
+  const tipAmounts = storefrontConfig.tipAmounts;
 
   const [riderFeedback, setRiderFeedback] = useState<string>('');
   const [secondsRemaining, setSecondsRemaining] = useState<number>(540);
@@ -458,7 +457,7 @@ export function OrderTrackingScreen({
                   horizontal
                   showsHorizontalScrollIndicator={false}
                   contentContainerStyle={styles.quickMsgsRow}>
-                  {RIDER_QUICK_MESSAGES.map(quick => (
+                  {riderQuickMessages.map(quick => (
                     <Pressable
                       key={quick}
                       testID={`quick-msg-${quick}`}
@@ -534,7 +533,7 @@ export function OrderTrackingScreen({
                     horizontal
                     showsHorizontalScrollIndicator={false}
                     contentContainerStyle={styles.quickMsgsRow}>
-                    {DELIVERY_INSTRUCTION_CHIPS.map(chip => {
+                    {deliveryChips.map(chip => {
                       const active = activeTrackingOrder.deliveryNote === chip;
                       return (
                         <Pressable
@@ -584,7 +583,7 @@ export function OrderTrackingScreen({
                 Delivery
               </Text>
               <View style={styles.tipsRow}>
-                {TIP_AMOUNTS.slice(0, 3).map(amt => (
+                {tipAmounts.slice(0, 3).map(amt => (
                   <Pressable
                     key={amt}
                     testID={`post-tip-${amt}`}

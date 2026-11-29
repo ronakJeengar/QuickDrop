@@ -35,8 +35,18 @@ import {
   DARK_APP_THEME,
   FOOD_APP_THEME,
 } from '../src/theme';
+import { createMockFetch } from './helpers/mockApiFetch';
 
 describe('Core Constants, Theme, Utils & Unified AppImage', () => {
+  const originalFetch = globalThis.fetch;
+
+  beforeEach(() => {
+    globalThis.fetch = createMockFetch();
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
   test('exposes centralized constants, logos, strings, and theme tokens', () => {
     expect(APP_CONSTANTS.APP_NAME).toBe('QuickDrop');
     expect(APP_CONSTANTS.DEMO_OTP_CODE).toBe('1234');
@@ -146,8 +156,10 @@ describe('Core Constants, Theme, Utils & Unified AppImage', () => {
 
   test('Dark Mode switch toggles live dark palette in AccountScreen', async () => {
     let renderer!: ReactTestRenderer.ReactTestRenderer;
-    await ReactTestRenderer.act(() => {
+    await ReactTestRenderer.act(async () => {
       renderer = ReactTestRenderer.create(<App />);
+      await Promise.resolve();
+      await Promise.resolve();
     });
 
     await ReactTestRenderer.act(() => {

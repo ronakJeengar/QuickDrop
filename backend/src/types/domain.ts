@@ -242,6 +242,62 @@ export interface StoreCollectionRecord {
   isActive: boolean;
 }
 
+export interface ComboBundleRecord {
+  id: string;
+  title: string;
+  subtitle: string;
+  emoji: string;
+  comboSavingsLabel: string;
+  tintBg: string;
+  items: { productId: string; variantId: string }[];
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface StorefrontConfigRecord {
+  pricing: {
+    freeDeliveryThreshold: number;
+    passFreeDeliveryThreshold: number;
+    baseDeliveryFee: number;
+    handlingFee: number;
+    carryBagFee: number;
+    passPlanPrice: number;
+  };
+  deliverySlots: {
+    id: string;
+    label: string;
+    subtitle: string;
+    isExpress?: boolean;
+  }[];
+  paymentOptions: {
+    id: 'upi' | 'wallet' | 'card' | 'cod';
+    title: string;
+    subtitle: string;
+    badge?: string;
+  }[];
+  dailyRewards: {
+    id: string;
+    title: string;
+    subtitle: string;
+    type: 'cash' | 'coins';
+    amount: number;
+  }[];
+  freeGiftTiers: {
+    id: string;
+    threshold: number;
+    title: string;
+    emoji: string;
+    value: number;
+  }[];
+  trendingSearches: string[];
+  launchHubs: string[];
+  supportIssues: string[];
+  faqItems: { q: string; a: string }[];
+  deliveryInstructionChips: string[];
+  tipAmounts: number[];
+  riderQuickMessages: string[];
+}
+
 export interface SalesAnalyticsReport {
   averageOrderValue: number;
   cancellationRate: number;

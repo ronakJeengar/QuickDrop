@@ -2,7 +2,6 @@ import { AsyncResult } from '../../core/types/Result';
 import {
   Address,
   AddressLabel,
-  DailyReward,
   DeliverySubscription,
   ShoppingList,
   SupportTicket,
@@ -23,12 +22,11 @@ export interface CreateSupportTicketInput {
 }
 
 export interface AccountRepository {
-  listAddresses(): AsyncResult<Address[]>;
-  getInitialAddresses(): Address[];
-  getInitialWalletTransactions(): WalletTransaction[];
-  getInitialShoppingLists(): ShoppingList[];
-  getInitialSubscriptions(): DeliverySubscription[];
-  getDailyRewards(): DailyReward[];
+  listAddresses(userId: string): AsyncResult<Address[]>;
+  listWalletTransactions(userId: string): AsyncResult<WalletTransaction[]>;
+  listShoppingLists(userId: string): AsyncResult<ShoppingList[]>;
+  listSubscriptions(userId: string): AsyncResult<DeliverySubscription[]>;
+  listSupportTickets(): AsyncResult<SupportTicket[]>;
   createAddress(input: CreateAddressInput): Address;
   createSupportTicket(input: CreateSupportTicketInput): SupportTicket;
 }

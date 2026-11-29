@@ -1,82 +1,149 @@
 import {
+  mapBackendAddressToMobile,
   mapBackendBannerToMobile,
   mapBackendCategoryToMobile,
+  mapBackendCollectionToMobile,
+  mapBackendComboToMobile,
+  mapBackendCouponToMobile,
+  mapBackendDarkStoreToMobile,
   mapBackendOrderToMobile,
   mapBackendProductToMobile,
+  mapBackendShoppingListToMobile,
+  mapBackendStorefrontConfigToMobile,
+  mapBackendSubscriptionToMobile,
+  mapBackendTicketToMobile,
+  mapBackendWalletTxToMobile,
 } from '../mappers/backendMappers';
 import {
-  CategoryModel,
+  AddressModel,
+  CouponModel,
+  DeliverySlotModel,
+  DeliverySubscriptionModel,
   OrderModel,
   PaymentOptionModel,
-  ProductModel,
-  PromoBannerModel,
-  StoreCollectionModel,
+  ShoppingListModel,
+  UserProfileModel,
+  WalletTransactionModel,
 } from '../models';
-import { DummyAccountRemoteDataSource } from './DummyAccountRemoteDataSource';
-import { DummyAuthRemoteDataSource } from './DummyAuthRemoteDataSource';
-import { DummyCatalogRemoteDataSource } from './DummyCatalogRemoteDataSource';
-import { DummyOrderRemoteDataSource } from './DummyOrderRemoteDataSource';
+import { SupportTicket } from '../../domain/entities/commerce';
+import {
+  AccountRemoteDataSource,
+  AuthRemoteDataSource,
+  CatalogRemoteDataSource,
+  OrderRemoteDataSource,
+  RemoteHomeFeedPayload,
+} from './RemoteDataSources';
 import { HttpQuickDropApi, quickDropApi } from './HttpQuickDropApi';
 
 /**
- * HTTP-backed CatalogRemoteDataSource with graceful fallback to offline seed data.
+ * HTTP-backed CatalogRemoteDataSource reading directly from PostgreSQL APIs.
  */
-export class HttpCatalogRemoteDataSource extends DummyCatalogRemoteDataSource {
-  constructor(private readonly api: HttpQuickDropApi = quickDropApi) {
-    super();
+export class HttpCatalogRemoteDataSource implements CatalogRemoteDataSource {
+  constructor(private readonly api: HttpQuickDropApi = quickDropApi) {}
+
+  async fetchHomeFeed(): Promise<RemoteHomeFeedPayload> {
+    const remote = await this.api.getHomeCatalog();
+    return {
+      categories: remote.categories.map(mapBackendCategoryToMobile),
+      banners: remote.banners.map(mapBackendBannerToMobile),
+      stores: (remote.collections ?? []).map(mapBackendCollectionToMobile),
+      products: remote.products.map(mapBackendProductToMobile),
+      darkStores: (remote.darkStores ?? []).map(mapBackendDarkStoreToMobile),
+      bundles: (remote.combos ?? []).map(mapBackendComboToMobile),
+      coupons: (remote.coupons ?? []).map(mapBackendCouponToMobile),
+      storefrontConfig: mapBackendStorefrontConfigToMobile(
+        remote.storefrontConfig,
+      ),
+    };
   }
 
-  override async fetchHomeFeed(): Promise<{
-    categories: CategoryModel[];
-    banners: PromoBannerModel[];
-    stores: StoreCollectionModel[];
-    products: ProductModel[];
-  }> {
-    try {
-      const remote = await this.api.getHomeCatalog();
-      return {
-        categories:
-          remote.categories.length > 0
-            ? remote.categories.map(mapBackendCategoryToMobile)
-            : this.getSeedCategories(),
-        banners:
-          remote.banners.length > 0
-            ? remote.banners.map(mapBackendBannerToMobile)
-            : this.getSeedBanners(),
-        stores: this.getSeedStores(),
-        products:
-          remote.products.length > 0
-            ? remote.products.map(mapBackendProductToMobile)
-            : this.getSeedProducts(),
-      };
-    } catch {
-      return super.fetchHomeFeed();
-    }
+  async fetchCoupons(): Promise<CouponModel[]> {
+    const remote = await this.api.getCoupons();
+    return remote.map(mapBackendCouponToMobile);
   }
 }
 
 /**
- * HTTP-backed OrderRemoteDataSource querying `/api/v1/orders` with offline fallback.
+ * HTTP-backed OrderRemoteDataSource querying `/api/v1/orders` and storefront config.
  */
-export class HttpOrderRemoteDataSource extends DummyOrderRemoteDataSource {
-  constructor(private readonly api: HttpQuickDropApi = quickDropApi) {
-    super();
+export class HttpOrderRemoteDataSource implements OrderRemoteDataSource {
+  constructor(private readonly api: HttpQuickDropApi = quickDropApi) {}
+
+  async fetchOrders(filters?: {
+    phone?: string;
+    userId?: string;
+  }): Promise<OrderModel[]> {
+    const remote = await this.api.listUserOrders(filters);
+    return remote.map(o => mapBackendOrderToMobile(o));
   }
 
-  override async fetchOrders(): Promise<OrderModel[]> {
-    try {
-      const remote = await this.api.listUserOrders();
-      return remote.map(o => mapBackendOrderToMobile(o));
-    } catch {
-      return super.fetchOrders();
-    }
+  async fetchPaymentOptions(): Promise<PaymentOptionModel[]> {
+    const cfg = await this.api.getStorefrontConfig();
+    return mapBackendStorefrontConfigToMobile(cfg).paymentOptions;
   }
 
-  override async fetchPaymentOptions(): Promise<PaymentOptionModel[]> {
-    return super.fetchPaymentOptions();
+  async fetchDeliverySlots(): Promise<DeliverySlotModel[]> {
+    const cfg = await this.api.getStorefrontConfig();
+    return mapBackendStorefrontConfigToMobile(cfg).deliverySlots;
   }
 }
 
-export class HttpAuthRemoteDataSource extends DummyAuthRemoteDataSource {}
+/**
+ * HTTP-backed AuthRemoteDataSource loading profile directly from PostgreSQL.
+ */
+export class HttpAuthRemoteDataSource implements AuthRemoteDataSource {
+  constructor(private readonly api: HttpQuickDropApi = quickDropApi) {}
 
-export class HttpAccountRemoteDataSource extends DummyAccountRemoteDataSource {}
+  async fetchCurrentSession(
+    userId = 'usr-rohan',
+  ): Promise<UserProfileModel> {
+    const remote = await this.api.getAuthProfile(userId);
+    return {
+      fullName: remote.fullName,
+      phone: remote.phone,
+      email: remote.email,
+      walletBalance: Number(remote.walletBalance ?? 0),
+      loyaltyCoins: Number(remote.loyaltyCoins ?? 0),
+      isPassMember: Boolean(remote.isPassMember),
+      isLoggedIn: true,
+      preferredHub: remote.preferredHub ?? undefined,
+      authProvider: 'mobile',
+    };
+  }
+}
+
+/**
+ * HTTP-backed AccountRemoteDataSource loading addresses, wallet, lists, subscriptions & tickets from PostgreSQL.
+ */
+export class HttpAccountRemoteDataSource implements AccountRemoteDataSource {
+  constructor(private readonly api: HttpQuickDropApi = quickDropApi) {}
+
+  async fetchAddresses(userId: string): Promise<AddressModel[]> {
+    const remote = await this.api.listAddresses(userId);
+    return remote.map(mapBackendAddressToMobile);
+  }
+
+  async fetchWalletTransactions(
+    userId: string,
+  ): Promise<WalletTransactionModel[]> {
+    const remote = await this.api.listWalletTransactions(userId);
+    return remote.map(mapBackendWalletTxToMobile);
+  }
+
+  async fetchShoppingLists(userId: string): Promise<ShoppingListModel[]> {
+    const remote = await this.api.listShoppingLists(userId);
+    return remote.map(mapBackendShoppingListToMobile);
+  }
+
+  async fetchSubscriptions(
+    userId: string,
+  ): Promise<DeliverySubscriptionModel[]> {
+    const remote = await this.api.listSubscriptions(userId);
+    return remote.map(mapBackendSubscriptionToMobile);
+  }
+
+  async fetchSupportTickets(): Promise<SupportTicket[]> {
+    const remote = await this.api.listSupportTickets();
+    return remote.map(mapBackendTicketToMobile);
+  }
+}
