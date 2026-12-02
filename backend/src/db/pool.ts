@@ -14,12 +14,30 @@ export interface DbExecutor extends DbClient {
   withTransaction<R>(fn: (client: DbClient) => Promise<R>): Promise<R>;
 }
 
+function shouldUseSsl(connectionString: string): boolean {
+  const mode = ENV.DATABASE_SSL.toLowerCase();
+  if (mode === 'true' || mode === 'require') {
+    return true;
+  }
+  if (mode === 'false' || mode === 'disable') {
+    return false;
+  }
+  if (/sslmode=(require|verify-ca|verify-full|no-verify)/i.test(connectionString)) {
+    return true;
+  }
+  return !/(?:\/\/|@)(localhost|127\.0\.0\.1|postgres)(:|\/|$)/i.test(
+    connectionString,
+  );
+}
+
 export function createPgPool(connectionString = ENV.DATABASE_URL): Pool {
+  const useSsl = shouldUseSsl(connectionString);
   return new Pool({
     connectionString,
+    ssl: useSsl ? { rejectUnauthorized: false } : undefined,
     max: 10,
     idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 5000,
+    connectionTimeoutMillis: 15000,
   });
 }
 

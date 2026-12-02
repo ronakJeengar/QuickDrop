@@ -62,7 +62,7 @@ export function BottomSheetModal({
           style={[
             styles.sheet,
             {
-              backgroundColor: theme.screenBg,
+              backgroundColor: theme.cardBg,
               maxHeight: maxHeightPct ?? r.sheetMaxHeight,
               maxWidth: r.sheetMaxWidth,
             },

@@ -27,13 +27,20 @@ export const ToastBanner = React.memo(function ToastBannerInner({
       style={[
         styles.container,
         {
-          top: topInset + 12,
-          left: 16 + r.safeLeft,
-          right: 16 + r.safeRight,
-          maxWidth: r.narrowMaxWidth,
+          top: r.headerTopPadding(topInset, 12),
+          left: r.headerPaddingLeft,
+          right: r.headerPaddingRight,
         },
       ]}>
-      <View style={[styles.pill, { backgroundColor: theme.brandDeep }]}>
+      <View
+        style={[
+          styles.pill,
+          {
+            backgroundColor: theme.brandDeep,
+            borderColor: theme.isDark ? theme.borderStrong : theme.brandDeep,
+            borderWidth: theme.isDark ? 1 : 0,
+          },
+        ]}>
         <QuickDropIcon
           name="check"
           size={14}

@@ -162,12 +162,12 @@ export function OrderTrackingScreen({
             styles.hero,
             {
               backgroundColor: theme.heroOrange,
-              paddingTop: topInset + 10,
-              paddingLeft: r.pagePaddingX + r.headerSafeLeft,
-              paddingRight: r.pagePaddingX + r.headerSafeRight,
+              paddingTop: r.headerTopPadding(topInset),
+              paddingLeft: r.headerPaddingLeft,
+              paddingRight: r.headerPaddingRight,
             },
           ]}>
-          <View style={[styles.responsiveShell, { maxWidth: r.narrowMaxWidth }]}>
+          <View style={styles.responsiveShell}>
           <View style={styles.topRow}>
             <Pressable
               testID="close-tracking-btn"
@@ -233,7 +233,6 @@ export function OrderTrackingScreen({
             styles.body,
             styles.responsiveShell,
             {
-              maxWidth: r.narrowMaxWidth,
               paddingLeft: r.pagePaddingX + r.safeLeft,
               paddingRight: r.pagePaddingX + r.safeRight,
               paddingBottom: Math.max(bottomInset, 16) + 16,
@@ -257,7 +256,7 @@ export function OrderTrackingScreen({
             style={[
               styles.card,
               {
-                backgroundColor: theme.screenBg,
+                backgroundColor: theme.cardBg,
                 borderColor: theme.divider,
               },
             ]}>
@@ -347,7 +346,7 @@ export function OrderTrackingScreen({
             style={[
               styles.card,
               {
-                backgroundColor: theme.screenBg,
+                backgroundColor: theme.cardBg,
                 borderColor: theme.divider,
               },
             ]}>
@@ -446,7 +445,7 @@ export function OrderTrackingScreen({
                         {
                           backgroundColor: isUser
                             ? theme.brandOrange
-                            : theme.screenBg,
+                            : theme.cardBg,
                           borderColor: theme.divider,
                         },
                       ]}>
@@ -477,7 +476,7 @@ export function OrderTrackingScreen({
                       style={[
                         styles.quickMsgChip,
                         {
-                          backgroundColor: theme.screenBg,
+                          backgroundColor: theme.cardBg,
                           borderColor: theme.chipBorder,
                         },
                       ]}>
@@ -503,7 +502,7 @@ export function OrderTrackingScreen({
                     style={[
                       styles.chatInput,
                       {
-                        backgroundColor: theme.screenBg,
+                        backgroundColor: theme.cardBg,
                         borderColor: theme.inputBorder,
                         color: theme.textPrimary,
                       },
@@ -529,7 +528,7 @@ export function OrderTrackingScreen({
               style={[
                 styles.card,
                 {
-                  backgroundColor: theme.screenBg,
+                  backgroundColor: theme.cardBg,
                   borderColor: theme.divider,
                 },
               ]}>
@@ -622,7 +621,7 @@ export function OrderTrackingScreen({
             style={[
               styles.card,
               {
-                backgroundColor: theme.screenBg,
+                backgroundColor: theme.cardBg,
                 borderColor: theme.divider,
               },
             ]}>
@@ -701,7 +700,7 @@ export function OrderTrackingScreen({
               style={[
                 styles.card,
                 {
-                  backgroundColor: theme.screenBg,
+                  backgroundColor: theme.cardBg,
                   borderColor: theme.brandOrange,
                 },
               ]}>
@@ -752,7 +751,7 @@ export function OrderTrackingScreen({
             style={[
               styles.card,
               {
-                backgroundColor: theme.screenBg,
+                backgroundColor: theme.cardBg,
                 borderColor: theme.divider,
               },
             ]}>

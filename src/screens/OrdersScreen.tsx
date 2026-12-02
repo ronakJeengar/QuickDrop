@@ -83,12 +83,12 @@ export function OrdersScreen({ theme, topInset }: OrdersScreenProps) {
           styles.header,
           {
             backgroundColor: theme.heroOrange,
-            paddingTop: topInset + 10,
-            paddingLeft: r.pagePaddingX + r.headerSafeLeft,
-            paddingRight: r.pagePaddingX + r.headerSafeRight,
+            paddingTop: r.headerTopPadding(topInset),
+            paddingLeft: r.headerPaddingLeft,
+            paddingRight: r.headerPaddingRight,
           },
         ]}>
-        <View style={[styles.responsiveShell, { maxWidth: r.narrowMaxWidth }]}>
+        <View style={styles.responsiveShell}>
           <Text style={[styles.headerTitle, { fontSize: r.fs(20) }]}>
             {APP_STRINGS.orders.title}
           </Text>
@@ -104,7 +104,7 @@ export function OrdersScreen({ theme, topInset }: OrdersScreenProps) {
           style={[
             styles.filterBar,
             {
-              backgroundColor: theme.screenBg,
+              backgroundColor: theme.cardBg,
               borderBottomColor: theme.divider,
             },
           ]}
@@ -167,7 +167,6 @@ export function OrdersScreen({ theme, topInset }: OrdersScreenProps) {
           styles.list,
           styles.responsiveShell,
           {
-            maxWidth: r.narrowMaxWidth,
             paddingLeft: r.pagePaddingX + r.safeLeft,
             paddingRight: r.pagePaddingX + r.safeRight,
           },
@@ -217,7 +216,7 @@ export function OrdersScreen({ theme, topInset }: OrdersScreenProps) {
                 style={[
                   styles.orderCard,
                   {
-                    backgroundColor: theme.screenBg,
+                    backgroundColor: theme.cardBg,
                     borderColor: isLive ? theme.brandOrange : theme.divider,
                   },
                 ]}>
@@ -322,13 +321,17 @@ export function OrdersScreen({ theme, topInset }: OrdersScreenProps) {
                       <QuickDropIcon
                         name="scooter"
                         size={13}
-                        color={theme.brandOrangeDark}
+                        color={theme.isDark ? theme.brandOrange : theme.brandOrangeDark}
                       />
                       <Text
                         numberOfLines={1}
                         style={[
                           styles.riderMiniText,
-                          { color: theme.brandOrangeDark },
+                          {
+                            color: theme.isDark
+                              ? theme.brandOrange
+                              : theme.brandOrangeDark,
+                          },
                         ]}>
                         {order.riderName} ·{' '}
                         {(order.riderDistanceKm ?? 1.2).toFixed(1)} km away ·{' '}
@@ -350,7 +353,7 @@ export function OrdersScreen({ theme, topInset }: OrdersScreenProps) {
                         key={`${item.productId}-${item.variantId}`}
                         style={[
                           styles.emojiBox,
-                          { backgroundColor: theme.screenBg },
+                          { backgroundColor: theme.surfaceElevated },
                         ]}>
                         <ProductSvgArt productId={item.productId} size={22} />
                       </View>
@@ -540,6 +543,7 @@ const styles = StyleSheet.create({
   },
   filterBar: {
     flexGrow: 0,
+    flexShrink: 0,
     borderBottomWidth: 1,
   },
   filterBarContent: {

@@ -32,6 +32,9 @@ export interface ResponsiveMetrics {
   safeRight: number;
   headerSafeLeft: number;
   headerSafeRight: number;
+  headerPaddingLeft: number;
+  headerPaddingRight: number;
+  headerTopPadding: (topInset: number, extra?: number) => number;
   usableWidth: number;
   isLandscape: boolean;
   isShortHeight: boolean;
@@ -130,16 +133,20 @@ export function computeResponsiveMetrics(
 
   const headerSafeLeft = Math.max(0, rawSafeLeft);
   const headerSafeRight = Math.max(0, rawSafeRight);
-  // Top-corner punch-hole cutouts on Android report insets.right across the full height even when
-  // navigation sits at the bottom; only apply horizontal insets to body/tabs for true side bars.
+  const isShortHeight = safeHeight < RESPONSIVE_BREAKPOINTS.shortHeightMax;
+  // Full-height side insets only apply to short landscape screens (e.g. Dynamic Island/notch
+  // iPhones in landscape, or rare Android phones with a side nav bar when rawSafeBottom === 0).
+  // Foldables & tablets (!isShortHeight) only report corner punch-hole cutouts in insets.left/right,
+  // so applying them to body/BottomTabBar leaves an empty white strip down the entire right edge.
   const hasFullHeightSideInset =
-    platformOS === 'ios' ? isLandscape : isLandscape && rawSafeBottom === 0;
+    platformOS === 'ios'
+      ? isLandscape && isShortHeight
+      : isLandscape && isShortHeight && rawSafeBottom === 0;
   const safeLeft = hasFullHeightSideInset ? headerSafeLeft : 0;
   const safeRight = hasFullHeightSideInset ? headerSafeRight : 0;
 
   const usableWidth = Math.max(280, safeWidth - safeLeft - safeRight);
 
-  const isShortHeight = safeHeight < RESPONSIVE_BREAKPOINTS.shortHeightMax;
   const deviceClass = getDeviceClass(usableWidth);
 
   const isCompact = deviceClass === 'compact';
@@ -149,10 +156,9 @@ export function computeResponsiveMetrics(
   const isLargeTablet = deviceClass === 'largeTablet';
   const isTabletOrDuo = usableWidth > RESPONSIVE_BREAKPOINTS.phoneMax;
 
-  const pageMaxWidth = usableWidth >= 1280 ? 1280 : usableWidth;
+  const pageMaxWidth = usableWidth;
 
-  const narrowMaxWidth =
-    usableWidth >= 900 ? Math.min(usableWidth, 880) : usableWidth;
+  const narrowMaxWidth = pageMaxWidth;
 
   const sheetMaxWidth = isTabletOrDuo
     ? Math.min(usableWidth - 32, 600)
@@ -163,14 +169,22 @@ export function computeResponsiveMetrics(
     isTablet ? 460 : 372,
   );
 
-  const tabBarMaxWidth =
-    usableWidth >= 1024 ? Math.min(usableWidth, 960) : undefined;
+  const tabBarMaxWidth = undefined;
 
-  const floatingBarMaxWidth =
-    usableWidth >= 1024 ? Math.min(usableWidth, 920) : undefined;
+  const floatingBarMaxWidth = undefined;
 
   const pagePaddingX = isCompact ? 12 : isTabletOrDuo ? 20 : 16;
   const gridGap = isCompact ? 8 : isTabletOrDuo ? 12 : 10;
+
+  // In landscape, topInset can be small or 0 while device corners may be rounded;
+  // reserve horizontal corner clearance on top app bars in addition to any cutout inset.
+  const headerCornerInset = isLandscape ? 8 : 0;
+  const headerPaddingLeft =
+    pagePaddingX + Math.max(headerSafeLeft, headerCornerInset);
+  const headerPaddingRight =
+    pagePaddingX + Math.max(headerSafeRight, headerCornerInset);
+  const headerTopPadding = (topInset: number, extra = 10): number =>
+    Math.max(Math.max(0, topInset) + extra, 18);
 
   const contentWidth = Math.min(usableWidth, pageMaxWidth);
   const contentInnerWidth = Math.max(240, contentWidth - pagePaddingX * 2);
@@ -189,8 +203,7 @@ export function computeResponsiveMetrics(
     gridGap,
   );
 
-  const storeColumns =
-    usableWidth >= 1024 ? 4 : usableWidth >= 540 ? 3 : 2;
+  const storeColumns = usableWidth >= 540 ? 3 : 2;
   const storeCardWidth = getGridCardWidth(
     contentInnerWidth,
     storeColumns,
@@ -230,7 +243,7 @@ export function computeResponsiveMetrics(
   const bannerRatio = isTabletOrDuo ? 0.52 : isLandscape ? 0.48 : 0.8;
   const bannerCardWidth = Math.min(
     Math.round(contentInnerWidth * bannerRatio),
-    360,
+    420,
   );
 
   const comboCardWidth = isCompact ? 194 : isTabletOrDuo ? 238 : 214;
@@ -283,6 +296,9 @@ export function computeResponsiveMetrics(
     safeRight,
     headerSafeLeft,
     headerSafeRight,
+    headerPaddingLeft,
+    headerPaddingRight,
+    headerTopPadding,
     usableWidth,
     isLandscape,
     isShortHeight,

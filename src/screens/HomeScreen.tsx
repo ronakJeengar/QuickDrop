@@ -22,7 +22,7 @@ import {
 import { APP_CONSTANTS, APP_STRINGS } from '../core/constants';
 import { formatCountdown, getInitials } from '../core/utils';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette, useResponsive } from '../theme';
+import { resolveTintBg, ThemePalette, useResponsive } from '../theme';
 
 interface HomeScreenProps {
   theme: ThemePalette;
@@ -229,15 +229,15 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
           styles.heroHeader,
           {
             backgroundColor: theme.heroOrange,
-            paddingTop: topInset + 10,
-            paddingLeft: r.pagePaddingX + r.headerSafeLeft,
-            paddingRight: r.pagePaddingX + r.headerSafeRight,
+            paddingTop: r.headerTopPadding(topInset),
+            paddingLeft: r.headerPaddingLeft,
+            paddingRight: r.headerPaddingRight,
           },
         ]}>
         <View pointerEvents="none" style={styles.heroGlowCircle} />
         <View pointerEvents="none" style={styles.heroGlowCircleSmall} />
 
-        <View style={[styles.responsiveContainer, { maxWidth: r.pageMaxWidth }]}>
+        <View style={styles.responsiveContainer}>
         {/* Brand & ETA Bar */}
         <View style={styles.topBar}>
           <View style={styles.brandLeft}>
@@ -338,7 +338,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
           <Pressable
             testID="home-search-bar"
             onPress={() => setSearchOpen(true)}
-            style={[styles.searchBox, { backgroundColor: theme.screenBg }]}>
+            style={[styles.searchBox, { backgroundColor: theme.inputBg }]}>
             <QuickDropIcon
               name="search"
               size={16}
@@ -437,12 +437,13 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
             paddingRight: r.safeRight,
           },
         ]}>
-        <View style={[styles.responsiveContainer, { maxWidth: r.pageMaxWidth }]}>
+        <View style={styles.responsiveContainer}>
         {products.length === 0 && (isCatalogLoading || apiSyncError) ? (
           <View
             style={[
               styles.apiBanner,
               {
+                marginHorizontal: r.pagePaddingX,
                 backgroundColor: apiSyncError ? theme.errorSoft : theme.accentSoft,
                 borderColor: apiSyncError ? theme.error : theme.accentBorder,
               },
@@ -479,14 +480,21 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
             secondaryLabel={APP_STRINGS.home.signUpCta}
             onLogin={() => openAuthModal('login')}
             onSignUp={() => openAuthModal('signup')}
-            style={styles.homeAuthCardMargin}
+            style={[
+              styles.homeAuthCardMargin,
+              { marginHorizontal: r.pagePaddingX },
+            ]}
           />
         ) : null}
         {/* Quick Feature Shortcuts */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.shortcutsRow}>
+          contentContainerStyle={[
+            styles.shortcutsRow,
+            { paddingHorizontal: r.pagePaddingX },
+            (r.isTabletOrDuo || r.isLandscape) && styles.wideStripGrow,
+          ]}>
           {[
             {
               id: 'sc-rewards',
@@ -518,6 +526,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
               onPress={item.onPress}
               style={[
                 styles.shortcutPill,
+                (r.isTabletOrDuo || r.isLandscape) && styles.wideChipFlex,
                 {
                   backgroundColor: theme.surfaceAlt,
                   borderColor: theme.divider,
@@ -545,6 +554,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
             style={[
               styles.liveOrderCard,
               {
+                marginHorizontal: r.pagePaddingX,
                 backgroundColor: theme.accentSoft,
                 borderColor: theme.brandOrange,
               },
@@ -590,7 +600,10 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.bannersRow}>
+          contentContainerStyle={[
+            styles.bannersRow,
+            { paddingHorizontal: r.pagePaddingX },
+          ]}>
           {banners.map(banner => (
             <Pressable
               key={banner.id}
@@ -643,7 +656,8 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
         </ScrollView>
 
         {/* Shop by Category Grid (4 columns) */}
-        <View style={styles.sectionHeader}>
+        <View
+          style={[styles.sectionHeader, { paddingHorizontal: r.pagePaddingX }]}>
           <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
             Shop by Category
           </Text>
@@ -666,7 +680,10 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
               onPress={() => openCategory(cat.id)}
               style={[styles.catTile, { width: r.homeCategoryTileWidthPct }]}>
               <View
-                style={[styles.catIconBox, { backgroundColor: cat.tintBg }]}>
+                style={[
+                  styles.catIconBox,
+                  { backgroundColor: resolveTintBg(cat.tintBg, theme.isDark) },
+                ]}>
                 <CategorySvgIcon categoryId={cat.id} size={40} />
               </View>
               <Text
@@ -685,6 +702,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
             style={[
               styles.reorderCard,
               {
+                marginHorizontal: r.pagePaddingX,
                 backgroundColor: theme.surfaceAlt,
                 borderColor: theme.divider,
               },
@@ -696,7 +714,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
                     key={`${item.productId}-${item.variantId}`}
                     style={[
                       styles.reorderEmojiChip,
-                      { backgroundColor: theme.screenBg },
+                      { backgroundColor: theme.surfaceElevated },
                     ]}>
                     <ProductSvgArt productId={item.productId} size={20} />
                   </View>
@@ -728,7 +746,8 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
         ) : null}
 
         {/* Bestsellers Shelf */}
-        <View style={styles.sectionHeader}>
+        <View
+          style={[styles.sectionHeader, { paddingHorizontal: r.pagePaddingX }]}>
           <View>
             <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
               Bestsellers in 10 mins
@@ -742,7 +761,10 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.productRail}>
+          contentContainerStyle={[
+            styles.productRail,
+            { paddingHorizontal: r.pagePaddingX },
+          ]}>
           {bestsellers.map(product => (
             <ProductCard
               key={product.id}
@@ -754,7 +776,8 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
         </ScrollView>
 
         {/* Explore Stores */}
-        <View style={styles.sectionHeader}>
+        <View
+          style={[styles.sectionHeader, { paddingHorizontal: r.pagePaddingX }]}>
           <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
             Explore QuickDrop Stores
           </Text>
@@ -771,7 +794,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
               style={[
                 styles.storeCard,
                 {
-                  backgroundColor: store.tintBg,
+                  backgroundColor: resolveTintBg(store.tintBg, theme.isDark),
                   borderColor: theme.divider,
                   width: r.storeCardWidth,
                 },
@@ -781,13 +804,17 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
                 <View
                   style={[
                     styles.storeBadge,
-                    { backgroundColor: theme.screenBg },
+                    { backgroundColor: theme.cardBg },
                   ]}>
                   <Text
                     numberOfLines={1}
                     style={[
                       styles.storeBadgeText,
-                      { color: theme.brandOrangeDark },
+                      {
+                        color: theme.isDark
+                          ? theme.brandOrange
+                          : theme.brandOrangeDark,
+                      },
                     ]}>
                     {store.badge}
                   </Text>
@@ -808,7 +835,8 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
         </View>
 
         {/* 1-Tap Combo Bundles */}
-        <View style={styles.sectionHeader}>
+        <View
+          style={[styles.sectionHeader, { paddingHorizontal: r.pagePaddingX }]}>
           <View>
             <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
               Smart 1-Tap Combos
@@ -821,7 +849,10 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.combosRail}>
+          contentContainerStyle={[
+            styles.combosRail,
+            { paddingHorizontal: r.pagePaddingX },
+          ]}>
           {bundles.map(combo => (
             <View
               key={combo.id}
@@ -829,7 +860,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
               style={[
                 styles.comboCard,
                 {
-                  backgroundColor: combo.tintBg,
+                  backgroundColor: resolveTintBg(combo.tintBg, theme.isDark),
                   borderColor: theme.divider,
                   width: r.comboCardWidth,
                 },
@@ -872,7 +903,8 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
         </ScrollView>
 
         {/* Flash Deals Shelf with Live Countdown */}
-        <View style={styles.sectionHeader}>
+        <View
+          style={[styles.sectionHeader, { paddingHorizontal: r.pagePaddingX }]}>
           <View style={styles.flashHeaderLeft}>
             <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
               Crazy Flash Deals
@@ -888,7 +920,10 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.productRail}>
+          contentContainerStyle={[
+            styles.productRail,
+            { paddingHorizontal: r.pagePaddingX },
+          ]}>
           {deals.map(product => (
             <ProductCard
               key={product.id}
@@ -900,7 +935,8 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
         </ScrollView>
 
         {/* Morning Breakfast Shelf */}
-        <View style={styles.sectionHeader}>
+        <View
+          style={[styles.sectionHeader, { paddingHorizontal: r.pagePaddingX }]}>
           <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
             Morning Breakfast Rush
           </Text>
@@ -908,7 +944,10 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.productRail}>
+          contentContainerStyle={[
+            styles.productRail,
+            { paddingHorizontal: r.pagePaddingX },
+          ]}>
           {breakfast.map(product => (
             <ProductCard
               key={product.id}
@@ -920,7 +959,8 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
         </ScrollView>
 
         {/* Quick Discovery Pills + Instant Grid */}
-        <View style={styles.sectionHeader}>
+        <View
+          style={[styles.sectionHeader, { paddingHorizontal: r.pagePaddingX }]}>
           <Text
             numberOfLines={1}
             style={[
@@ -939,7 +979,11 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.quickTagsRow}>
+          contentContainerStyle={[
+            styles.quickTagsRow,
+            { paddingHorizontal: r.pagePaddingX },
+            (r.isTabletOrDuo || r.isLandscape) && styles.wideStripGrow,
+          ]}>
           {[
             {
               id: 'under49' as const,
@@ -975,6 +1019,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
                 onPress={() => setQuickTag(active ? 'all' : tag.id)}
                 style={[
                   styles.quickTagChip,
+                  (r.isTabletOrDuo || r.isLandscape) && styles.wideChipFlex,
                   {
                     backgroundColor: active
                       ? theme.brandOrange
@@ -1028,7 +1073,10 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
           style={[
             styles.rewardBanner,
             {
+              marginHorizontal: r.pagePaddingX,
               backgroundColor: theme.brandDeep,
+              borderColor: theme.isDark ? theme.borderStrong : theme.brandDeep,
+              borderWidth: 1,
             },
           ]}>
           <View style={styles.rewardLeft}>
@@ -1067,7 +1115,11 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
         {/* Recently Viewed Shelf */}
         {recentlyViewed.length > 0 ? (
           <>
-            <View style={styles.sectionHeader}>
+            <View
+              style={[
+                styles.sectionHeader,
+                { paddingHorizontal: r.pagePaddingX },
+              ]}>
               <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
                 Recently Viewed
               </Text>
@@ -1075,7 +1127,10 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.productRail}>
+              contentContainerStyle={[
+                styles.productRail,
+                { paddingHorizontal: r.pagePaddingX },
+              ]}>
               {recentlyViewed.map(product => (
                 <ProductCard
                   key={product.id}
@@ -1093,6 +1148,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
           style={[
             styles.hubFooterCard,
             {
+              marginHorizontal: r.pagePaddingX,
               backgroundColor: theme.surfaceAlt,
               borderColor: theme.divider,
             },
@@ -1419,6 +1475,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     gap: 8,
     paddingBottom: 14,
+  },
+  wideStripGrow: {
+    flexGrow: 1,
+    minWidth: '100%',
+  },
+  wideChipFlex: {
+    flex: 1,
+    justifyContent: 'center',
   },
   shortcutPill: {
     flexDirection: 'row',

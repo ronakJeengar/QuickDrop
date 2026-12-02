@@ -140,20 +140,37 @@ export function LiveDeliveryMap({
         styles.mapCard,
         {
           borderColor: theme.divider,
-          backgroundColor: theme.screenBg,
+          backgroundColor: theme.cardBg,
         },
       ]}>
       {/* Stylized Neighbourhood SVG Map Canvas */}
-      <View style={[styles.canvas, { height: r.mapCanvasHeight }]}>
+      <View
+        style={[
+          styles.canvas,
+          {
+            height: r.mapCanvasHeight,
+            backgroundColor: theme.isDark ? '#1A1816' : '#F3EFE9',
+          },
+        ]}>
         <View pointerEvents="none" style={styles.mapSvgLayer}>
-          <LiveMapBackdropSvg width={canvasWidth} height={r.mapCanvasHeight} />
+          <LiveMapBackdropSvg
+            width={canvasWidth}
+            height={r.mapCanvasHeight}
+            isDark={theme.isDark}
+          />
         </View>
         <View style={styles.parkLabelRow}>
-          <QuickDropIcon name="tree" size={11} color="#15803D" filled />
-          <Text style={styles.parkLabel}>Park</Text>
+          <QuickDropIcon name="tree" size={11} color={theme.vegGreen} filled />
+          <Text style={[styles.parkLabel, { color: theme.vegGreen }]}>
+            Park
+          </Text>
         </View>
-        <Text style={styles.streetTagTop}>100 FEET RD</Text>
-        <Text style={styles.streetTagBottom}>12TH MAIN</Text>
+        <Text style={[styles.streetTagTop, { color: theme.textMuted }]}>
+          100 FEET RD
+        </Text>
+        <Text style={[styles.streetTagBottom, { color: theme.textMuted }]}>
+          12TH MAIN
+        </Text>
 
         {/* Top Overlays */}
         <View style={styles.topOverlayRow}>
@@ -242,12 +259,16 @@ export function LiveDeliveryMap({
         <View
           style={[
             styles.hubPinWrap,
-            { left: trackStart - 16, backgroundColor: theme.screenBg },
+            {
+              left: trackStart - 16,
+              backgroundColor: theme.cardBg,
+              borderColor: theme.inputBorder,
+            },
           ]}>
           <QuickDropIcon
             name="store"
             size={17}
-            color={theme.brandDeep}
+            color={theme.isDark ? theme.textPrimary : theme.brandDeep}
             filled
           />
         </View>

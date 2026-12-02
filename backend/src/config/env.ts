@@ -7,6 +7,7 @@ export const ENV = {
   DATABASE_URL:
     process.env.DATABASE_URL ??
     'postgresql://postgres:postgres@localhost:5432/quickdrop',
+  DATABASE_SSL: process.env.DATABASE_SSL ?? 'auto',
   CORS_ORIGIN: process.env.CORS_ORIGIN ?? '*',
   AUTO_SEED_EMPTY: (process.env.AUTO_SEED_EMPTY ?? 'true') === 'true',
   JWT_SECRET:

@@ -31,7 +31,7 @@ export function BottomTabBar({ theme, bottomInset }: BottomTabBarProps) {
       style={[
         styles.container,
         {
-          backgroundColor: theme.screenBg,
+          backgroundColor: theme.cardBg,
           borderTopColor: theme.divider,
           paddingBottom: Math.max(bottomInset, 8),
           paddingLeft: r.safeLeft,

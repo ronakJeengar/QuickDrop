@@ -16,6 +16,7 @@ import { createUploadRouter } from './routes/uploadRoutes';
 
 export function createApp(db: DbExecutor) {
   const app = express();
+  app.set('trust proxy', 1);
   const cmsRepo = new CmsRepository(db);
   const crmRepo = new CrmRepository(db);
 

@@ -113,17 +113,12 @@ export function CartScreen({
             styles.header,
             {
               backgroundColor: theme.heroOrange,
-              paddingTop: topInset + 10,
-              paddingLeft: r.pagePaddingX + r.headerSafeLeft,
-              paddingRight: r.pagePaddingX + r.headerSafeRight,
+              paddingTop: r.headerTopPadding(topInset),
+              paddingLeft: r.headerPaddingLeft,
+              paddingRight: r.headerPaddingRight,
             },
           ]}>
-          <View
-            style={[
-              styles.headerRow,
-              styles.responsiveShell,
-              { maxWidth: r.narrowMaxWidth },
-            ]}>
+          <View style={[styles.headerRow, styles.responsiveShell]}>
             <Pressable
               testID="close-cart-btn"
               onPress={() => setCartOpen(false)}
@@ -195,7 +190,6 @@ export function CartScreen({
                 styles.scrollBody,
                 styles.responsiveShell,
                 {
-                  maxWidth: r.narrowMaxWidth,
                   paddingLeft: r.pagePaddingX + r.safeLeft,
                   paddingRight: r.pagePaddingX + r.safeRight,
                 },
@@ -221,7 +215,7 @@ export function CartScreen({
                 style={[
                   styles.card,
                   {
-                    backgroundColor: theme.screenBg,
+                    backgroundColor: theme.cardBg,
                     borderColor: theme.divider,
                   },
                 ]}>
@@ -381,7 +375,7 @@ export function CartScreen({
                 style={[
                   styles.groupedCard,
                   {
-                    backgroundColor: theme.screenBg,
+                    backgroundColor: theme.cardBg,
                     borderColor: theme.divider,
                   },
                 ]}>
@@ -493,7 +487,7 @@ export function CartScreen({
                   style={[
                     styles.card,
                     {
-                      backgroundColor: theme.screenBg,
+                      backgroundColor: theme.cardBg,
                       borderColor: theme.divider,
                     },
                   ]}>
@@ -602,7 +596,7 @@ export function CartScreen({
                       styles.card,
                       styles.couponRow,
                       {
-                        backgroundColor: theme.screenBg,
+                        backgroundColor: theme.cardBg,
                         borderColor: appliedCouponCode
                           ? theme.success
                           : theme.divider,
@@ -686,7 +680,7 @@ export function CartScreen({
                 style={[
                   styles.card,
                   {
-                    backgroundColor: theme.screenBg,
+                    backgroundColor: theme.cardBg,
                     borderColor: theme.divider,
                   },
                 ]}>
@@ -784,7 +778,7 @@ export function CartScreen({
                 style={[
                   styles.card,
                   {
-                    backgroundColor: theme.screenBg,
+                    backgroundColor: theme.cardBg,
                     borderColor: theme.divider,
                   },
                 ]}>
@@ -1011,7 +1005,7 @@ export function CartScreen({
                   styles.groupedCard,
                   styles.billCard,
                   {
-                    backgroundColor: theme.screenBg,
+                    backgroundColor: theme.cardBg,
                     borderColor: theme.divider,
                   },
                 ]}>
@@ -1206,7 +1200,7 @@ export function CartScreen({
                 style={[
                   styles.card,
                   {
-                    backgroundColor: theme.screenBg,
+                    backgroundColor: theme.cardBg,
                     borderColor: theme.divider,
                   },
                 ]}>
@@ -1242,7 +1236,7 @@ export function CartScreen({
                             : theme.divider,
                           backgroundColor: selected
                             ? theme.accentSoft
-                            : theme.screenBg,
+                            : theme.cardBg,
                         },
                       ]}>
                       <View style={styles.paymentInfo}>
@@ -1315,14 +1309,14 @@ export function CartScreen({
               style={[
                 styles.checkoutFooter,
                 {
-                  backgroundColor: theme.screenBg,
+                  backgroundColor: theme.cardBg,
                   borderTopColor: theme.divider,
                   paddingLeft: r.pagePaddingX + r.safeLeft,
                   paddingRight: r.pagePaddingX + r.safeRight,
                   paddingBottom: Math.max(bottomInset, 12),
                 },
               ]}>
-              <View style={[styles.responsiveShell, { maxWidth: r.narrowMaxWidth }]}>
+              <View style={styles.responsiveShell}>
               <Pressable
                 onPress={() => setAddressModalOpen(true)}
                 style={styles.addrBar}>

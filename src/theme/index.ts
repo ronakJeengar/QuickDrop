@@ -2,7 +2,7 @@ import { DARK_APP_THEME, FOOD_APP_THEME, ThemePalette } from './colors';
 import { RADII, SHADOWS, SPACING } from './spacing';
 import { TYPOGRAPHY } from './typography';
 
-export { DARK_APP_THEME, FOOD_APP_THEME } from './colors';
+export { DARK_APP_THEME, FOOD_APP_THEME, resolveTintBg } from './colors';
 export type { ThemePalette } from './colors';
 export {
   computeResponsiveMetrics,

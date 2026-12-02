@@ -80,7 +80,7 @@ export const ProductCard = React.memo(function ProductCardInner({
             pointerEvents="none"
             style={[
               styles.artBackdrop,
-              { backgroundColor: theme.screenBg },
+              { backgroundColor: theme.cardBg },
             ]}
           />
           <AppImage
@@ -122,7 +122,7 @@ export const ProductCard = React.memo(function ProductCardInner({
             style={[
               styles.favBtn,
               {
-                backgroundColor: theme.screenBg,
+                backgroundColor: theme.cardBg,
                 borderColor: theme.divider,
               },
             ]}>
@@ -140,7 +140,7 @@ export const ProductCard = React.memo(function ProductCardInner({
               styles.dietBox,
               {
                 borderColor: product.isVeg ? theme.vegGreen : theme.nonVegRed,
-                backgroundColor: theme.screenBg,
+                backgroundColor: theme.cardBg,
               },
             ]}>
             <View
@@ -167,7 +167,7 @@ export const ProductCard = React.memo(function ProductCardInner({
                 {
                   backgroundColor: isNotified
                     ? theme.successSoft
-                    : theme.screenBg,
+                    : theme.cardBg,
                   borderColor: isNotified ? theme.success : theme.chipBorder,
                 },
               ]}>
@@ -190,7 +190,7 @@ export const ProductCard = React.memo(function ProductCardInner({
               style={({ pressed }) => [
                 styles.addButton,
                 {
-                  backgroundColor: theme.screenBg,
+                  backgroundColor: theme.cardBg,
                   borderColor: theme.brandOrange,
                 },
                 pressed && styles.pressedSoft,

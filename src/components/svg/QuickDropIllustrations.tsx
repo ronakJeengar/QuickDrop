@@ -695,36 +695,48 @@ export function MysteryBoxSvg({
 export function LiveMapBackdropSvg({
   width,
   height,
+  isDark = false,
 }: {
   width: number;
   height: number;
+  isDark?: boolean;
 }) {
+  const ground = isDark ? '#1A1816' : '#F3EFE9';
+  const block = isDark ? '#26221F' : '#EAE5DD';
+  const road = isDark ? '#332E2A' : '#FFFFFF';
+  const dash = isDark ? '#4B443E' : '#E6E2DC';
+  const parkFill = isDark ? '#142E1D' : '#DCFCE7';
+  const parkStroke = isDark ? '#1E462B' : '#BBF7D0';
+  const pond = isDark ? '#16354D' : '#BAE6FD';
+  const pondInner = isDark ? '#1E4968' : '#E0F2FE';
+  const treeDark = isDark ? '#16A34A' : '#15803D';
+
   return (
     <Svg width={width} height={height} viewBox="0 0 360 192" fill="none" preserveAspectRatio="none">
-      <Rect x="0" y="0" width="360" height="192" fill="#F3EFE9" />
+      <Rect x="0" y="0" width="360" height="192" fill={ground} />
       {/* City Blocks */}
-      <Rect x="14" y="14" width="70" height="34" rx="7" fill="#EAE5DD" />
-      <Rect x="114" y="14" width="124" height="34" rx="7" fill="#EAE5DD" />
-      <Rect x="272" y="14" width="74" height="34" rx="7" fill="#EAE5DD" />
-      <Rect x="14" y="146" width="74" height="34" rx="7" fill="#EAE5DD" />
-      <Rect x="116" y="146" width="122" height="34" rx="7" fill="#EAE5DD" />
-      <Rect x="272" y="146" width="74" height="34" rx="7" fill="#EAE5DD" />
+      <Rect x="14" y="14" width="70" height="34" rx="7" fill={block} />
+      <Rect x="114" y="14" width="124" height="34" rx="7" fill={block} />
+      <Rect x="272" y="14" width="74" height="34" rx="7" fill={block} />
+      <Rect x="14" y="146" width="74" height="34" rx="7" fill={block} />
+      <Rect x="116" y="146" width="122" height="34" rx="7" fill={block} />
+      <Rect x="272" y="146" width="74" height="34" rx="7" fill={block} />
       {/* Diagonal Street */}
-      <Path d="M0 158L360 44" stroke="#FFFFFF" strokeWidth="8" strokeOpacity={0.55} />
+      <Path d="M0 158L360 44" stroke={road} strokeWidth="8" strokeOpacity={0.55} />
       {/* Main Road Grid */}
-      <Rect x="0" y="56" width="360" height="13" fill="#FFFFFF" fillOpacity={0.92} />
-      <Rect x="0" y="124" width="360" height="14" fill="#FFFFFF" fillOpacity={0.94} />
-      <Rect x="94" y="0" width="12" height="192" fill="#FFFFFF" fillOpacity={0.86} />
-      <Rect x="252" y="0" width="12" height="192" fill="#FFFFFF" fillOpacity={0.86} />
+      <Rect x="0" y="56" width="360" height="13" fill={road} fillOpacity={0.92} />
+      <Rect x="0" y="124" width="360" height="14" fill={road} fillOpacity={0.94} />
+      <Rect x="94" y="0" width="12" height="192" fill={road} fillOpacity={0.86} />
+      <Rect x="252" y="0" width="12" height="192" fill={road} fillOpacity={0.86} />
       {/* Subtle Lane Dashes */}
-      <Path d="M12 62.5H348" stroke="#E6E2DC" strokeWidth="1" strokeDasharray="8 8" />
-      <Path d="M12 131H348" stroke="#E6E2DC" strokeWidth="1" strokeDasharray="8 8" />
+      <Path d="M12 62.5H348" stroke={dash} strokeWidth="1" strokeDasharray="8 8" />
+      <Path d="M12 131H348" stroke={dash} strokeWidth="1" strokeDasharray="8 8" />
       {/* Neighbourhood Park & Pond */}
-      <Rect x="128" y="74" width="100" height="42" rx="11" fill="#DCFCE7" stroke="#BBF7D0" strokeWidth="1.5" />
-      <Ellipse cx="198" cy="97" rx="19" ry="10" fill="#BAE6FD" />
-      <Ellipse cx="194" cy="95" rx="8" ry="3.5" fill="#E0F2FE" />
-      <Circle cx="148" cy="90" r="7.5" fill="#16A34A" />
-      <Circle cx="161" cy="96" r="5.5" fill="#15803D" />
+      <Rect x="128" y="74" width="100" height="42" rx="11" fill={parkFill} stroke={parkStroke} strokeWidth="1.5" />
+      <Ellipse cx="198" cy="97" rx="19" ry="10" fill={pond} />
+      <Ellipse cx="194" cy="95" rx="8" ry="3.5" fill={pondInner} />
+      <Circle cx="148" cy="90" r="7.5" fill="#22C55E" />
+      <Circle cx="161" cy="96" r="5.5" fill={treeDark} />
     </Svg>
   );
 }

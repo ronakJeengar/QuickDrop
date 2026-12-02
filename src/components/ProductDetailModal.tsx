@@ -115,7 +115,7 @@ export function ProductDetailModal({ theme }: ProductDetailModalProps) {
           style={[
             styles.sheet,
             {
-              backgroundColor: theme.screenBg,
+              backgroundColor: theme.cardBg,
               maxWidth: r.sheetMaxWidth,
               maxHeight: r.sheetMaxHeight,
             },
@@ -423,7 +423,7 @@ export function ProductDetailModal({ theme }: ProductDetailModalProps) {
               styles.footer,
               {
                 borderTopColor: theme.divider,
-                backgroundColor: theme.screenBg,
+                backgroundColor: theme.cardBg,
               },
             ]}>
             <View style={styles.footerPriceCol}>

@@ -19,6 +19,7 @@ import { catalogService } from '../services/quickDropApi';
 import { useAppStore } from '../store/AppStore';
 import {
   MODAL_SUPPORTED_ORIENTATIONS,
+  resolveTintBg,
   ThemePalette,
   useResponsive,
 } from '../theme';
@@ -87,17 +88,12 @@ export function SearchScreen({
             styles.header,
             {
               backgroundColor: theme.heroOrange,
-              paddingTop: topInset + 10,
-              paddingLeft: r.pagePaddingX + r.headerSafeLeft,
-              paddingRight: r.pagePaddingX + r.headerSafeRight,
+              paddingTop: r.headerTopPadding(topInset),
+              paddingLeft: r.headerPaddingLeft,
+              paddingRight: r.headerPaddingRight,
             },
           ]}>
-          <View
-            style={[
-              styles.searchBarRow,
-              styles.responsiveShell,
-              { maxWidth: r.pageMaxWidth },
-            ]}>
+          <View style={[styles.searchBarRow, styles.responsiveShell]}>
             <Pressable
               testID="search-back-btn"
               onPress={() => setSearchOpen(false)}
@@ -113,7 +109,7 @@ export function SearchScreen({
             <View
               style={[
                 styles.inputWrap,
-                { backgroundColor: theme.screenBg },
+                { backgroundColor: theme.inputBg },
               ]}>
               <QuickDropIcon
                 name="search"
@@ -157,7 +153,6 @@ export function SearchScreen({
             styles.body,
             styles.responsiveShell,
             {
-              maxWidth: r.pageMaxWidth,
               paddingLeft: r.pagePaddingX + r.safeLeft,
               paddingRight: r.pagePaddingX + r.safeRight,
             },
@@ -279,7 +274,10 @@ export function SearchScreen({
                       style={[
                         styles.catJumpChip,
                         {
-                          backgroundColor: cat.tintBg,
+                          backgroundColor: resolveTintBg(
+                            cat.tintBg,
+                            theme.isDark,
+                          ),
                           borderColor: theme.divider,
                         },
                       ]}>

@@ -14,7 +14,12 @@ import {
 } from '../components/svg/QuickDropIllustrations';
 import { catalogService } from '../services/quickDropApi';
 import { useAppStore } from '../store/AppStore';
-import { getGridCardWidth, ThemePalette, useResponsive } from '../theme';
+import {
+  getGridCardWidth,
+  resolveTintBg,
+  ThemePalette,
+  useResponsive,
+} from '../theme';
 import { SortOption } from '../types/commerce';
 
 interface CategoriesScreenProps {
@@ -116,17 +121,12 @@ export function CategoriesScreen({ theme, topInset }: CategoriesScreenProps) {
           styles.header,
           {
             backgroundColor: theme.heroOrange,
-            paddingTop: topInset + 10,
-            paddingLeft: r.pagePaddingX + r.headerSafeLeft,
-            paddingRight: r.pagePaddingX + r.headerSafeRight,
+            paddingTop: r.headerTopPadding(topInset),
+            paddingLeft: r.headerPaddingLeft,
+            paddingRight: r.headerPaddingRight,
           },
         ]}>
-        <View
-          style={[
-            styles.headerRow,
-            styles.responsiveShell,
-            { maxWidth: r.pageMaxWidth },
-          ]}>
+        <View style={[styles.headerRow, styles.responsiveShell]}>
           <View style={styles.headerMeta}>
             <Text numberOfLines={1} style={[styles.headerTitle, { fontSize: r.fs(19) }]}>
               {activeCategory?.name ?? 'Categories'}
@@ -168,14 +168,7 @@ export function CategoriesScreen({ theme, topInset }: CategoriesScreenProps) {
       </View>
 
       {/* Dual-Pane Split */}
-      <View
-        style={[
-          styles.splitBody,
-          styles.responsiveShell,
-          {
-            maxWidth: r.pageMaxWidth,
-          },
-        ]}>
+      <View style={styles.splitBody}>
         {/* Left Rail */}
         <ScrollView
           showsVerticalScrollIndicator={false}
@@ -200,7 +193,7 @@ export function CategoriesScreen({ theme, topInset }: CategoriesScreenProps) {
                 onPress={() => setSelectedCategoryId(cat.id)}
                 style={[
                   styles.railItem,
-                  active && { backgroundColor: theme.screenBg },
+                  active && { backgroundColor: theme.cardBg },
                 ]}>
                 {active ? (
                   <View
@@ -213,7 +206,7 @@ export function CategoriesScreen({ theme, topInset }: CategoriesScreenProps) {
                 <View
                   style={[
                     styles.railEmojiBox,
-                    { backgroundColor: cat.tintBg },
+                    { backgroundColor: resolveTintBg(cat.tintBg, theme.isDark) },
                   ]}>
                   <CategorySvgIcon categoryId={cat.id} size={28} />
                 </View>
@@ -258,7 +251,9 @@ export function CategoriesScreen({ theme, topInset }: CategoriesScreenProps) {
             style={[
               styles.paneSummaryBar,
               {
-                backgroundColor: activeCategory?.tintBg ?? theme.surfaceAlt,
+                backgroundColor: activeCategory
+                  ? resolveTintBg(activeCategory.tintBg, theme.isDark)
+                  : theme.surfaceAlt,
                 borderColor: theme.divider,
               },
             ]}>

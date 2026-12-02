@@ -34,6 +34,7 @@ import {
   computeResponsiveMetrics,
   DARK_APP_THEME,
   FOOD_APP_THEME,
+  resolveTintBg,
 } from '../src/theme';
 import { createMockFetch } from './helpers/mockApiFetch';
 
@@ -54,7 +55,15 @@ describe('Core Constants, Theme, Utils & Unified AppImage', () => {
     expect(Object.keys(APP_SVG_LOGOS)).toContain('logo');
     expect(Object.keys(APP_RASTER_LOGOS)).toContain('appIconPng');
     expect(APP_THEME.colors.brandOrange).toBe(FOOD_APP_THEME.brandOrange);
+    expect(FOOD_APP_THEME.isDark).toBe(false);
+    expect(DARK_APP_THEME.isDark).toBe(true);
     expect(DARK_APP_THEME.screenBg).not.toBe(FOOD_APP_THEME.screenBg);
+    expect(DARK_APP_THEME.cardBg).not.toBe(DARK_APP_THEME.screenBg);
+    expect(resolveTintBg('#FFF7ED', false)).toBe('#FFF7ED');
+    const darkMint = resolveTintBg('#ECFDF5', true);
+    expect(darkMint).not.toBe('#ECFDF5');
+    expect(darkMint).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(parseInt(darkMint.slice(1, 3), 16)).toBeLessThan(80);
     expect(APP_THEME.spacing.lg).toBe(16);
     expect(APP_THEME.radii.pill).toBe(999);
   });
@@ -227,15 +236,30 @@ describe('Core Constants, Theme, Utils & Unified AppImage', () => {
     // top headers clear the corner cutout while body & BottomTabBar stay full-bleed (no right white bar).
     const androidFolded = computeResponsiveMetrics(412, 915, 0, 88, 24, 'android');
     expect(androidFolded.headerSafeRight).toBe(88);
+    expect(androidFolded.headerPaddingRight).toBe(16 + 88);
+    expect(androidFolded.headerTopPadding(0)).toBe(18);
+    expect(androidFolded.headerTopPadding(41)).toBe(51);
     expect(androidFolded.safeRight).toBe(0);
     expect(androidFolded.usableWidth).toBe(412);
     expect(androidFolded.pageMaxWidth).toBe(412);
 
-    const androidUnfolded = computeResponsiveMetrics(840, 720, 0, 88, 24, 'android');
+    // Pixel 6 Pro landscape: left camera cutout (41dp), rounded top-right corner (8dp extra corner pad)
+    const pixelLandscape = computeResponsiveMetrics(891, 411, 41, 0, 24, 'android');
+    expect(pixelLandscape.headerPaddingLeft).toBe(20 + 41);
+    expect(pixelLandscape.headerPaddingRight).toBe(20 + 8);
+    expect(pixelLandscape.headerTopPadding(24)).toBe(34);
+    expect(pixelLandscape.safeRight).toBe(0);
+
+    // Android foldable unfolded with top-right camera cutout (insets.right=88, even when insets.bottom=0):
+    // top headers clear the corner cutout while body & BottomTabBar stretch 100% full width.
+    const androidUnfolded = computeResponsiveMetrics(840, 720, 0, 88, 0, 'android');
     expect(androidUnfolded.headerSafeRight).toBe(88);
     expect(androidUnfolded.safeRight).toBe(0);
     expect(androidUnfolded.usableWidth).toBe(840);
+    expect(androidUnfolded.pageMaxWidth).toBe(840);
     expect(androidUnfolded.narrowMaxWidth).toBe(840);
+    expect(androidUnfolded.tabBarMaxWidth).toBeUndefined();
+    expect(androidUnfolded.floatingBarMaxWidth).toBeUndefined();
 
     const duo = computeResponsiveMetrics(540, 720);
     expect(duo.deviceClass).toBe('duo');
@@ -250,8 +274,11 @@ describe('Core Constants, Theme, Utils & Unified AppImage', () => {
 
     const duoSpanned = computeResponsiveMetrics(1114, 720);
     expect(duoSpanned.pageMaxWidth).toBe(1114);
+    expect(duoSpanned.narrowMaxWidth).toBe(1114);
+    expect(duoSpanned.tabBarMaxWidth).toBeUndefined();
+    expect(duoSpanned.floatingBarMaxWidth).toBeUndefined();
     expect(duoSpanned.productGridColumns).toBe(5);
-    expect(duoSpanned.storeColumns).toBe(4);
+    expect(duoSpanned.storeColumns).toBe(3);
 
     const ipadPortrait = computeResponsiveMetrics(768, 1024);
     expect(ipadPortrait.deviceClass).toBe('tablet');
@@ -264,8 +291,11 @@ describe('Core Constants, Theme, Utils & Unified AppImage', () => {
     expect(ipadProLandscape.deviceClass).toBe('largeTablet');
     expect(ipadProLandscape.isLandscape).toBe(true);
     expect(ipadProLandscape.productGridColumns).toBe(5);
-    expect(ipadProLandscape.storeColumns).toBe(4);
+    expect(ipadProLandscape.storeColumns).toBe(3);
     expect(ipadProLandscape.categoriesColumns).toBe(4);
     expect(ipadProLandscape.pageMaxWidth).toBe(1194);
+    expect(ipadProLandscape.narrowMaxWidth).toBe(1194);
+    expect(ipadProLandscape.tabBarMaxWidth).toBeUndefined();
+    expect(ipadProLandscape.floatingBarMaxWidth).toBeUndefined();
   });
 });

@@ -99,19 +99,14 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
           styles.hero,
           {
             backgroundColor: theme.heroOrange,
-            paddingTop: topInset + 14,
-            paddingLeft: r.pagePaddingX + r.headerSafeLeft,
-            paddingRight: r.pagePaddingX + r.headerSafeRight,
+            paddingTop: r.headerTopPadding(topInset, 14),
+            paddingLeft: r.headerPaddingLeft,
+            paddingRight: r.headerPaddingRight,
           },
         ]}>
         <View pointerEvents="none" style={styles.heroGlow} />
         <View pointerEvents="none" style={styles.heroGlowLeft} />
-        <View
-          style={[
-            styles.profileRow,
-            styles.responsiveShell,
-            { maxWidth: r.narrowMaxWidth },
-          ]}>
+        <View style={[styles.profileRow, styles.responsiveShell]}>
           <View style={styles.profileIdentity}>
             <View style={styles.avatarRing}>
               <Text style={styles.avatarMonogram}>
@@ -179,7 +174,7 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
             paddingRight: r.pagePaddingX + r.safeRight,
           },
         ]}>
-        <View style={[styles.sheetInner, { maxWidth: r.narrowMaxWidth }]}>
+        <View style={styles.sheetInner}>
         {!user.isLoggedIn ? (
           <AuthPromptCard
             theme={theme}
@@ -200,7 +195,7 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
           style={[
             styles.statsCard,
             {
-              backgroundColor: theme.screenBg,
+              backgroundColor: theme.cardBg,
               borderColor: theme.divider,
             },
           ]}>
@@ -286,7 +281,7 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
           style={[
             styles.groupedMenu,
             {
-              backgroundColor: theme.screenBg,
+              backgroundColor: theme.cardBg,
               borderColor: theme.divider,
             },
           ]}>
@@ -473,6 +468,9 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
                     testID={entry.testID}
                     value={entry.value}
                     onValueChange={entry.onValueChange}
+                    thumbColor={
+                      entry.value || !theme.isDark ? '#FFFFFF' : '#D6D3D1'
+                    }
                     trackColor={{
                       false: theme.chipBorder,
                       true: theme.brandOrange,
@@ -522,7 +520,7 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
           style={[
             styles.groupedMenu,
             {
-              backgroundColor: theme.screenBg,
+              backgroundColor: theme.cardBg,
               borderColor: theme.divider,
             },
           ]}>
@@ -574,6 +572,9 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
                 <Switch
                   value={pref.value}
                   onValueChange={() => toggleNotificationPref(pref.key)}
+                  thumbColor={
+                    pref.value || !theme.isDark ? '#FFFFFF' : '#D6D3D1'
+                  }
                   trackColor={{
                     false: theme.chipBorder,
                     true: theme.brandOrange,
@@ -606,7 +607,7 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
             style={[
               styles.logoutBtn,
               {
-                backgroundColor: theme.screenBg,
+                backgroundColor: theme.cardBg,
                 borderColor: theme.divider,
               },
             ]}>
