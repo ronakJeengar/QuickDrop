@@ -88,6 +88,9 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
     <ScrollView
       testID="account-screen"
       showsVerticalScrollIndicator={false}
+      contentInsetAdjustmentBehavior="never"
+      overScrollMode="never"
+      scrollEventThrottle={16}
       style={{ backgroundColor: theme.surfaceAlt }}
       contentContainerStyle={styles.scrollContent}>
       {/* Hero Profile Banner */}
@@ -97,8 +100,8 @@ export function AccountScreen({ theme, topInset }: AccountScreenProps) {
           {
             backgroundColor: theme.heroOrange,
             paddingTop: topInset + 14,
-            paddingLeft: r.pagePaddingX + r.safeLeft,
-            paddingRight: r.pagePaddingX + r.safeRight,
+            paddingLeft: r.pagePaddingX + r.headerSafeLeft,
+            paddingRight: r.pagePaddingX + r.headerSafeRight,
           },
         ]}>
         <View pointerEvents="none" style={styles.heroGlow} />

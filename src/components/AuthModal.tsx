@@ -23,7 +23,11 @@ import {
 } from '../core/utils';
 import { formatIndianPhoneInput } from '../services/quickDropApi';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette, useResponsive } from '../theme';
+import {
+  MODAL_SUPPORTED_ORIENTATIONS,
+  ThemePalette,
+  useResponsive,
+} from '../theme';
 import { AppImage } from './AppImage';
 import { QuickDropIcon } from './svg/QuickDropIcons';
 
@@ -268,10 +272,18 @@ export function AuthModal({ theme }: AuthModalProps) {
       visible={isAuthModalOpen}
       transparent
       animationType="slide"
+      supportedOrientations={MODAL_SUPPORTED_ORIENTATIONS}
       onRequestClose={closeModal}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={[styles.backdrop, { backgroundColor: theme.overlayBackdrop }]}>
+        style={[
+          styles.backdrop,
+          {
+            backgroundColor: theme.overlayBackdrop,
+            paddingLeft: r.safeLeft,
+            paddingRight: r.safeRight,
+          },
+        ]}>
         <View
           testID="auth-modal"
           style={[

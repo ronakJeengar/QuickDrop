@@ -14,7 +14,7 @@ import {
 } from '../components/svg/QuickDropIllustrations';
 import { catalogService } from '../services/quickDropApi';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette, useResponsive } from '../theme';
+import { getGridCardWidth, ThemePalette, useResponsive } from '../theme';
 import { SortOption } from '../types/commerce';
 
 interface CategoriesScreenProps {
@@ -54,6 +54,7 @@ export function CategoriesScreen({ theme, topInset }: CategoriesScreenProps) {
   const [filter, setFilter] = useState<QuickFilter>('all');
   const [selectedSubCat, setSelectedSubCat] = useState<string>('All');
   const [sortBy, setSortBy] = useState<SortOption>('relevance');
+  const [rightPaneWidth, setRightPaneWidth] = useState<number>(0);
 
   const activeCategory =
     categories.find(c => c.id === selectedCategoryId) ?? categories[0] ?? null;
@@ -116,8 +117,8 @@ export function CategoriesScreen({ theme, topInset }: CategoriesScreenProps) {
           {
             backgroundColor: theme.heroOrange,
             paddingTop: topInset + 10,
-            paddingLeft: r.pagePaddingX + r.safeLeft,
-            paddingRight: r.pagePaddingX + r.safeRight,
+            paddingLeft: r.pagePaddingX + r.headerSafeLeft,
+            paddingRight: r.pagePaddingX + r.headerSafeRight,
           },
         ]}>
         <View
@@ -173,18 +174,19 @@ export function CategoriesScreen({ theme, topInset }: CategoriesScreenProps) {
           styles.responsiveShell,
           {
             maxWidth: r.pageMaxWidth,
-            paddingLeft: r.safeLeft,
-            paddingRight: r.safeRight,
           },
         ]}>
         {/* Left Rail */}
         <ScrollView
           showsVerticalScrollIndicator={false}
+          contentInsetAdjustmentBehavior="never"
+          overScrollMode="never"
           style={[
             styles.leftRail,
             {
-              width: r.categoriesRailWidth,
-              maxWidth: r.categoriesRailWidth,
+              width: r.categoriesRailWidth + r.safeLeft,
+              maxWidth: r.categoriesRailWidth + r.safeLeft,
+              paddingLeft: r.safeLeft,
               backgroundColor: theme.surfaceAlt,
               borderRightColor: theme.divider,
             },
@@ -234,10 +236,23 @@ export function CategoriesScreen({ theme, topInset }: CategoriesScreenProps) {
         {/* Right Product Pane */}
         <ScrollView
           showsVerticalScrollIndicator={false}
+          contentInsetAdjustmentBehavior="never"
+          overScrollMode="never"
+          scrollEventThrottle={16}
+          onLayout={e => {
+            const w = e.nativeEvent.layout.width;
+            if (w > 0 && Math.abs(w - rightPaneWidth) > 1) {
+              setRightPaneWidth(w);
+            }
+          }}
           style={styles.rightPane}
           contentContainerStyle={[
             styles.rightContent,
-            { padding: r.categoriesPanePadding },
+            {
+              paddingTop: r.categoriesPanePadding,
+              paddingLeft: r.categoriesPanePadding,
+              paddingRight: r.categoriesPanePadding + r.safeRight,
+            },
           ]}>
           <View
             style={[
@@ -403,14 +418,31 @@ export function CategoriesScreen({ theme, topInset }: CategoriesScreenProps) {
             </View>
           ) : (
             <View style={[styles.grid, { gap: r.gridGap }]}>
-              {filteredProducts.map(product => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  theme={theme}
-                  width={r.categoriesCardWidth}
-                />
-              ))}
+              {filteredProducts.map(product => {
+                const measuredInner =
+                  rightPaneWidth > 0
+                    ? Math.max(
+                        180,
+                        rightPaneWidth - r.categoriesPanePadding * 2 - r.safeRight,
+                      )
+                    : 0;
+                const cardW =
+                  measuredInner > 0
+                    ? getGridCardWidth(
+                        measuredInner,
+                        r.categoriesColumns,
+                        r.gridGap,
+                      )
+                    : r.categoriesCardWidth;
+                return (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    theme={theme}
+                    width={cardW}
+                  />
+                );
+              })}
             </View>
           )}
         </ScrollView>

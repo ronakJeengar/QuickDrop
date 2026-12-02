@@ -13,7 +13,11 @@ import { LiveDeliveryMap } from '../components/LiveDeliveryMap';
 import { ProductSvgArt } from '../components/svg/ProductSvgArt';
 import { QuickDropIcon } from '../components/svg/QuickDropIcons';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette, useResponsive } from '../theme';
+import {
+  MODAL_SUPPORTED_ORIENTATIONS,
+  ThemePalette,
+  useResponsive,
+} from '../theme';
 import { OrderStage } from '../types/commerce';
 
 interface OrderTrackingScreenProps {
@@ -147,6 +151,7 @@ export function OrderTrackingScreen({
     <Modal
       visible={Boolean(activeTrackingOrder)}
       animationType="slide"
+      supportedOrientations={MODAL_SUPPORTED_ORIENTATIONS}
       onRequestClose={() => setActiveTrackingOrderId(null)}>
       <View
         testID="order-tracking-screen"
@@ -158,7 +163,8 @@ export function OrderTrackingScreen({
             {
               backgroundColor: theme.heroOrange,
               paddingTop: topInset + 10,
-              paddingHorizontal: r.pagePaddingX,
+              paddingLeft: r.pagePaddingX + r.headerSafeLeft,
+              paddingRight: r.pagePaddingX + r.headerSafeRight,
             },
           ]}>
           <View style={[styles.responsiveShell, { maxWidth: r.narrowMaxWidth }]}>
@@ -220,12 +226,16 @@ export function OrderTrackingScreen({
         <ScrollView
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          contentInsetAdjustmentBehavior="never"
+          overScrollMode="never"
+          scrollEventThrottle={16}
           contentContainerStyle={[
             styles.body,
             styles.responsiveShell,
             {
               maxWidth: r.narrowMaxWidth,
-              paddingHorizontal: r.pagePaddingX,
+              paddingLeft: r.pagePaddingX + r.safeLeft,
+              paddingRight: r.pagePaddingX + r.safeRight,
               paddingBottom: Math.max(bottomInset, 16) + 16,
             },
           ]}>

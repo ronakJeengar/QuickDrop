@@ -2,10 +2,42 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { ENV } from '../config/env';
-import { optionalCustomerAuth, signAuthToken } from '../middleware/auth';
-import { asyncRoute, paramStr } from '../middleware/errorHandler';
+import {
+  AuthedRequest,
+  optionalCustomerAuth,
+  signAuthToken,
+} from '../middleware/auth';
+import { asyncRoute, HttpError, paramStr } from '../middleware/errorHandler';
 import { CmsRepository } from '../repositories/CmsRepository';
 import { CrmRepository } from '../repositories/CrmRepository';
+
+function resolveScopedUserId(
+  req: AuthedRequest,
+  requestedUserId?: string | null,
+): string {
+  const cleanRequested = requestedUserId?.trim() || undefined;
+  if (req.auth?.role === 'customer') {
+    if (cleanRequested && cleanRequested !== req.auth.sub) {
+      throw new HttpError(
+        403,
+        'Forbidden: cannot access another customer account',
+        'FORBIDDEN',
+      );
+    }
+    return req.auth.sub;
+  }
+  return cleanRequested || 'usr-rohan';
+}
+
+function assertOrderOwner(req: AuthedRequest, orderUserId?: string | null): void {
+  if (req.auth?.role === 'customer' && orderUserId && orderUserId !== req.auth.sub) {
+    throw new HttpError(
+      403,
+      'Forbidden: order belongs to another customer',
+      'FORBIDDEN',
+    );
+  }
+}
 
 const PlaceOrderSchema = z.object({
   userId: z.string().optional(),
@@ -17,6 +49,11 @@ const PlaceOrderSchema = z.object({
   couponCode: z.string().nullable().optional(),
   tip: z.number().int().nonnegative().default(0),
   deliveryNote: z.string().optional(),
+  deliverySlot: z.string().optional(),
+  noCarryBag: z.boolean().optional(),
+  redeemCoins: z.boolean().optional(),
+  isGiftOrder: z.boolean().optional(),
+  giftMessage: z.string().optional(),
   items: z
     .array(
       z.object({
@@ -316,11 +353,11 @@ export function createStorefrontRouter(
 
   router.get(
     '/account/addresses',
-    asyncRoute(async (req, res) => {
-      const userId =
-        typeof req.query.userId === 'string' && req.query.userId.trim()
-          ? req.query.userId.trim()
-          : 'usr-rohan';
+    asyncRoute(async (req: AuthedRequest, res) => {
+      const userId = resolveScopedUserId(
+        req,
+        typeof req.query.userId === 'string' ? req.query.userId : undefined,
+      );
       const data = await crmRepo.listAddresses(userId);
       res.json({
         data,
@@ -332,9 +369,10 @@ export function createStorefrontRouter(
 
   router.post(
     '/account/addresses',
-    asyncRoute(async (req, res) => {
+    asyncRoute(async (req: AuthedRequest, res) => {
       const parsed = AddressSchema.parse(req.body);
-      const data = await crmRepo.upsertAddress(parsed);
+      const userId = resolveScopedUserId(req, parsed.userId);
+      const data = await crmRepo.upsertAddress({ ...parsed, userId });
       res.status(201).json({
         data,
         source: 'backend_api',
@@ -345,11 +383,11 @@ export function createStorefrontRouter(
 
   router.delete(
     '/account/addresses/:id',
-    asyncRoute(async (req, res) => {
-      const userId =
-        typeof req.query.userId === 'string' && req.query.userId.trim()
-          ? req.query.userId.trim()
-          : 'usr-rohan';
+    asyncRoute(async (req: AuthedRequest, res) => {
+      const userId = resolveScopedUserId(
+        req,
+        typeof req.query.userId === 'string' ? req.query.userId : undefined,
+      );
       await crmRepo.deleteAddress(userId, paramStr(req.params.id));
       res.status(204).send();
     }),
@@ -357,11 +395,11 @@ export function createStorefrontRouter(
 
   router.get(
     '/account/wallet/transactions',
-    asyncRoute(async (req, res) => {
-      const userId =
-        typeof req.query.userId === 'string' && req.query.userId.trim()
-          ? req.query.userId.trim()
-          : 'usr-rohan';
+    asyncRoute(async (req: AuthedRequest, res) => {
+      const userId = resolveScopedUserId(
+        req,
+        typeof req.query.userId === 'string' ? req.query.userId : undefined,
+      );
       const data = await crmRepo.listWalletTransactions(userId);
       res.json({
         data,
@@ -373,9 +411,10 @@ export function createStorefrontRouter(
 
   router.post(
     '/account/wallet/topup',
-    asyncRoute(async (req, res) => {
+    asyncRoute(async (req: AuthedRequest, res) => {
       const parsed = WalletTopUpSchema.parse(req.body);
-      const data = await crmRepo.recordWalletTopUp(parsed);
+      const userId = resolveScopedUserId(req, parsed.userId);
+      const data = await crmRepo.recordWalletTopUp({ ...parsed, userId });
       res.status(201).json({
         data,
         source: 'backend_api',
@@ -386,11 +425,11 @@ export function createStorefrontRouter(
 
   router.get(
     '/account/cart',
-    asyncRoute(async (req, res) => {
-      const userId =
-        typeof req.query.userId === 'string' && req.query.userId.trim()
-          ? req.query.userId.trim()
-          : 'usr-rohan';
+    asyncRoute(async (req: AuthedRequest, res) => {
+      const userId = resolveScopedUserId(
+        req,
+        typeof req.query.userId === 'string' ? req.query.userId : undefined,
+      );
       const data = await crmRepo.getUserCart(userId);
       res.json({
         data,
@@ -402,9 +441,10 @@ export function createStorefrontRouter(
 
   router.put(
     '/account/cart',
-    asyncRoute(async (req, res) => {
+    asyncRoute(async (req: AuthedRequest, res) => {
       const parsed = CartSyncSchema.parse(req.body);
-      const data = await crmRepo.replaceUserCart(parsed.userId, parsed.items);
+      const userId = resolveScopedUserId(req, parsed.userId);
+      const data = await crmRepo.replaceUserCart(userId, parsed.items);
       res.json({
         data,
         source: 'backend_api',
@@ -415,11 +455,11 @@ export function createStorefrontRouter(
 
   router.get(
     '/account/lists',
-    asyncRoute(async (req, res) => {
-      const userId =
-        typeof req.query.userId === 'string' && req.query.userId.trim()
-          ? req.query.userId.trim()
-          : 'usr-rohan';
+    asyncRoute(async (req: AuthedRequest, res) => {
+      const userId = resolveScopedUserId(
+        req,
+        typeof req.query.userId === 'string' ? req.query.userId : undefined,
+      );
       const data = await crmRepo.listShoppingLists(userId);
       res.json({
         data,
@@ -431,9 +471,10 @@ export function createStorefrontRouter(
 
   router.post(
     '/account/lists',
-    asyncRoute(async (req, res) => {
+    asyncRoute(async (req: AuthedRequest, res) => {
       const parsed = ShoppingListSaveSchema.parse(req.body);
-      const data = await crmRepo.upsertShoppingList(parsed);
+      const userId = resolveScopedUserId(req, parsed.userId);
+      const data = await crmRepo.upsertShoppingList({ ...parsed, userId });
       res.status(201).json({
         data,
         source: 'backend_api',
@@ -444,11 +485,11 @@ export function createStorefrontRouter(
 
   router.get(
     '/account/subscriptions',
-    asyncRoute(async (req, res) => {
-      const userId =
-        typeof req.query.userId === 'string' && req.query.userId.trim()
-          ? req.query.userId.trim()
-          : 'usr-rohan';
+    asyncRoute(async (req: AuthedRequest, res) => {
+      const userId = resolveScopedUserId(
+        req,
+        typeof req.query.userId === 'string' ? req.query.userId : undefined,
+      );
       const data = await crmRepo.listSubscriptions(userId);
       res.json({
         data,
@@ -460,9 +501,10 @@ export function createStorefrontRouter(
 
   router.post(
     '/account/subscriptions',
-    asyncRoute(async (req, res) => {
+    asyncRoute(async (req: AuthedRequest, res) => {
       const parsed = SubscriptionSaveSchema.parse(req.body);
-      const data = await crmRepo.upsertSubscription(parsed);
+      const userId = resolveScopedUserId(req, parsed.userId);
+      const data = await crmRepo.upsertSubscription({ ...parsed, userId });
       res.status(201).json({
         data,
         source: 'backend_api',
@@ -473,11 +515,11 @@ export function createStorefrontRouter(
 
   router.delete(
     '/account/subscriptions/:id',
-    asyncRoute(async (req, res) => {
-      const userId =
-        typeof req.query.userId === 'string' && req.query.userId.trim()
-          ? req.query.userId.trim()
-          : 'usr-rohan';
+    asyncRoute(async (req: AuthedRequest, res) => {
+      const userId = resolveScopedUserId(
+        req,
+        typeof req.query.userId === 'string' ? req.query.userId : undefined,
+      );
       await crmRepo.deleteSubscription(userId, paramStr(req.params.id));
       res.status(204).send();
     }),
@@ -485,8 +527,9 @@ export function createStorefrontRouter(
 
   router.get(
     '/auth/profile/:id',
-    asyncRoute(async (req, res) => {
-      const user = await crmRepo.getCustomerProfile(paramStr(req.params.id));
+    asyncRoute(async (req: AuthedRequest, res) => {
+      const targetId = resolveScopedUserId(req, paramStr(req.params.id));
+      const user = await crmRepo.getCustomerProfile(targetId);
       res.json({
         data: user,
         source: 'backend_api',
@@ -497,13 +540,14 @@ export function createStorefrontRouter(
 
   router.post(
     '/account/rewards/claim',
-    asyncRoute(async (req, res) => {
+    asyncRoute(async (req: AuthedRequest, res) => {
       const parsed = z
         .object({
           userId: z.string().min(1).default('usr-rohan'),
           rewardId: z.string().min(1),
         })
         .parse(req.body);
+      const userId = resolveScopedUserId(req, parsed.userId);
       const config = await cmsRepo.getStorefrontConfig();
       const reward =
         config.dailyRewards.find(r => r.id === parsed.rewardId) ??
@@ -512,7 +556,7 @@ export function createStorefrontRouter(
         res.status(404).json({ error: 'No reward tier configured' });
         return;
       }
-      const data = await crmRepo.claimDailyReward(parsed.userId, reward);
+      const data = await crmRepo.claimDailyReward(userId, reward);
       res.status(201).json({
         data: { ...data, reward },
         source: 'backend_api',
@@ -523,12 +567,10 @@ export function createStorefrontRouter(
 
   router.patch(
     '/auth/profile/:id',
-    asyncRoute(async (req, res) => {
+    asyncRoute(async (req: AuthedRequest, res) => {
       const parsed = UpdateProfileSchema.parse(req.body);
-      const user = await crmRepo.updateCustomerProfile(
-        paramStr(req.params.id),
-        parsed,
-      );
+      const targetId = resolveScopedUserId(req, paramStr(req.params.id));
+      const user = await crmRepo.updateCustomerProfile(targetId, parsed);
       res.json({
         data: user,
         source: 'backend_api',
@@ -539,11 +581,15 @@ export function createStorefrontRouter(
 
   router.get(
     '/orders',
-    asyncRoute(async (req, res) => {
+    asyncRoute(async (req: AuthedRequest, res) => {
       const phone =
         typeof req.query.phone === 'string' ? req.query.phone : undefined;
-      const userId =
+      const requestedUserId =
         typeof req.query.userId === 'string' ? req.query.userId : undefined;
+      const userId =
+        req.auth?.role === 'customer'
+          ? resolveScopedUserId(req, requestedUserId)
+          : requestedUserId;
       const orders = await crmRepo.listOrders({
         phone,
         userId,
@@ -559,9 +605,16 @@ export function createStorefrontRouter(
 
   router.post(
     '/orders',
-    asyncRoute(async (req, res) => {
+    asyncRoute(async (req: AuthedRequest, res) => {
       const parsed = PlaceOrderSchema.parse(req.body);
-      const order = await crmRepo.createOrder(parsed);
+      const scopedUserId =
+        req.auth?.role === 'customer'
+          ? resolveScopedUserId(req, parsed.userId)
+          : parsed.userId;
+      const order = await crmRepo.createOrder({
+        ...parsed,
+        userId: scopedUserId,
+      });
       res.status(201).json({
         data: order,
         source: 'backend_api',
@@ -572,8 +625,9 @@ export function createStorefrontRouter(
 
   router.get(
     '/orders/:id',
-    asyncRoute(async (req, res) => {
+    asyncRoute(async (req: AuthedRequest, res) => {
       const order = await crmRepo.getOrderDetail(paramStr(req.params.id));
+      assertOrderOwner(req, order.userId);
       res.json({
         data: order,
         source: 'backend_api',
@@ -584,9 +638,12 @@ export function createStorefrontRouter(
 
   router.post(
     '/orders/:id/cancel',
-    asyncRoute(async (req, res) => {
+    asyncRoute(async (req: AuthedRequest, res) => {
       const parsed = CancelOrderSchema.parse(req.body ?? {});
-      const order = await crmRepo.updateOrderCrm(paramStr(req.params.id), {
+      const orderId = paramStr(req.params.id);
+      const existing = await crmRepo.getOrderDetail(orderId);
+      assertOrderOwner(req, existing.userId);
+      const order = await crmRepo.updateOrderCrm(orderId, {
         stage: 'cancelled',
         cancelReason: parsed.reason,
       });
@@ -600,12 +657,12 @@ export function createStorefrontRouter(
 
   router.post(
     '/orders/:id/rate',
-    asyncRoute(async (req, res) => {
+    asyncRoute(async (req: AuthedRequest, res) => {
       const parsed = RateOrderSchema.parse(req.body);
-      const order = await crmRepo.rateOrder(
-        paramStr(req.params.id),
-        parsed.rating,
-      );
+      const orderId = paramStr(req.params.id);
+      const existing = await crmRepo.getOrderDetail(orderId);
+      assertOrderOwner(req, existing.userId);
+      const order = await crmRepo.rateOrder(orderId, parsed.rating);
       res.json({
         data: order,
         source: 'backend_api',
@@ -616,10 +673,13 @@ export function createStorefrontRouter(
 
   router.post(
     '/orders/:id/messages',
-    asyncRoute(async (req, res) => {
+    asyncRoute(async (req: AuthedRequest, res) => {
       const parsed = CustomerOrderMessageSchema.parse(req.body);
+      const orderId = paramStr(req.params.id);
+      const existing = await crmRepo.getOrderDetail(orderId);
+      assertOrderOwner(req, existing.userId);
       const order = await crmRepo.addOrderMessage(
-        paramStr(req.params.id),
+        orderId,
         parsed.sender,
         parsed.text,
       );

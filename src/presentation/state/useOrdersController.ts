@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppContainer } from '../../core/di/container';
 import { mapBackendOrderToMobile } from '../../data/mappers/backendMappers';
 import {
@@ -28,6 +28,8 @@ export function useOrdersController(params: {
   appliedCouponCode: string | null;
   setAppliedCouponCode: (code: string | null) => void;
   deliveryNote: string;
+  noCarryBag: boolean;
+  redeemCoins: boolean;
   isGiftOrder: boolean;
   giftMessage: string;
   user: UserProfile;
@@ -37,7 +39,7 @@ export function useOrdersController(params: {
   appendWalletTransaction: (tx: WalletTransaction) => void;
   clearCart: () => void;
   activeTrackingOrderId: string | null;
-  onSyncTrackingOrderId?: (prevId: string, nextId: string) => void;
+  onSyncTrackingOrderId?: (prevId: string, nextId: string | null) => void;
   onOrderPlaced: (orderId: string) => void;
   onReorderOpened: () => void;
   showToast: (msg: string) => void;
@@ -57,6 +59,8 @@ export function useOrdersController(params: {
     appliedCouponCode,
     setAppliedCouponCode,
     deliveryNote,
+    noCarryBag,
+    redeemCoins,
     isGiftOrder,
     giftMessage,
     user,
@@ -73,12 +77,33 @@ export function useOrdersController(params: {
   } = params;
 
   const [orders, setOrders] = useState<Order[]>([]);
+  const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   const isPlacingOrderRef = useRef(false);
+  const isMountedRef = useRef(true);
+  const pendingOrderSyncRef = useRef<Map<string, Promise<string | null>>>(
+    new Map(),
+  );
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const activeTrackingOrder = useMemo(
     () => orders.find(o => o.id === activeTrackingOrderId) ?? null,
     [orders, activeTrackingOrderId],
   );
+
+  const resolveRemoteOrderId = async (orderId: string): Promise<string> => {
+    const pending = pendingOrderSyncRef.current.get(orderId);
+    if (!pending) {
+      return orderId;
+    }
+    const serverId = await pending;
+    return serverId ?? orderId;
+  };
 
   const placeOrder = (): Order | null => {
     if (isPlacingOrderRef.current || cartItems.length === 0) {
@@ -98,7 +123,10 @@ export function useOrdersController(params: {
       return null;
     }
     isPlacingOrderRef.current = true;
+    setIsPlacingOrder(true);
     try {
+      const cartSnapshot = [...cartItems];
+      const couponSnapshot = appliedCouponCode;
       const chosenSlot =
         deliverySlots.find(s => s.id === selectedSlotId) ?? deliverySlots[0];
       const order = container.orderUseCases.placeOrderFromCart({
@@ -122,20 +150,21 @@ export function useOrdersController(params: {
         loyaltyCoins: Math.max(0, prev.loyaltyCoins - spent) + earned,
       }));
 
+      let paidFromWallet = 0;
       if (
         selectedPaymentMethod === 'wallet' &&
         user.walletBalance >= totals.grandTotal
       ) {
-        const paid = totals.grandTotal;
+        paidFromWallet = totals.grandTotal;
         setUser(prev => ({
           ...prev,
-          walletBalance: prev.walletBalance - paid,
+          walletBalance: prev.walletBalance - paidFromWallet,
         }));
         appendWalletTransaction({
           id: `wtx-${Date.now()}`,
           title: `Order #${order.orderNumber} Paid`,
           subtitle: 'QuickDrop Wallet checkout',
-          amount: paid,
+          amount: paidFromWallet,
           type: 'debit',
           date: 'Just now',
         });
@@ -148,57 +177,101 @@ export function useOrdersController(params: {
 
       if (isRemoteMode) {
         const emojiMap = new Map(products.map(p => [p.id, p.emoji]));
-        const runRemoteCheckout = async () => {
-          if (order.paymentMethod === 'upi' || order.paymentMethod === 'card') {
-            await container.api
-              .verifyPayment({
-                paymentMethod: order.paymentMethod,
-                amount: order.grandTotal,
-                orderRef: order.orderNumber,
-              })
-              .catch(() => {});
+        const runRemoteCheckout = async (): Promise<string | null> => {
+          try {
+            if (order.paymentMethod === 'upi' || order.paymentMethod === 'card') {
+              await container.api
+                .verifyPayment({
+                  paymentMethod: order.paymentMethod,
+                  amount: order.grandTotal,
+                  orderRef: order.orderNumber,
+                })
+                .catch(() => {});
+            }
+            const serverOrder = await container.api.placeOrder({
+              userId: backendUserId || undefined,
+              customerName: user.fullName,
+              customerPhone: user.phone,
+              hubName: order.hubName,
+              addressSummary: order.addressSummary,
+              paymentMethod: order.paymentMethod,
+              couponCode: order.couponCode ?? null,
+              tip: order.tip,
+              deliveryNote: order.deliveryNote,
+              deliverySlot: order.deliverySlot,
+              noCarryBag,
+              redeemCoins,
+              isGiftOrder,
+              giftMessage: isGiftOrder ? giftMessage : undefined,
+              items: order.items.map(i => ({
+                productId: i.productId,
+                variantId: i.variantId,
+                quantity: i.quantity,
+              })),
+            });
+            const mapped = mapBackendOrderToMobile(serverOrder, emojiMap);
+            if (!isMountedRef.current) {
+              return mapped.id;
+            }
+            setOrders(prev =>
+              prev.map(o =>
+                o.id === order.id
+                  ? {
+                      ...o,
+                      ...mapped,
+                      deliverySlot: mapped.deliverySlot ?? o.deliverySlot,
+                      freeGiftTitle: mapped.freeGiftTitle ?? o.freeGiftTitle,
+                      coinsDiscount: mapped.coinsDiscount ?? o.coinsDiscount,
+                      coinsEarned: mapped.coinsEarned ?? o.coinsEarned,
+                      isGiftOrder: mapped.isGiftOrder ?? o.isGiftOrder,
+                      giftMessage: mapped.giftMessage ?? o.giftMessage,
+                    }
+                  : o,
+              ),
+            );
+            onSyncTrackingOrderId?.(order.id, mapped.id);
+            return mapped.id;
+          } catch (err) {
+            if (!isMountedRef.current) {
+              return null;
+            }
+            // Roll back optimistic order & restore cart/stock/wallet if server rejected checkout
+            setOrders(prev => prev.filter(o => o.id !== order.id));
+            restoreStock(order.items);
+            setUser(prev => ({
+              ...prev,
+              walletBalance: prev.walletBalance + paidFromWallet,
+              loyaltyCoins: Math.max(0, prev.loyaltyCoins - earned + spent),
+            }));
+            setCartItems(prev => (prev.length === 0 ? cartSnapshot : prev));
+            if (couponSnapshot) {
+              setAppliedCouponCode(couponSnapshot);
+            }
+            onSyncTrackingOrderId?.(order.id, null);
+            const reason =
+              err instanceof Error && err.message
+                ? err.message
+                : 'Unable to place order with QuickDrop server';
+            showToast(reason);
+            return null;
+          } finally {
+            pendingOrderSyncRef.current.delete(order.id);
+            if (isMountedRef.current) {
+              setIsPlacingOrder(false);
+            }
           }
-          const serverOrder = await container.api.placeOrder({
-            userId: backendUserId,
-            customerName: user.fullName,
-            customerPhone: user.phone,
-            hubName: order.hubName,
-            addressSummary: order.addressSummary,
-            paymentMethod: order.paymentMethod,
-            couponCode: order.couponCode ?? null,
-            tip: order.tip,
-            deliveryNote: order.deliveryNote,
-            items: order.items.map(i => ({
-              productId: i.productId,
-              variantId: i.variantId,
-              quantity: i.quantity,
-            })),
-          });
-          const mapped = mapBackendOrderToMobile(serverOrder, emojiMap);
-          setOrders(prev =>
-            prev.map(o =>
-              o.id === order.id
-                ? {
-                    ...o,
-                    ...mapped,
-                    deliverySlot: mapped.deliverySlot ?? o.deliverySlot,
-                    freeGiftTitle: mapped.freeGiftTitle ?? o.freeGiftTitle,
-                    coinsDiscount: mapped.coinsDiscount ?? o.coinsDiscount,
-                    coinsEarned: mapped.coinsEarned ?? o.coinsEarned,
-                    isGiftOrder: mapped.isGiftOrder ?? o.isGiftOrder,
-                    giftMessage: mapped.giftMessage ?? o.giftMessage,
-                  }
-                : o,
-            ),
-          );
-          onSyncTrackingOrderId?.(order.id, mapped.id);
         };
-        runRemoteCheckout().catch(() => {});
+        pendingOrderSyncRef.current.set(order.id, runRemoteCheckout());
+      } else {
+        setIsPlacingOrder(false);
       }
 
       return order;
     } finally {
       isPlacingOrderRef.current = false;
+      if (!isRemoteMode) {
+        setIsPlacingOrder(false);
+      }
     }
   };
 
@@ -248,7 +321,9 @@ export function useOrdersController(params: {
       showToast(`Order #${target.orderNumber} cancelled`);
     }
     if (isRemoteMode) {
-      container.api.cancelOrder(orderId, reason).catch(() => {});
+      resolveRemoteOrderId(orderId)
+        .then(remoteId => container.api.cancelOrder(remoteId, reason))
+        .catch(() => {});
     }
   };
 
@@ -259,7 +334,9 @@ export function useOrdersController(params: {
       ),
     );
     if (isRemoteMode) {
-      container.api.rateOrder(orderId, stars).catch(() => {});
+      resolveRemoteOrderId(orderId)
+        .then(remoteId => container.api.rateOrder(remoteId, stars))
+        .catch(() => {});
     }
     showToast(`Rated ${stars}/5 stars — thank you!`);
   };
@@ -297,7 +374,9 @@ export function useOrdersController(params: {
       }),
     );
     if (isRemoteMode) {
-      container.api.postOrderMessage(orderId, 'user', clean).catch(() => {});
+      resolveRemoteOrderId(orderId)
+        .then(remoteId => container.api.postOrderMessage(remoteId, 'user', clean))
+        .catch(() => {});
     }
     showToast('Message sent to delivery partner');
   };
@@ -343,6 +422,7 @@ export function useOrdersController(params: {
   return {
     orders,
     setOrders,
+    isPlacingOrder,
     activeTrackingOrder,
     placeOrder,
     advanceOrderStage,

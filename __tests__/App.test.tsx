@@ -893,4 +893,51 @@ describe('QuickDrop Quick-Commerce App', () => {
       renderer.unmount();
     });
   });
+
+  test('rolls back optimistic order and restores cart when backend rejects checkout', async () => {
+    const baseFetch = createMockFetch();
+    globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = (init?.method ?? 'GET').toUpperCase();
+      if (url.endsWith('/api/v1/orders') && method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            error: {
+              message: 'Indiranagar 100ft Road Hub is temporarily closed',
+              code: 'STORE_CLOSED',
+            },
+          }),
+          { status: 409 },
+        );
+      }
+      return baseFetch(input, init);
+    }) as typeof fetch;
+
+    const renderer = await mountApp();
+    const root = renderer.root;
+
+    // Add 1 item to cart
+    await ReactTestRenderer.act(() => {
+      root.findAllByProps({ testID: 'add-btn-prod-amul-milk' })[0].props.onPress();
+    });
+
+    // Open cart & place order -> backend rejects with 409
+    await ReactTestRenderer.act(() => {
+      root.findByProps({ testID: 'floating-cart-bar' }).props.onPress();
+    });
+    await ReactTestRenderer.act(async () => {
+      root.findByProps({ testID: 'place-order-btn' }).props.onPress();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // Cart should be restored (1 item still in cart) and tracking modal closed
+    expect(root.findAllByProps({ testID: 'order-tracking-screen' })).toHaveLength(0);
+    expect(collectText(root.findByProps({ testID: 'floating-cart-bar' }))).toContain('1 item');
+
+    await ReactTestRenderer.act(() => {
+      renderer.unmount();
+    });
+  });
 });

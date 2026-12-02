@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { QueryResultRow } from 'pg';
 import { DbExecutor } from '../db/pool';
 import { HttpError } from '../middleware/errorHandler';
@@ -84,6 +85,8 @@ interface OrderRow extends QueryResultRow {
   delivery_slot: string | null;
   cancel_reason: string | null;
   rating_given: number | null;
+  is_gift_order?: boolean;
+  gift_message?: string | null;
   created_at: Date | string;
 }
 
@@ -150,6 +153,8 @@ function mapOrder(row: OrderRow): OrderRecord {
     deliverySlot: row.delivery_slot,
     cancelReason: row.cancel_reason,
     ratingGiven: row.rating_given,
+    isGiftOrder: Boolean(row.is_gift_order),
+    giftMessage: row.gift_message ?? null,
     createdAt:
       row.created_at instanceof Date
         ? row.created_at.toISOString()
@@ -350,6 +355,11 @@ export class CrmRepository {
     couponCode?: string | null;
     tip?: number;
     deliveryNote?: string;
+    deliverySlot?: string;
+    noCarryBag?: boolean;
+    redeemCoins?: boolean;
+    isGiftOrder?: boolean;
+    giftMessage?: string;
     items: { productId: string; variantId: string; quantity: number }[];
   }): Promise<OrderRecord> {
     return this.db.withTransaction(async client => {
@@ -381,7 +391,8 @@ export class CrmRepository {
                   v.id AS variant_id, v.label, v.price, v.mrp
            FROM products p
            JOIN product_variants v ON v.product_id = p.id
-           WHERE p.id = $1 AND v.id = $2`,
+           WHERE p.id = $1 AND v.id = $2
+           FOR UPDATE OF p`,
           [reqItem.productId, reqItem.variantId],
         );
         if (res.rows.length === 0) {
@@ -437,11 +448,43 @@ export class CrmRepository {
         );
       }
 
-      const handlingFee = 4;
+      const pricingRes = await client.query<{ value: Record<string, unknown> }>(
+        `SELECT value FROM app_storefront_config WHERE key = 'pricing' LIMIT 1`,
+      );
+      const pricingCfg = pricingRes.rows[0]?.value ?? {};
+      const handlingFee = Number(pricingCfg.handlingFee ?? 4);
+      const carryBagFee = Number(pricingCfg.carryBagFee ?? 5);
+      const baseDeliveryFee = Number(pricingCfg.baseDeliveryFee ?? 25);
+      const freeDeliveryThreshold = Number(pricingCfg.freeDeliveryThreshold ?? 199);
+      const passFreeDeliveryThreshold = Number(
+        pricingCfg.passFreeDeliveryThreshold ?? 99,
+      );
+
+      let userRow: {
+        wallet_balance: number;
+        loyalty_coins: number;
+        is_pass_member: boolean;
+      } | null = null;
+      if (input.userId) {
+        const uRes = await client.query<{
+          wallet_balance: number;
+          loyalty_coins: number;
+          is_pass_member: boolean;
+        }>(
+          'SELECT wallet_balance, loyalty_coins, is_pass_member FROM users WHERE id = $1 FOR UPDATE',
+          [input.userId],
+        );
+        userRow = uRes.rows[0] ?? null;
+      }
+
       const surgeFee = hubConfig?.surge_fee ?? 0;
-      const deliveryFee = itemTotal >= 199 ? 0 : 25;
+      const bagFee = input.noCarryBag ? 0 : carryBagFee;
+      const freeThreshold = userRow?.is_pass_member
+        ? passFreeDeliveryThreshold
+        : freeDeliveryThreshold;
+      const deliveryFee = itemTotal >= freeThreshold ? 0 : baseDeliveryFee;
       const tip = input.tip ?? 0;
-      let discount = 0;
+      let couponDiscount = 0;
 
       if (input.couponCode?.trim()) {
         const couponRes = await client.query<{
@@ -455,7 +498,7 @@ export class CrmRepository {
         );
         const c = couponRes.rows[0];
         if (c && itemTotal >= c.min_order) {
-          discount =
+          couponDiscount =
             c.discount_type === 'flat'
               ? c.discount_value
               : Math.min(
@@ -465,25 +508,66 @@ export class CrmRepository {
         }
       }
 
+      const coinsDiscount =
+        input.redeemCoins && userRow && userRow.loyalty_coins > 0
+          ? Math.min(userRow.loyalty_coins, 30, Math.floor(itemTotal * 0.2))
+          : 0;
+      const discount = couponDiscount + coinsDiscount;
+
       const grandTotal = Math.max(
         0,
-        itemTotal + handlingFee + surgeFee + deliveryFee + tip - discount,
+        itemTotal + handlingFee + bagFee + surgeFee + deliveryFee + tip - discount,
       );
       const savings =
         Math.max(0, mrpTotal - itemTotal) +
-        (deliveryFee === 0 ? 25 : 0) +
+        (deliveryFee === 0 ? baseDeliveryFee : 0) +
+        (input.noCarryBag ? carryBagFee : 0) +
         discount;
+      const coinsEarned = Math.max(2, Math.floor(grandTotal / 40));
 
-      const orderId = `ord-${Date.now()}`;
+      const orderId = `ord-${crypto.randomUUID().slice(0, 12)}`;
       const orderNumber = `QD-${Math.floor(10000 + Math.random() * 89999)}`;
       const otp = String(Math.floor(1000 + Math.random() * 9000));
+
+      if (input.paymentMethod === 'wallet' && input.userId && userRow) {
+        if (userRow.wallet_balance < grandTotal) {
+          throw new HttpError(
+            409,
+            `Insufficient QuickDrop Cash (₹${userRow.wallet_balance} available, ₹${grandTotal} needed)`,
+            'INSUFFICIENT_WALLET',
+          );
+        }
+        await client.query(
+          'UPDATE users SET wallet_balance = wallet_balance - $1 WHERE id = $2',
+          [grandTotal, input.userId],
+        );
+        await client.query(
+          `INSERT INTO wallet_transactions (id, user_id, title, subtitle, amount, tx_type)
+           VALUES ($1,$2,$3,$4,$5,'debit')`,
+          [
+            `wtx-${crypto.randomUUID().slice(0, 10)}`,
+            input.userId,
+            `Order #${orderNumber} Paid`,
+            'QuickDrop Wallet checkout',
+            grandTotal,
+          ],
+        );
+      }
+
+      if (input.userId && userRow) {
+        await client.query(
+          'UPDATE users SET loyalty_coins = GREATEST(0, loyalty_coins - $1 + $2) WHERE id = $3',
+          [coinsDiscount, coinsEarned, input.userId],
+        );
+      }
 
       await client.query(
         `INSERT INTO orders (
            id, order_number, user_id, customer_name, customer_phone, hub_name, address_summary,
            item_total, handling_fee, delivery_fee, discount, tip, grand_total, savings,
-           payment_method, coupon_code, stage, otp, eta_mins, delivery_note
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'confirmed',$17,10,$18)`,
+           payment_method, coupon_code, stage, otp, eta_mins, delivery_note, delivery_slot,
+           is_gift_order, gift_message
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'confirmed',$17,10,$18,$19,$20,$21)`,
         [
           orderId,
           orderNumber,
@@ -503,6 +587,9 @@ export class CrmRepository {
           input.couponCode ?? null,
           otp,
           input.deliveryNote ?? null,
+          input.deliverySlot ?? '⚡ Instant (10 mins)',
+          Boolean(input.isGiftOrder),
+          input.isGiftOrder ? input.giftMessage?.trim() || null : null,
         ],
       );
 
@@ -561,7 +648,7 @@ export class CrmRepository {
       const current = currentRes.rows[0];
       const nextStage = patch.stage ?? current.stage;
 
-      // Restore product stock atomically when transitioning into cancelled state
+      // Restore product stock & refund prepaid orders atomically when transitioning into cancelled state
       if (nextStage === 'cancelled' && current.stage !== 'cancelled') {
         const itemsRes = await client.query<{
           product_id: string;
@@ -573,6 +660,23 @@ export class CrmRepository {
           await client.query(
             'UPDATE products SET stock_left = stock_left + $1, updated_at = NOW() WHERE id = $2 AND stock_left IS NOT NULL',
             [item.quantity, item.product_id],
+          );
+        }
+        if (current.user_id && current.payment_method !== 'cod' && current.grand_total > 0) {
+          await client.query(
+            'UPDATE users SET wallet_balance = wallet_balance + $1 WHERE id = $2',
+            [current.grand_total, current.user_id],
+          );
+          await client.query(
+            `INSERT INTO wallet_transactions (id, user_id, title, subtitle, amount, tx_type)
+             VALUES ($1,$2,$3,$4,$5,'credit')`,
+            [
+              `wtx-${crypto.randomUUID().slice(0, 10)}`,
+              current.user_id,
+              `Refund for #${current.order_number}`,
+              'Instant cancellation refund to QuickDrop Cash',
+              current.grand_total,
+            ],
           );
         }
       }

@@ -10,7 +10,11 @@ import {
 } from 'react-native';
 import { QuickDropIcon } from './svg/QuickDropIcons';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette, useResponsive } from '../theme';
+import {
+  MODAL_SUPPORTED_ORIENTATIONS,
+  ThemePalette,
+  useResponsive,
+} from '../theme';
 import { AddressLabel } from '../types/commerce';
 
 interface AddressModalProps {
@@ -62,11 +66,16 @@ export function AddressModal({ theme }: AddressModalProps) {
       visible={isAddressModalOpen}
       transparent
       animationType="slide"
+      supportedOrientations={MODAL_SUPPORTED_ORIENTATIONS}
       onRequestClose={() => setAddressModalOpen(false)}>
       <View
         style={[
           styles.backdrop,
-          { backgroundColor: theme.overlayBackdrop },
+          {
+            backgroundColor: theme.overlayBackdrop,
+            paddingLeft: r.safeLeft,
+            paddingRight: r.safeRight,
+          },
         ]}>
         <View
           testID="address-modal"

@@ -1,9 +1,9 @@
 # QuickDrop — Full-Stack 10-Minute Quick Commerce Platform
 
 **QuickDrop** is a full-stack quick-commerce platform built with:
-1. **React Native Mobile Storefront (`src/`):** Customer app using Clean Architecture (`domain` → `data` → `presentation` + `theme`), supporting live PostgreSQL backend sync with automatic offline mock fallback.
-2. **Node.js + Express + PostgreSQL Backend (`backend/`):** Storefront REST API (`/api/v1/*`), Admin CMS API (`/api/cms/*`), Order CRM API (`/api/crm/*`), HMAC-SHA256 JWT Auth (`/api/admin/login`), image upload serving (`/uploads/*`), and real-time Server-Sent Events (`/api/events/*`).
-3. **Web CMS & Order CRM Command Center (`/admin`):** Standalone browser dashboard served from `backend/public/admin/` for managing products, multi-size variants, images, categories, hero banners, promo coupons, dark stores/surge fees, order dispatch, customer wallets/Pass membership, and support tickets.
+1. **React Native Mobile Storefront (`src/`):** Customer app using Clean Architecture (`domain` → `data` → `presentation` + `theme`), wired directly to the PostgreSQL-backed REST API (`remote_http` mode) with explicit loading/retry handling when the backend is offline.
+2. **Node.js + Express + PostgreSQL Backend (`backend/`):** Storefront REST API (`/api/v1/*`), Admin CMS API (`/api/cms/*`), Order & Sales CRM API (`/api/crm/*`), HMAC-SHA256 JWT Auth (`/api/admin/login` & `/api/v1/auth/otp/verify`), image upload serving (`/uploads/*`), and real-time Server-Sent Events (`/api/events/*`).
+3. **Web CMS & Sales/Order CRM Command Center (`/admin`):** Standalone browser dashboard served from `backend/public/admin/` for managing products, multi-size variants, images, categories, hero banners, specialty collections, promo coupons, dark stores/surge fees, order dispatch, B2B/VIP sales leads & analytics, customer wallets/Pass membership, and support tickets.
 
 ---
 
@@ -45,7 +45,7 @@ When the server starts, you will see:
 - **API Health Check:** `http://localhost:4000/api/health`
 - **Web CMS & Order CRM Dashboard:** `http://localhost:4000/admin`
 
-> **Note:** On boot (`AUTO_SEED_EMPTY=true`), `backend/src/server.ts` automatically runs `schema.sql` migrations and seeds categories, products, variants, banners, coupons, dark stores, sample customers, orders, and support tickets if empty. You can also run migrations/seeds explicitly with `npm run db:migrate` and `npm run db:seed`.
+> **Note:** On boot (`AUTO_SEED_EMPTY=true`), `backend/src/server.ts` automatically runs `schema.sql` migrations and seeds categories, products, variants, banners, collections, combos, storefront config, coupons, dark stores, sample customers, orders, sales leads, and support tickets if empty. You can also run migrations/seeds explicitly with `npm run db:migrate` and `npm run db:seed`.
 
 ### Step 2 — Run the React Native Mobile App (Root Directory)
 
@@ -85,31 +85,36 @@ npm run android                # Connects to http://10.0.2.2:4000 (host loopback
 3. Once signed in, the top bar displays:
    - `PostgreSQL: OK` status pill
    - `Live Stream: Connected` SSE pill (dashboard auto-refreshes whenever new mobile orders, rider chat messages, or catalog changes occur)
-   - Live KPI cards (`Total Revenue`, `Live Orders`, `Open Support Tickets`, `Low Stock SKUs <= 5`)
+   - Live KPI cards (`Total Revenue`, `Avg Order Value`, `Live Orders`, `Sales Pipeline`, `Open Support Tickets`, `Low Stock SKUs <= 5`)
 
 ### Dashboard Tabs
 
 1. **Order CRM (`Order CRM`):**
-   - Filter orders by stage (`All`, `Live`, `Confirmed`, `Packing`, `Out for Delivery`, `Delivered`, `Cancelled`) or search by `QD-` order number, customer name, phone, or hub.
+   - Filter orders by stage (`All`, `Live`, `Confirmed`, `Packing`, `Assigned`, `Out for Delivery`, `Delivered`, `Cancelled`) or search by `QD-` order number, customer name, phone, or hub.
+   - Click **`+ Create Order`** to dispatch a manual/B2B phone order directly from the CRM.
    - Click quick stage buttons (`→ packing`, `→ assigned`, etc.) or **Manage** to edit rider name, rider phone, ETA, cancel reason (atomic stock restoration in PostgreSQL), or send live CRM/rider chat messages.
    - Click **Export Orders CSV** to download an invoice/order spreadsheet.
 
-2. **Catalog & Banners CMS (`Catalog & Banners CMS`):**
+2. **Sales & Leads (`Sales & Leads`):**
+   - View live analytics cards (`Revenue by Payment Mode`, `Top Selling SKUs`, `Dark Store Hub Performance`, and `Sales Lead Funnel`).
+   - Track B2B/VIP sales leads across stages (`New`, `Contacted`, `Qualified`, `Proposal`, `Won`, `Lost`), advance stages inline, add/edit/delete leads, or click **Export Leads CSV**.
+
+3. **Catalog & Storefront CMS (`Catalog & Storefront CMS`):**
    - **Products:** Click **`+ Add Product`** or **Edit** to manage multi-pack-size variants (pack label, selling price, MRP), stock count, category, and product image (paste a URL or choose a PNG/JPEG/WEBP file to upload directly via `/api/cms/upload-image`). Use **`+10 Stock`**, **Hide / Publish**, or **Delete** inline.
    - **Bulk Tools:** **Export CSV** or **Bulk JSON Import** (`POST /api/cms/products/bulk`).
-   - **Categories & Hero Banners:** Add or **Edit** categories (`subCategories`, emoji, tagline) and publish/edit/delete hero banners with custom accent hex colors & uploaded banner photos.
+   - **Categories, Hero Banners, Specialty Collections & Smart Combos:** Add or **Edit** categories (`subCategories`, emoji, tagline), publish/edit/delete hero banners with custom accent hex colors & uploaded banner photos, manage specialty store collections, and bundle SKUs into **Smart Combos** (`GET/POST/DELETE /api/cms/combos`).
 
-3. **Promo Coupons (`Promo Coupons`):**
+4. **Promo Coupons (`Promo Coupons`):**
    - Create flat (`₹`) or percentage (`%`) discount coupons with minimum order thresholds, and **Pause / Activate** or **Delete** coupons.
 
-4. **Customers CRM (`Customers CRM`):**
+5. **Customers CRM (`Customers CRM`):**
    - View customer profiles, wallet cash, QuickCoins, order counts, and lifetime spend.
    - Credit wallet bonuses (**`+₹100 Wallet`**) or toggle **QuickDrop Pass** membership live.
 
-5. **Support Tickets (`Support Tickets`):**
+6. **Support Tickets (`Support Tickets`):**
    - Monitor open customer escalations from mobile Help & Support and click **Mark Resolved**.
 
-6. **Dark Stores & Surge (`Dark Stores & Surge`):**
+7. **Dark Stores & Surge (`Dark Stores & Surge`):**
    - Add new Dark Store hubs with base ETA and pincode.
    - Toggle hubs **Open / Closed** (temporarily prevents checkout in that hub on the mobile app) and toggle **Peak Surge Fees (`₹15`)** reflected directly in the mobile cart Bill Details.
 
@@ -118,22 +123,24 @@ npm run android                # Connects to http://10.0.2.2:4000 (host loopback
 ## 4. How to Use the Mobile App (`src/`)
 
 ### Customer Flows
-- **Browse & Search:** Home shelf sections, Flash Deals countdown, Category tabs, dietary Veg-only filter, Recent/Trending Search (`SearchScreen`).
+- **Browse & Search:** Home shelf sections, Flash Deals countdown, Category tabs, Specialty Collections, Smart Combos, dietary Veg-only filter, and Recent/Trending Search (`SearchScreen`).
 - **Product Variants & Cart:** Tap any product card for multi-pack pricing (`ProductDetailModal`), add/increment items on cards, apply CMS promo coupons (`CouponModal`), choose carry-bag/tip/delivery instructions, redeem QuickCoins, verify UPI/Card checkouts, or check out via QuickDrop Cash wallet or COD (`CartScreen`).
 - **Dark Store Status & Surge:** Cart Bill Details dynamically shows active surge fees and alerts/blocks checkout if your selected dark store hub is closed in `/admin`.
-- **Live Order Tracking:** Track stage progression (`confirmed` → `packing` → `assigned` → `out_for_delivery` → `delivered`), view live map/checkpoint, chat with delivery partner, cancel orders (refunding wallet & restoring stock), rate delivered orders (`OrderTrackingScreen`), or export itemized GST invoice (`InvoiceModal`).
-- **Account, Wallet & Subscriptions:** Sign in via Mobile OTP / Email / Sign Up (with `QUICKREF50` referral bonus) in `AuthModal`, manage saved delivery addresses (`AddressModal`), top up wallet (`WalletModal`), activate QuickDrop Pass (`PassModal`), save/reorder QuickLists (`ShoppingListsModal`), manage recurring morning drops (`SubscriptionsModal`), scratch Daily Rewards (`RewardsModal`), toggle **Dark Mode**, or raise Support tickets (`SupportModal`).
+- **Live Order Tracking:** Track stage progression (`confirmed` → `packing` → `assigned` → `out_for_delivery` → `delivered`), view live map/checkpoint, chat with delivery partner, cancel orders (restoring stock), rate delivered orders (`OrderTrackingScreen`), or export itemized GST invoice (`InvoiceModal`).
+- **Account, Wallet & Subscriptions:** Sign in via Mobile OTP (demo OTP `1234`) / Email / Sign Up (with `QUICKREF50` referral bonus) in `AuthModal`, manage saved delivery addresses (`AddressModal`), top up wallet (`WalletModal`), activate QuickDrop Pass (`PassModal`), save/reorder QuickLists (`ShoppingListsModal`), manage recurring morning drops (`SubscriptionsModal`), scratch Daily Rewards (`RewardsModal`), toggle **Dark Mode**, or raise Support tickets (`SupportModal`).
 
-### Switching API Mode / Offline Fallback
-- By default at app runtime (`API_RUNTIME_CONFIG.mode` in [apiConfig.ts](file:///Users/ronakjeengar/Desktop/QuickDrop/src/core/config/apiConfig.ts)), the app connects to the Node/PostgreSQL backend (`http://127.0.0.1:4000` on iOS, `http://10.0.2.2:4000` on Android) and falls back gracefully to static mock data if the server is offline.
-- In the **Account** tab, tap **API Mode & Backend Sync** (`testID="account-datasource-row"`) to switch between **Live API** and **Static Mock Catalog** and trigger a manual sync.
-- While viewing an active live order in `remote_http` mode, `AppStore` polls `GET /api/v1/orders/:id` every 8 seconds and triggers toast alerts on stage changes made in `/admin`.
+### Backend Connection & Sync
+- By default at runtime (`API_RUNTIME_CONFIG` in [apiConfig.ts](file:///Users/ronakjeengar/Desktop/QuickDrop/src/core/config/apiConfig.ts)), the app connects directly to the Node/PostgreSQL backend (`http://127.0.0.1:4000` on iOS, `http://10.0.2.2:4000` on Android).
+- Pull down to refresh on **Home** or **Orders**, or tap **PostgreSQL API Sync** (`testID="account-datasource-row"`) in **Account** to refresh catalog, dark store surge/open status, and live order stages.
+- If the backend rejects a checkout (e.g., closed dark store or insufficient stock/wallet), the app rolls back the optimistic order, restores the cart/stock/wallet, and displays the server error toast.
+- If the backend is unreachable at startup, `HomeScreen` displays an error banner with a **Retry** action.
+- While viewing an active live order, `AppStore` polls `GET /api/v1/orders/:id` every 8 seconds and triggers toast alerts on stage changes made in `/admin`.
 
 ---
 
 ## 5. Environment Variables & Docker Deployment
 
-Configure `backend/.env` using `backend/.env.example`:
+Configure `backend/.env` using [backend/.env.example](file:///Users/ronakjeengar/Desktop/QuickDrop/backend/.env.example):
 
 | Variable | Default | Purpose |
 | :--- | :--- | :--- |
@@ -169,33 +176,39 @@ docker run -p 4000:4000 \
 - `GET /api/events/orders/:id` — SSE stream for individual customer order events
 
 ### Public Storefront (`/api/v1`)
-- `GET /api/v1/catalog/home` — Active categories, banners, published products & dark stores
+- `GET /api/v1/catalog/home` — Active categories, banners, published products, dark stores, collections, combos, coupons & storefront config
+- `GET /api/v1/storefront/config` — Pricing rules, delivery slots, payment options, rewards & FAQs
 - `GET /api/v1/stores` — All dark store hubs & surge configuration
 - `GET /api/v1/catalog/search?q=&categoryId=` — Catalog search
 - `GET /api/v1/coupons` & `POST /api/v1/coupons/validate` — Active offers & cart validation
-- `POST /api/v1/auth/otp/verify` & `PATCH /api/v1/auth/profile/:id` — Consumer OTP auth (returns Bearer JWT) & profile updates
+- `POST /api/v1/auth/otp/verify`, `GET /api/v1/auth/profile/:id`, & `PATCH /api/v1/auth/profile/:id` — Consumer OTP auth (returns Bearer JWT) & profile reads/updates
 - `POST /api/v1/payments/verify` — Digital payment HMAC receipt generator/verifier
 - `GET/POST/DELETE /api/v1/account/addresses` — Persistent consumer addresses
 - `GET/POST /api/v1/account/wallet/transactions` & `/account/wallet/topup` — Wallet ledger & top-up
 - `GET/PUT /api/v1/account/cart` — Persistent cart sync
 - `GET/POST /api/v1/account/lists` — Persistent saved QuickLists
 - `GET/POST/DELETE /api/v1/account/subscriptions` — Recurring delivery subscriptions
+- `POST /api/v1/account/rewards/claim` — Claim daily mystery box reward
 - `GET/POST /api/v1/orders`, `GET /api/v1/orders/:id`, `POST /api/v1/orders/:id/cancel|rate|messages` — Consumer order lifecycle & rider chat
-- `POST /api/v1/support/tickets` — Submit support escalation
+- `GET/POST /api/v1/support/tickets` — List & submit support escalations
 
 ### Web CMS (`/api/cms` — *Admin Bearer Required*)
 - `GET/POST /api/cms/categories`
 - `GET/POST /api/cms/products`, `POST /api/cms/products/bulk`, `PATCH/DELETE /api/cms/products/:id`
 - `GET/POST /api/cms/banners`, `DELETE /api/cms/banners/:id`
+- `GET/POST /api/cms/collections`, `DELETE /api/cms/collections/:id`
+- `GET/POST /api/cms/combos`, `DELETE /api/cms/combos/:id`
 - `GET/POST /api/cms/coupons`, `DELETE /api/cms/coupons/:code`
 - `GET/POST /api/cms/stores`
 - `POST /api/cms/upload-image` — Uploads base64 PNG/JPEG/WEBP files (`<= 1.5 MB`) served from `/uploads/*`
 
-### Order CRM (`/api/crm` — *Admin Bearer Required*)
-- `GET /api/crm/dashboard` — KPI summary metrics
-- `GET /api/crm/orders`, `GET /api/crm/orders/:id`, `PATCH /api/crm/orders/:id`, `POST /api/crm/orders/:id/messages`
+### Order & Sales CRM (`/api/crm` — *Admin Bearer Required*)
+- `GET /api/crm/dashboard` — KPI summary metrics (revenue, AOV, live orders, pipeline value, tickets, low stock)
+- `GET /api/crm/analytics` — Payment breakdown, top SKUs, hub breakdown, and sales lead funnel
+- `GET/POST /api/crm/orders`, `GET/PATCH /api/crm/orders/:id`, `POST /api/crm/orders/:id/messages`
 - `GET /api/crm/customers`, `PATCH /api/crm/customers/:id`
 - `GET /api/crm/tickets`, `PATCH /api/crm/tickets/:id/resolve`
+- `GET/POST /api/crm/leads`, `DELETE /api/crm/leads/:id`
 
 ---
 
@@ -213,7 +226,7 @@ QuickDrop/
 │   ├── docker-compose.yml             # PostgreSQL 16 local database service
 │   ├── .env.example                   # Backend & admin auth environment variables template
 │   ├── public/
-│   │   ├── admin/                     # Web-only CMS & Order CRM Dashboard (HTML/CSS/JS)
+│   │   ├── admin/                     # Web-only CMS & Sales/Order CRM Dashboard (HTML/CSS/JS)
 │   │   └── uploads/                   # Uploaded product & banner images served at /uploads/*
 │   ├── src/
 │   │   ├── config/env.ts              # Typed runtime environment config
@@ -225,25 +238,26 @@ QuickDrop/
 │   │   ├── app.ts & server.ts         # Express app factory & PostgreSQL bootstrap
 │   └── test/backendApi.test.ts        # Node native HTTP tests covering API, auth, CMS, CRM & /admin
 └── src/
+    ├── assets/                        # Brand PNG icons & SVG artwork
     ├── core/
-    │   ├── config/apiConfig.ts        # Platform-aware backend URL & static_mock/remote_http mode
+    │   ├── config/apiConfig.ts        # Platform-aware backend URL & remote_http runtime config
     │   ├── constants/                 # appConstants.ts, logos.ts, strings.ts
-    │   ├── di/container.ts            # DI root wiring Http/Dummy RemoteDataSources -> Repos -> UseCases
+    │   ├── di/container.ts            # DI root wiring Http*RemoteDataSources -> Repos -> UseCases
     │   ├── errors/ & types/           # AppError hierarchy & Result<T> types
     │   ├── storage/appStorage.ts      # Key-value persistence + pluggable native storage adapter hook
     │   └── utils/                     # Shared formatters & validators
     ├── domain/                        # Pure entities, Repository interfaces & UseCases
     ├── data/
-    │   ├── datasources/               # RemoteDataSources, Dummy*, httpClient, HttpQuickDropApi, HttpRemoteDataSources
+    │   ├── datasources/               # RemoteDataSources, httpClient, HttpQuickDropApi, HttpRemoteDataSources
     │   ├── mappers/backendMappers.ts  # Backend DTO -> Mobile entity mappers + resolveBackendMediaUrl
-    │   ├── models/ & repositories/    # Mapper models & *RepositoryImpl implementations
-    │   └── mockCatalog.ts             # Offline static catalog, combos, coupons & hubs
+    │   └── models/ & repositories/    # Mapper models & *RepositoryImpl implementations
     ├── presentation/
     │   ├── components/                # Presentation component exports
     │   └── state/                     # useCatalogState, useCartController, useOrdersController, useAuthController, useAccountState, useNavigationState, useToastController
+    ├── services/quickDropApi.ts       # Compatibility facade over DI UseCases
     ├── store/AppStore.tsx             # Unified React Context store & background backend sync
-    ├── theme/                         # colors.ts (FOOD_APP_THEME & DARK_APP_THEME), spacing.ts, typography.ts
-    ├── components/                    # AppImage, ProductCard, BottomTabBar, FloatingCartBar, BottomSheetModal, feature modals
+    ├── theme/                         # colors.ts (FOOD_APP_THEME & DARK_APP_THEME), responsive.ts, spacing.ts, typography.ts
+    ├── components/                    # AppImage, svg/*, ProductCard, BottomTabBar, FloatingCartBar, BottomSheetModal, feature modals
     └── screens/                       # HomeScreen, CategoriesScreen, SearchScreen, CartScreen, OrdersScreen, OrderTrackingScreen, AccountScreen
 ```
 

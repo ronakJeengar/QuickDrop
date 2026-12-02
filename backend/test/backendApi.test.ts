@@ -562,6 +562,51 @@ test('CRM Sales Leads, Sales Analytics & CMS Collections endpoints work end-to-e
     const html = await htmlRes.text();
     assert(html.includes('lead-crm-dialog'));
     assert(html.includes('collection-cms-dialog'));
+    assert(html.includes('combo-cms-dialog'));
     assert(html.includes('create-crm-order-dialog'));
+  });
+});
+
+test('Storefront customer JWT enforces account scope isolation', async () => {
+  const db = createMockDb((sql, params) => {
+    if (sql.includes('INSERT INTO users')) {
+      return {
+        rows: [
+          {
+            id: 'usr-99',
+            full_name: 'Aarav Rao',
+            phone: params?.[2] ?? '9876500011',
+            email: 'aarav@quickdrop.in',
+            wallet_balance: 200,
+            loyalty_coins: 15,
+            is_pass_member: false,
+            preferred_hub: 'Indiranagar',
+          },
+        ],
+      };
+    }
+    return { rows: [] };
+  });
+
+  await withServer(db, async baseUrl => {
+    const authRes = await fetch(`${baseUrl}/api/v1/auth/otp/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: '9876500011', fullName: 'Aarav Rao' }),
+    });
+    assert.equal(authRes.status, 200);
+    const { data } = (await authRes.json()) as { data: { token: string } };
+
+    const crossUserRes = await fetch(
+      `${baseUrl}/api/v1/account/addresses?userId=usr-rohan`,
+      { headers: { Authorization: `Bearer ${data.token}` } },
+    );
+    assert.equal(crossUserRes.status, 403);
+
+    const ownRes = await fetch(
+      `${baseUrl}/api/v1/account/addresses?userId=usr-99`,
+      { headers: { Authorization: `Bearer ${data.token}` } },
+    );
+    assert.equal(ownRes.status, 200);
   });
 });

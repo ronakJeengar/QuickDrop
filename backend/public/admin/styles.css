@@ -438,6 +438,10 @@ dialog::backdrop {
   z-index: 99;
 }
 
+.toast-bar.err {
+  background: var(--error);
+}
+
 .toolbar-right {
   display: flex;
   flex-wrap: wrap;

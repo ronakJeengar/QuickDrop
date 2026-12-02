@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -30,10 +31,19 @@ export function OrdersScreen({ theme, topInset }: OrdersScreenProps) {
     setSupportModalOpen,
     setInvoiceOrder,
     setActiveTab,
+    syncWithBackend,
   } = useAppStore();
 
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [filter, setFilter] = useState<OrderFilter>('all');
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleRefresh = () => {
+    setRefreshing(true);
+    syncWithBackend()
+      .catch(() => {})
+      .finally(() => setRefreshing(false));
+  };
 
   const filteredOrders = orders.filter(order => {
     if (filter === 'live') {
@@ -74,8 +84,8 @@ export function OrdersScreen({ theme, topInset }: OrdersScreenProps) {
           {
             backgroundColor: theme.heroOrange,
             paddingTop: topInset + 10,
-            paddingLeft: r.pagePaddingX + r.safeLeft,
-            paddingRight: r.pagePaddingX + r.safeRight,
+            paddingLeft: r.pagePaddingX + r.headerSafeLeft,
+            paddingRight: r.pagePaddingX + r.headerSafeRight,
           },
         ]}>
         <View style={[styles.responsiveShell, { maxWidth: r.narrowMaxWidth }]}>
@@ -90,6 +100,7 @@ export function OrdersScreen({ theme, topInset }: OrdersScreenProps) {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          contentInsetAdjustmentBehavior="never"
           style={[
             styles.filterBar,
             {
@@ -99,8 +110,10 @@ export function OrdersScreen({ theme, topInset }: OrdersScreenProps) {
           ]}
           contentContainerStyle={[
             styles.filterBarContent,
-            styles.responsiveShell,
-            { maxWidth: r.narrowMaxWidth, paddingHorizontal: r.pagePaddingX },
+            {
+              paddingLeft: r.pagePaddingX + r.safeLeft,
+              paddingRight: r.pagePaddingX + r.safeRight,
+            },
           ]}>
           {filterTabs.map(tab => {
             const active = filter === tab.id;
@@ -139,6 +152,17 @@ export function OrdersScreen({ theme, topInset }: OrdersScreenProps) {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
+        contentInsetAdjustmentBehavior="never"
+        overScrollMode="never"
+        scrollEventThrottle={16}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor={theme.brandOrange}
+            colors={[theme.brandOrange]}
+          />
+        }
         contentContainerStyle={[
           styles.list,
           styles.responsiveShell,
@@ -252,31 +276,66 @@ export function OrdersScreen({ theme, topInset }: OrdersScreenProps) {
 
                 {/* Live Rider Telemetry Strip */}
                 {isLive ? (
-                  <Pressable
-                    onPress={() => setActiveTrackingOrderId(order.id)}
-                    style={[
-                      styles.riderMiniBar,
-                      {
-                        backgroundColor: theme.accentSoft,
-                        borderColor: theme.accentBorder,
-                      },
-                    ]}>
-                    <QuickDropIcon
-                      name="scooter"
-                      size={13}
-                      color={theme.brandOrangeDark}
-                    />
-                    <Text
-                      numberOfLines={1}
+                  <>
+                    <View style={styles.liveProgressRow}>
+                      {(
+                        [
+                          'confirmed',
+                          'packing',
+                          'assigned',
+                          'out_for_delivery',
+                        ] as const
+                      ).map((step, stepIdx) => {
+                        const stageOrder = [
+                          'confirmed',
+                          'packing',
+                          'assigned',
+                          'out_for_delivery',
+                          'delivered',
+                        ];
+                        const currentStepIdx = stageOrder.indexOf(order.stage);
+                        const active = currentStepIdx >= stepIdx;
+                        return (
+                          <View
+                            key={step}
+                            style={[
+                              styles.liveProgressSegment,
+                              {
+                                backgroundColor: active
+                                  ? theme.brandOrange
+                                  : theme.divider,
+                              },
+                            ]}
+                          />
+                        );
+                      })}
+                    </View>
+                    <Pressable
+                      onPress={() => setActiveTrackingOrderId(order.id)}
                       style={[
-                        styles.riderMiniText,
-                        { color: theme.brandOrangeDark },
+                        styles.riderMiniBar,
+                        {
+                          backgroundColor: theme.accentSoft,
+                          borderColor: theme.accentBorder,
+                        },
                       ]}>
-                      {order.riderName} ·{' '}
-                      {(order.riderDistanceKm ?? 1.2).toFixed(1)} km away ·{' '}
-                      {order.riderCheckpoint ?? 'Heading to you'}
-                    </Text>
-                  </Pressable>
+                      <QuickDropIcon
+                        name="scooter"
+                        size={13}
+                        color={theme.brandOrangeDark}
+                      />
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.riderMiniText,
+                          { color: theme.brandOrangeDark },
+                        ]}>
+                        {order.riderName} ·{' '}
+                        {(order.riderDistanceKm ?? 1.2).toFixed(1)} km away ·{' '}
+                        {order.riderCheckpoint ?? 'Heading to you'}
+                      </Text>
+                    </Pressable>
+                  </>
                 ) : null}
 
                 {/* Product Art Strip */}
@@ -671,5 +730,15 @@ const styles = StyleSheet.create({
   invoiceLinkText: {
     fontSize: 12,
     fontWeight: '800',
+  },
+  liveProgressRow: {
+    flexDirection: 'row',
+    gap: 5,
+    marginBottom: 8,
+  },
+  liveProgressSegment: {
+    flex: 1,
+    height: 4,
+    borderRadius: 2,
   },
 });

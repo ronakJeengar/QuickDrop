@@ -17,7 +17,11 @@ import { QuickDropIcon } from '../components/svg/QuickDropIcons';
 import { APP_STRINGS } from '../core/constants';
 import { findBestCoupon } from '../services/quickDropApi';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette, useResponsive } from '../theme';
+import {
+  MODAL_SUPPORTED_ORIENTATIONS,
+  ThemePalette,
+  useResponsive,
+} from '../theme';
 
 interface CartScreenProps {
   theme: ThemePalette;
@@ -75,6 +79,7 @@ export function CartScreen({
     setPassModalOpen,
     openAuthModal,
     placeOrder,
+    isPlacingOrder,
     activeDarkStore,
     user,
   } = useAppStore();
@@ -97,6 +102,7 @@ export function CartScreen({
     <Modal
       visible={isCartOpen}
       animationType="slide"
+      supportedOrientations={MODAL_SUPPORTED_ORIENTATIONS}
       onRequestClose={() => setCartOpen(false)}>
       <View
         testID="cart-screen"
@@ -108,7 +114,8 @@ export function CartScreen({
             {
               backgroundColor: theme.heroOrange,
               paddingTop: topInset + 10,
-              paddingHorizontal: r.pagePaddingX,
+              paddingLeft: r.pagePaddingX + r.headerSafeLeft,
+              paddingRight: r.pagePaddingX + r.headerSafeRight,
             },
           ]}>
           <View
@@ -149,7 +156,14 @@ export function CartScreen({
         </View>
 
         {cartItems.length === 0 ? (
-          <View style={styles.emptyWrap}>
+          <View
+            style={[
+              styles.emptyWrap,
+              {
+                paddingLeft: 28 + r.safeLeft,
+                paddingRight: 28 + r.safeRight,
+              },
+            ]}>
             <View style={styles.emptySvgWrap}>
               <AppImage illustration="emptyBasket" size={110} />
             </View>
@@ -174,10 +188,17 @@ export function CartScreen({
           <>
             <ScrollView
               showsVerticalScrollIndicator={false}
+              contentInsetAdjustmentBehavior="never"
+              overScrollMode="never"
+              scrollEventThrottle={16}
               contentContainerStyle={[
                 styles.scrollBody,
                 styles.responsiveShell,
-                { maxWidth: r.narrowMaxWidth, paddingHorizontal: r.pagePaddingX },
+                {
+                  maxWidth: r.narrowMaxWidth,
+                  paddingLeft: r.pagePaddingX + r.safeLeft,
+                  paddingRight: r.pagePaddingX + r.safeRight,
+                },
               ]}>
               {!user.isLoggedIn ? (
                 <AuthPromptCard
@@ -229,6 +250,37 @@ export function CartScreen({
                     Shipment of {totals.itemCount}{' '}
                     {totals.itemCount === 1 ? 'item' : 'items'}
                   </Text>
+                  {activeDarkStore ? (
+                    <View
+                      style={[
+                        styles.hubStatusPill,
+                        {
+                          backgroundColor: !activeDarkStore.isOpen
+                            ? theme.errorSoft
+                            : activeDarkStore.surgeFee > 0
+                              ? theme.accentSoft
+                              : theme.successSoft,
+                        },
+                      ]}>
+                      <Text
+                        style={[
+                          styles.hubStatusPillText,
+                          {
+                            color: !activeDarkStore.isOpen
+                              ? theme.error
+                              : activeDarkStore.surgeFee > 0
+                                ? theme.brandOrangeDark
+                                : theme.success,
+                          },
+                        ]}>
+                        {!activeDarkStore.isOpen
+                          ? 'HUB CLOSED'
+                          : activeDarkStore.surgeFee > 0
+                            ? `SURGE +₹${activeDarkStore.surgeFee}`
+                            : 'HUB OPEN'}
+                      </Text>
+                    </View>
+                  ) : null}
                 </View>
 
                 <View
@@ -996,6 +1048,17 @@ export function CartScreen({
                       ]}>
                       {activeDarkStore.name} is temporarily closed for restocking. Switch address hub or try shortly.
                     </Text>
+                    <Pressable
+                      onPress={() => setAddressModalOpen(true)}
+                      style={[
+                        styles.switchHubBtn,
+                        { borderColor: theme.error },
+                      ]}>
+                      <Text
+                        style={[styles.switchHubBtnText, { color: theme.error }]}>
+                        Switch Address Hub
+                      </Text>
+                    </Pressable>
                   </View>
                 ) : null}
 
@@ -1254,7 +1317,8 @@ export function CartScreen({
                 {
                   backgroundColor: theme.screenBg,
                   borderTopColor: theme.divider,
-                  paddingHorizontal: r.pagePaddingX,
+                  paddingLeft: r.pagePaddingX + r.safeLeft,
+                  paddingRight: r.pagePaddingX + r.safeRight,
                   paddingBottom: Math.max(bottomInset, 12),
                 },
               ]}>
@@ -1302,22 +1366,28 @@ export function CartScreen({
 
                 <Pressable
                   testID="place-order-btn"
-                  disabled={activeDarkStore ? !activeDarkStore.isOpen : false}
+                  disabled={
+                    isPlacingOrder ||
+                    (activeDarkStore ? !activeDarkStore.isOpen : false)
+                  }
                   onPress={placeOrder}
                   style={({ pressed }) => [
                     styles.placeOrderBtn,
                     {
                       backgroundColor:
-                        activeDarkStore && !activeDarkStore.isOpen
+                        isPlacingOrder ||
+                        (activeDarkStore && !activeDarkStore.isOpen)
                           ? theme.textMuted
                           : theme.brandOrange,
                     },
                     pressed && styles.pressed,
                   ]}>
                   <Text style={styles.placeOrderText}>
-                    {activeDarkStore && !activeDarkStore.isOpen
-                      ? 'Store Closed'
-                      : 'Place Order'}
+                    {isPlacingOrder
+                      ? 'Placing Order...'
+                      : activeDarkStore && !activeDarkStore.isOpen
+                        ? 'Store Closed'
+                        : 'Place Order'}
                   </Text>
                   <QuickDropIcon
                     name="arrow-right"
@@ -1931,9 +2001,32 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
     marginBottom: 8,
+    gap: 8,
   },
   closedHubText: {
     fontSize: 12,
     fontWeight: '700',
+  },
+  switchHubBtn: {
+    alignSelf: 'flex-start',
+    borderWidth: 1,
+    borderRadius: 7,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  switchHubBtnText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+  },
+  hubStatusPill: {
+    marginLeft: 'auto',
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  hubStatusPillText: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.3,
   },
 });

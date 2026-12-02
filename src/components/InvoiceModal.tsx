@@ -9,7 +9,11 @@ import {
 } from 'react-native';
 import { QuickDropIcon } from './svg/QuickDropIcons';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette, useResponsive } from '../theme';
+import {
+  MODAL_SUPPORTED_ORIENTATIONS,
+  ThemePalette,
+  useResponsive,
+} from '../theme';
 
 interface InvoiceModalProps {
   theme: ThemePalette;
@@ -31,11 +35,16 @@ export function InvoiceModal({ theme }: InvoiceModalProps) {
       visible={Boolean(invoiceOrder)}
       transparent
       animationType="slide"
+      supportedOrientations={MODAL_SUPPORTED_ORIENTATIONS}
       onRequestClose={() => setInvoiceOrder(null)}>
       <View
         style={[
           styles.backdrop,
-          { backgroundColor: theme.overlayBackdrop },
+          {
+            backgroundColor: theme.overlayBackdrop,
+            paddingLeft: r.safeLeft,
+            paddingRight: r.safeRight,
+          },
         ]}>
         <View
           testID="invoice-modal"

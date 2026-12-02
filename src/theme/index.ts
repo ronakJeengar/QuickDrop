@@ -8,6 +8,7 @@ export {
   computeResponsiveMetrics,
   getDeviceClass,
   getGridCardWidth,
+  MODAL_SUPPORTED_ORIENTATIONS,
   RESPONSIVE_BREAKPOINTS,
   useResponsive,
 } from './responsive';

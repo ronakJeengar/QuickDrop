@@ -1,6 +1,14 @@
 import { useMemo } from 'react';
-import { useWindowDimensions } from 'react-native';
+import { Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+export const MODAL_SUPPORTED_ORIENTATIONS: (
+  | 'portrait'
+  | 'portrait-upside-down'
+  | 'landscape'
+  | 'landscape-left'
+  | 'landscape-right'
+)[] = ['portrait', 'landscape', 'landscape-left', 'landscape-right'];
 
 export type ResponsiveDeviceClass =
   | 'compact'
@@ -22,6 +30,8 @@ export interface ResponsiveMetrics {
   height: number;
   safeLeft: number;
   safeRight: number;
+  headerSafeLeft: number;
+  headerSafeRight: number;
   usableWidth: number;
   isLandscape: boolean;
   isShortHeight: boolean;
@@ -82,7 +92,8 @@ export function getGridCardWidth(
 ): number {
   const safeCols = Math.max(1, columns);
   const totalGap = gap * (safeCols - 1);
-  return Math.max(110, Math.floor((containerWidth - totalGap) / safeCols));
+  // Reserve 2px subpixel buffer so 2.5x/3x DPI rounding never wraps or overflows rows
+  return Math.max(110, Math.floor((containerWidth - totalGap - 2) / safeCols));
 }
 
 export function getDeviceClass(usableWidth: number): ResponsiveDeviceClass {
@@ -108,14 +119,26 @@ export function getDeviceClass(usableWidth: number): ResponsiveDeviceClass {
 export function computeResponsiveMetrics(
   width: number,
   height: number,
-  safeLeft = 0,
-  safeRight = 0,
+  rawSafeLeft = 0,
+  rawSafeRight = 0,
+  rawSafeBottom = 0,
+  platformOS: string = Platform.OS,
 ): ResponsiveMetrics {
   const safeWidth = Math.max(280, width || 390);
   const safeHeight = Math.max(320, height || 844);
+  const isLandscape = safeWidth > safeHeight;
+
+  const headerSafeLeft = Math.max(0, rawSafeLeft);
+  const headerSafeRight = Math.max(0, rawSafeRight);
+  // Top-corner punch-hole cutouts on Android report insets.right across the full height even when
+  // navigation sits at the bottom; only apply horizontal insets to body/tabs for true side bars.
+  const hasFullHeightSideInset =
+    platformOS === 'ios' ? isLandscape : isLandscape && rawSafeBottom === 0;
+  const safeLeft = hasFullHeightSideInset ? headerSafeLeft : 0;
+  const safeRight = hasFullHeightSideInset ? headerSafeRight : 0;
+
   const usableWidth = Math.max(280, safeWidth - safeLeft - safeRight);
 
-  const isLandscape = safeWidth > safeHeight;
   const isShortHeight = safeHeight < RESPONSIVE_BREAKPOINTS.shortHeightMax;
   const deviceClass = getDeviceClass(usableWidth);
 
@@ -126,28 +149,25 @@ export function computeResponsiveMetrics(
   const isLargeTablet = deviceClass === 'largeTablet';
   const isTabletOrDuo = usableWidth > RESPONSIVE_BREAKPOINTS.phoneMax;
 
-  const pageMaxWidth =
-    usableWidth >= 1024 ? Math.min(usableWidth, 980) : usableWidth;
+  const pageMaxWidth = usableWidth >= 1280 ? 1280 : usableWidth;
 
   const narrowMaxWidth =
-    usableWidth >= 900
-      ? Math.min(usableWidth, 760)
-      : usableWidth >= 768
-        ? 680
-        : usableWidth;
+    usableWidth >= 900 ? Math.min(usableWidth, 880) : usableWidth;
 
   const sheetMaxWidth = isTabletOrDuo
-    ? Math.min(usableWidth - 32, 560)
+    ? Math.min(usableWidth - 32, 600)
     : usableWidth;
 
   const dialogMaxWidth = Math.min(
     usableWidth - 32,
-    isTablet ? 440 : 372,
+    isTablet ? 460 : 372,
   );
 
-  const tabBarMaxWidth = usableWidth >= 1024 ? 760 : undefined;
+  const tabBarMaxWidth =
+    usableWidth >= 1024 ? Math.min(usableWidth, 960) : undefined;
 
-  const floatingBarMaxWidth = usableWidth >= 1024 ? 720 : undefined;
+  const floatingBarMaxWidth =
+    usableWidth >= 1024 ? Math.min(usableWidth, 920) : undefined;
 
   const pagePaddingX = isCompact ? 12 : isTabletOrDuo ? 20 : 16;
   const gridGap = isCompact ? 8 : isTabletOrDuo ? 12 : 10;
@@ -158,18 +178,19 @@ export function computeResponsiveMetrics(
   const homeCategoryColumns = usableWidth >= 540 ? 6 : 4;
   // Keep sum strictly below 100% so Android/iOS subpixel rounding never wraps the 6th tile onto a new line
   const homeCategoryTileWidthPct = `${
-    Math.floor((10000 - 25) / homeCategoryColumns) / 100
+    Math.floor((10000 - 40) / homeCategoryColumns) / 100
   }%` as `${number}%`;
 
   const productGridColumns =
-    usableWidth >= 900 ? 4 : usableWidth >= 540 ? 3 : 2;
+    usableWidth >= 1024 ? 5 : usableWidth >= 820 ? 4 : usableWidth >= 540 ? 3 : 2;
   const productCardWidth = getGridCardWidth(
     contentInnerWidth,
     productGridColumns,
     gridGap,
   );
 
-  const storeColumns = usableWidth >= 900 ? 4 : usableWidth >= 540 ? 3 : 2;
+  const storeColumns =
+    usableWidth >= 1024 ? 4 : usableWidth >= 540 ? 3 : 2;
   const storeCardWidth = getGridCardWidth(
     contentInnerWidth,
     storeColumns,
@@ -179,14 +200,15 @@ export function computeResponsiveMetrics(
   const categoriesRailWidth = isCompact
     ? 72
     : isTablet
-      ? 116
+      ? 112
       : isDuo
-        ? 98
+        ? 96
         : 84;
   const categoriesPanePadding = isCompact ? 8 : isTabletOrDuo ? 14 : 10;
+  // Subtract 1px for leftRail borderRightWidth so 2/3/4-column cards never wrap or leave a right gap
   const categoriesRightWidth = Math.max(
     180,
-    contentWidth - categoriesRailWidth - categoriesPanePadding * 2,
+    contentWidth - categoriesRailWidth - 1 - categoriesPanePadding * 2,
   );
   const categoriesColumns =
     categoriesRightWidth >= 740
@@ -259,6 +281,8 @@ export function computeResponsiveMetrics(
     height: safeHeight,
     safeLeft,
     safeRight,
+    headerSafeLeft,
+    headerSafeRight,
     usableWidth,
     isLandscape,
     isShortHeight,
@@ -315,7 +339,15 @@ export function useResponsive(): ResponsiveMetrics {
   const insets = useSafeAreaInsets();
 
   return useMemo(
-    () => computeResponsiveMetrics(width, height, insets.left, insets.right),
-    [width, height, insets.left, insets.right],
+    () =>
+      computeResponsiveMetrics(
+        width,
+        height,
+        insets.left,
+        insets.right,
+        insets.bottom,
+        Platform.OS,
+      ),
+    [width, height, insets.left, insets.right, insets.bottom],
   );
 }

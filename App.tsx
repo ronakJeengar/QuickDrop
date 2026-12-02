@@ -1,5 +1,5 @@
 /**
- * QuickDrop — 10-Minute Quick Commerce App (Static Data + Backend-Ready Services)
+ * QuickDrop — Full-Stack 10-Minute Quick Commerce App (PostgreSQL REST API)
  *
  * @format
  */

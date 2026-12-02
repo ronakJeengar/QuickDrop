@@ -11,7 +11,11 @@ import {
 import { QuickDropIcon } from './svg/QuickDropIcons';
 import { computeCouponDiscount } from '../services/quickDropApi';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette, useResponsive } from '../theme';
+import {
+  MODAL_SUPPORTED_ORIENTATIONS,
+  ThemePalette,
+  useResponsive,
+} from '../theme';
 
 interface CouponModalProps {
   theme: ThemePalette;
@@ -53,11 +57,16 @@ export function CouponModal({ theme }: CouponModalProps) {
       visible={isCouponModalOpen}
       transparent
       animationType="slide"
+      supportedOrientations={MODAL_SUPPORTED_ORIENTATIONS}
       onRequestClose={() => setCouponModalOpen(false)}>
       <View
         style={[
           styles.backdrop,
-          { backgroundColor: theme.overlayBackdrop },
+          {
+            backgroundColor: theme.overlayBackdrop,
+            paddingLeft: r.safeLeft,
+            paddingRight: r.safeRight,
+          },
         ]}>
         <View
           testID="coupon-modal"

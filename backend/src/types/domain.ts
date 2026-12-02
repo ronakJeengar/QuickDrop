@@ -162,6 +162,8 @@ export interface OrderRecord {
   deliverySlot?: string | null;
   cancelReason?: string | null;
   ratingGiven?: number | null;
+  isGiftOrder?: boolean;
+  giftMessage?: string | null;
   createdAt: string;
   items?: {
     id: number;

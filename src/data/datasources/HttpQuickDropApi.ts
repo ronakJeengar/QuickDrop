@@ -42,6 +42,11 @@ export interface PlaceOrderApiPayload {
   couponCode?: string | null;
   tip?: number;
   deliveryNote?: string;
+  deliverySlot?: string;
+  noCarryBag?: boolean;
+  redeemCoins?: boolean;
+  isGiftOrder?: boolean;
+  giftMessage?: string;
   items: { productId: string; variantId: string; quantity: number }[];
 }
 

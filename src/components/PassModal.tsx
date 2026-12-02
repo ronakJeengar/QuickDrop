@@ -2,7 +2,11 @@ import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { QuickDropIcon } from './svg/QuickDropIcons';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette, useResponsive } from '../theme';
+import {
+  MODAL_SUPPORTED_ORIENTATIONS,
+  ThemePalette,
+  useResponsive,
+} from '../theme';
 
 interface PassModalProps {
   theme: ThemePalette;
@@ -31,11 +35,16 @@ export function PassModal({ theme }: PassModalProps) {
       visible={isPassModalOpen}
       transparent
       animationType="fade"
+      supportedOrientations={MODAL_SUPPORTED_ORIENTATIONS}
       onRequestClose={() => setPassModalOpen(false)}>
       <View
         style={[
           styles.backdrop,
-          { backgroundColor: theme.overlayBackdrop },
+          {
+            backgroundColor: theme.overlayBackdrop,
+            paddingLeft: r.safeLeft,
+            paddingRight: r.safeRight,
+          },
         ]}>
         <View
           testID="pass-modal"

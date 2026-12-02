@@ -6,7 +6,11 @@ import {
   Text,
   View,
 } from 'react-native';
-import { ThemePalette, useResponsive } from '../theme';
+import {
+  MODAL_SUPPORTED_ORIENTATIONS,
+  ThemePalette,
+  useResponsive,
+} from '../theme';
 import { QuickDropIcon } from './svg/QuickDropIcons';
 
 export interface BottomSheetModalProps {
@@ -42,9 +46,17 @@ export function BottomSheetModal({
       visible={visible}
       transparent
       animationType="slide"
+      supportedOrientations={MODAL_SUPPORTED_ORIENTATIONS}
       onRequestClose={onClose}>
       <View
-        style={[styles.backdrop, { backgroundColor: theme.overlayBackdrop }]}>
+        style={[
+          styles.backdrop,
+          {
+            backgroundColor: theme.overlayBackdrop,
+            paddingLeft: r.safeLeft,
+            paddingRight: r.safeRight,
+          },
+        ]}>
         <View
           testID={testID}
           style={[

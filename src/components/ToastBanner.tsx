@@ -26,7 +26,12 @@ export const ToastBanner = React.memo(function ToastBannerInner({
       testID="toast-banner"
       style={[
         styles.container,
-        { top: topInset + 12, maxWidth: r.narrowMaxWidth },
+        {
+          top: topInset + 12,
+          left: 16 + r.safeLeft,
+          right: 16 + r.safeRight,
+          maxWidth: r.narrowMaxWidth,
+        },
       ]}>
       <View style={[styles.pill, { backgroundColor: theme.brandDeep }]}>
         <QuickDropIcon

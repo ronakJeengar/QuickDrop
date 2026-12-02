@@ -11,7 +11,11 @@ import { ProductSvgArt } from './svg/ProductSvgArt';
 import { QuickDropIcon } from './svg/QuickDropIcons';
 import { EmptyStateSvg } from './svg/QuickDropIllustrations';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette, useResponsive } from '../theme';
+import {
+  MODAL_SUPPORTED_ORIENTATIONS,
+  ThemePalette,
+  useResponsive,
+} from '../theme';
 
 interface SubscriptionsModalProps {
   theme: ThemePalette;
@@ -33,11 +37,16 @@ export function SubscriptionsModal({ theme }: SubscriptionsModalProps) {
       visible={isSubscriptionsModalOpen}
       transparent
       animationType="slide"
+      supportedOrientations={MODAL_SUPPORTED_ORIENTATIONS}
       onRequestClose={() => setSubscriptionsModalOpen(false)}>
       <View
         style={[
           styles.backdrop,
-          { backgroundColor: theme.overlayBackdrop },
+          {
+            backgroundColor: theme.overlayBackdrop,
+            paddingLeft: r.safeLeft,
+            paddingRight: r.safeRight,
+          },
         ]}>
         <View
           testID="subscriptions-modal"

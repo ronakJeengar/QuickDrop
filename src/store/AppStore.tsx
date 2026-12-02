@@ -161,6 +161,7 @@ export interface AppStoreValue {
   }) => void;
   deleteAddress: (id: string) => void;
   orders: Order[];
+  isPlacingOrder: boolean;
   activeTrackingOrder: Order | null;
   placeOrder: () => Order | null;
   advanceOrderStage: (orderId: string) => void;
@@ -486,6 +487,8 @@ function AppStoreInner({
     appliedCouponCode: cartState.appliedCouponCode,
     setAppliedCouponCode: cartState.setAppliedCouponCode,
     deliveryNote: cartState.deliveryNote,
+    noCarryBag: cartState.noCarryBag,
+    redeemCoins: cartState.redeemCoins,
     isGiftOrder: cartState.isGiftOrder,
     giftMessage: cartState.giftMessage,
     user,
@@ -547,7 +550,7 @@ function AppStoreInner({
           container.api.getHomeCatalog(),
           container.api.getCoupons().catch(() => []),
           shouldLoadUserScope
-            ? container.api.listUserOrders()
+            ? container.api.listUserOrders({ userId: effectiveUserId })
             : Promise.resolve([]),
           shouldLoadUserScope
             ? container.api.getAuthProfile(effectiveUserId).catch(() => null)
@@ -830,6 +833,7 @@ function AppStoreInner({
     addAddress: accountState.addAddress,
     deleteAddress: accountState.deleteAddress,
     orders: ordersState.orders,
+    isPlacingOrder: ordersState.isPlacingOrder,
     activeTrackingOrder: ordersState.activeTrackingOrder,
     placeOrder: ordersState.placeOrder,
     advanceOrderStage: ordersState.advanceOrderStage,

@@ -288,6 +288,16 @@
             </div>
             <div id="collections-list" class="stack-list"></div>
           </div>
+
+          <div class="subcard">
+            <div class="toolbar">
+              <h3>Smart Combos</h3>
+              <button type="button" id="open-combo-dialog-btn" class="btn btn-ghost btn-sm">
+                + Add Combo
+              </button>
+            </div>
+            <div id="combos-list" class="stack-list"></div>
+          </div>
         </div>
       </section>
 
@@ -797,6 +807,46 @@
         <div class="dialog-actions full-span">
           <button type="button" id="cancel-collection-dialog" class="btn btn-ghost">Cancel</button>
           <button type="submit" class="btn btn-primary">Save Collection</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- ADD / EDIT SMART COMBO CMS DIALOG -->
+    <dialog id="combo-cms-dialog" aria-labelledby="combo-dialog-title">
+      <div class="dialog-header">
+        <h1 id="combo-dialog-title">Save Smart Combo Bundle</h1>
+        <form method="dialog">
+          <button type="submit" class="close-btn" aria-label="Close dialog">✕</button>
+        </form>
+      </div>
+      <form id="combo-cms-form" class="dialog-body form-grid">
+        <label>
+          <span>Combo ID (slug)</span>
+          <input name="id" required placeholder="combo-chai-time" autofocus />
+        </label>
+        <label>
+          <span>Savings Badge</span>
+          <input name="comboSavingsLabel" required value="SAVE ₹25" />
+        </label>
+        <label>
+          <span>Title</span>
+          <input name="title" required placeholder="Evening Chai & Snacks Kit" />
+        </label>
+        <label>
+          <span>Emoji</span>
+          <input name="emoji" value="🥪" />
+        </label>
+        <label class="full-span">
+          <span>Subtitle</span>
+          <input name="subtitle" required placeholder="Bread + Butter + Milk in 1 tap" />
+        </label>
+        <label class="full-span">
+          <span>Included Product SKUs (select 1 or more)</span>
+          <select name="comboSkus" id="cms-combo-skus-select" multiple size="5" required></select>
+        </label>
+        <div class="dialog-actions full-span">
+          <button type="button" id="cancel-combo-dialog" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Combo</button>
         </div>
       </form>
     </dialog>

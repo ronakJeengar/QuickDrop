@@ -3,7 +3,11 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { QuickDropIcon } from './svg/QuickDropIcons';
 import { MysteryBoxSvg } from './svg/QuickDropIllustrations';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette, useResponsive } from '../theme';
+import {
+  MODAL_SUPPORTED_ORIENTATIONS,
+  ThemePalette,
+  useResponsive,
+} from '../theme';
 
 interface RewardsModalProps {
   theme: ThemePalette;
@@ -26,11 +30,16 @@ export function RewardsModal({ theme }: RewardsModalProps) {
       visible={isRewardsModalOpen}
       transparent
       animationType="fade"
+      supportedOrientations={MODAL_SUPPORTED_ORIENTATIONS}
       onRequestClose={() => setRewardsModalOpen(false)}>
       <View
         style={[
           styles.backdrop,
-          { backgroundColor: theme.overlayBackdrop },
+          {
+            backgroundColor: theme.overlayBackdrop,
+            paddingLeft: r.safeLeft,
+            paddingRight: r.safeRight,
+          },
         ]}>
         <View
           testID="rewards-modal"

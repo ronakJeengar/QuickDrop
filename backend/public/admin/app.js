@@ -28,20 +28,22 @@ const state = {
   products: [],
   banners: [],
   collections: [],
+  combos: [],
   coupons: [],
   stores: [],
   adminToken: sessionStorage.getItem(TOKEN_STORAGE_KEY) || '',
   eventSource: null,
 };
 
-function showToast(msg) {
+function showToast(msg, isError = false) {
   const el = document.getElementById('toast-bar');
   el.textContent = msg;
+  el.className = isError ? 'toast-bar err' : 'toast-bar';
   el.hidden = false;
   clearTimeout(window.__qdToastTimer);
   window.__qdToastTimer = setTimeout(() => {
     el.hidden = true;
-  }, 2400);
+  }, isError ? 3600 : 2400);
 }
 
 function updateAuthUi() {
@@ -66,6 +68,23 @@ function downloadCsv(filename, headers, rows) {
   URL.revokeObjectURL(url);
 }
 
+function escapeHtml(val) {
+  return String(val ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function safeMediaUrl(url) {
+  const trimmed = String(url ?? '').trim();
+  if (/^(https?:\/\/|\/uploads\/)/i.test(trimmed)) {
+    return trimmed;
+  }
+  return '';
+}
+
 function renderVariantRows(variants = [{ id: '', label: '500 ml', price: 99, mrp: 120 }]) {
   const host = document.getElementById('product-variants-rows');
   if (!host) return;
@@ -73,9 +92,9 @@ function renderVariantRows(variants = [{ id: '', label: '500 ml', price: 99, mrp
     .map(
       (v, i) => `
       <div class="variant-row" data-variant-index="${i}">
-        <input data-var-label value="${v.label}" placeholder="Pack (e.g. 500 ml)" required />
-        <input data-var-price type="number" min="1" value="${v.price}" placeholder="Price ₹" required />
-        <input data-var-mrp type="number" min="1" value="${v.mrp}" placeholder="MRP ₹" required />
+        <input data-var-label value="${escapeHtml(v.label)}" placeholder="Pack (e.g. 500 ml)" required />
+        <input data-var-price type="number" min="1" value="${escapeHtml(v.price)}" placeholder="Price ₹" required />
+        <input data-var-mrp type="number" min="1" value="${escapeHtml(v.mrp)}" placeholder="MRP ₹" required />
         <button type="button" class="btn btn-ghost btn-sm" data-remove-variant="${i}" ${variants.length <= 1 ? 'disabled' : ''}>✕</button>
       </div>`,
     )
@@ -106,8 +125,8 @@ function renderBarMetrics(containerId, items, formatter) {
       return `
         <div class="bar-row">
           <div class="bar-label-row">
-            <span>${item.label}</span>
-            <span>${formatter(item)}</span>
+            <span>${escapeHtml(item.label)}</span>
+            <span>${escapeHtml(formatter(item))}</span>
           </div>
           <div class="bar-track">
             <div class="bar-fill" style="width:${pct}%"></div>
@@ -275,23 +294,24 @@ async function loadSalesLeads() {
       const idx = LEAD_STAGE_FLOW.indexOf(lead.stage);
       const nextStage =
         idx >= 0 && idx < LEAD_STAGE_FLOW.length - 1 ? LEAD_STAGE_FLOW[idx + 1] : null;
+      const stageClass = escapeHtml(lead.stage);
       return `
         <tr>
-          <th>${lead.name}<br><small>${lead.company || 'Individual'}</small></th>
-          <td>${lead.phone || '—'}<br><small>${lead.email || ''}</small></td>
-          <td>${lead.leadSource}<br><small>Owner: ${lead.assignedTo}</small></td>
-          <td><strong>₹${lead.estimatedValue}</strong></td>
-          <td><small>${lead.nextFollowUp ? `Follow-up: ${lead.nextFollowUp}<br>` : ''}${lead.notes || ''}</small></td>
-          <td><span class="stage-badge ${lead.stage}">${lead.stage}</span></td>
+          <th>${escapeHtml(lead.name)}<br><small>${escapeHtml(lead.company || 'Individual')}</small></th>
+          <td>${escapeHtml(lead.phone || '—')}<br><small>${escapeHtml(lead.email || '')}</small></td>
+          <td>${escapeHtml(lead.leadSource)}<br><small>Owner: ${escapeHtml(lead.assignedTo)}</small></td>
+          <td><strong>₹${escapeHtml(lead.estimatedValue)}</strong></td>
+          <td><small>${lead.nextFollowUp ? `Follow-up: ${escapeHtml(lead.nextFollowUp)}<br>` : ''}${escapeHtml(lead.notes || '')}</small></td>
+          <td><span class="stage-badge ${stageClass}">${escapeHtml(lead.stage)}</span></td>
           <td>
             <div class="toolbar-right">
-              <button type="button" class="btn btn-ghost btn-sm" data-edit-lead="${lead.id}">Edit</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-edit-lead="${escapeHtml(lead.id)}">Edit</button>
               ${
                 nextStage
-                  ? `<button type="button" class="btn btn-primary btn-sm" data-advance-lead="${lead.id}" data-next-lead-stage="${nextStage}">→ ${nextStage}</button>`
+                  ? `<button type="button" class="btn btn-primary btn-sm" data-advance-lead="${escapeHtml(lead.id)}" data-next-lead-stage="${escapeHtml(nextStage)}">→ ${escapeHtml(nextStage)}</button>`
                   : ''
               }
-              <button type="button" class="btn btn-ghost btn-sm" data-delete-lead="${lead.id}">Delete</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-delete-lead="${escapeHtml(lead.id)}">Delete</button>
             </div>
           </td>
         </tr>
@@ -336,20 +356,21 @@ async function loadOrders() {
               .map(i => i.name.split(' ')[0])
               .join(', ')})`
           : 'Tap Manage';
+      const stageLabel = escapeHtml(order.stage.replaceAll('_', ' '));
       return `
         <tr>
-          <th>${order.orderNumber}<br><small>${itemSummary} · OTP ${order.otp}</small></th>
-          <td>${order.customerName}<br><small>${order.customerPhone}</small></td>
-          <td>${order.hubName}<br><small>${order.deliverySlot || 'Express'} · ${order.paymentMethod.toUpperCase()}</small></td>
-          <td><strong>₹${order.grandTotal}</strong>${order.savings > 0 ? `<br><small>Saved ₹${order.savings}</small>` : ''}${order.ratingGiven ? `<br><small>★ ${order.ratingGiven}/5</small>` : ''}</td>
-          <td>${order.riderName} · ${order.etaMins}m<br><small>${order.riderCheckpoint || ''}</small></td>
-          <td><span class="stage-badge ${order.stage}">${order.stage.replaceAll('_', ' ')}</span></td>
+          <th>${escapeHtml(order.orderNumber)}<br><small>${escapeHtml(itemSummary)} · OTP ${escapeHtml(order.otp)}</small></th>
+          <td>${escapeHtml(order.customerName)}<br><small>${escapeHtml(order.customerPhone)}</small></td>
+          <td>${escapeHtml(order.hubName)}<br><small>${escapeHtml(order.deliverySlot || 'Express')} · ${escapeHtml(order.paymentMethod.toUpperCase())}</small></td>
+          <td><strong>₹${escapeHtml(order.grandTotal)}</strong>${order.savings > 0 ? `<br><small>Saved ₹${escapeHtml(order.savings)}</small>` : ''}${order.ratingGiven ? `<br><small>★ ${escapeHtml(order.ratingGiven)}/5</small>` : ''}</td>
+          <td>${escapeHtml(order.riderName)} · ${escapeHtml(order.etaMins)}m<br><small>${escapeHtml(order.riderCheckpoint || '')}</small></td>
+          <td><span class="stage-badge ${escapeHtml(order.stage)}">${stageLabel}</span></td>
           <td>
             <div class="toolbar-right">
-              <button type="button" class="btn btn-ghost btn-sm" data-view-order="${order.id}">Manage</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-view-order="${escapeHtml(order.id)}">Manage</button>
               ${
                 nextStage
-                  ? `<button type="button" class="btn btn-primary btn-sm" data-advance-order="${order.id}" data-next-stage="${nextStage}">→ ${nextStage.replaceAll('_', ' ')}</button>`
+                  ? `<button type="button" class="btn btn-primary btn-sm" data-advance-order="${escapeHtml(order.id)}" data-next-stage="${escapeHtml(nextStage)}">→ ${escapeHtml(nextStage.replaceAll('_', ' '))}</button>`
                   : ''
               }
             </div>
@@ -369,18 +390,18 @@ async function openOrderDialog(orderId) {
   const itemsHtml = (order.items || [])
     .map(
       i =>
-        `<li>${i.quantity}x ${i.name} (${i.variantLabel}) — ₹${i.price * i.quantity}</li>`,
+        `<li>${escapeHtml(i.quantity)}x ${escapeHtml(i.name)} (${escapeHtml(i.variantLabel)}) — ₹${escapeHtml(i.price * i.quantity)}</li>`,
     )
     .join('');
 
   const msgsHtml = (order.messages || [])
-    .map(m => `<li><strong>${m.sender}:</strong> ${m.text}</li>`)
+    .map(m => `<li><strong>${escapeHtml(m.sender)}:</strong> ${escapeHtml(m.text)}</li>`)
     .join('');
 
   const body = document.getElementById('order-dialog-body');
   body.innerHTML = `
-    <p><strong>Customer:</strong> ${order.customerName} (${order.customerPhone})</p>
-    <p><strong>Address:</strong> ${order.addressSummary} · <strong>OTP:</strong> ${order.otp}</p>
+    <p><strong>Customer:</strong> ${escapeHtml(order.customerName)} (${escapeHtml(order.customerPhone)})</p>
+    <p><strong>Address:</strong> ${escapeHtml(order.addressSummary)} · <strong>OTP:</strong> ${escapeHtml(order.otp)}</p>
     <p><strong>Items:</strong></p>
     <ul>${itemsHtml}</ul>
     <p><strong>Chat Log:</strong></p>
@@ -388,11 +409,11 @@ async function openOrderDialog(orderId) {
     <form id="crm-order-update-form" class="form-grid">
       <label>
         <span>Rider Name</span>
-        <input name="riderName" value="${order.riderName}" required />
+        <input name="riderName" value="${escapeHtml(order.riderName)}" required />
       </label>
       <label>
         <span>Rider Phone</span>
-        <input name="riderPhone" value="${order.riderPhone || ''}" />
+        <input name="riderPhone" value="${escapeHtml(order.riderPhone || '')}" />
       </label>
       <label>
         <span>Stage</span>
@@ -400,18 +421,18 @@ async function openOrderDialog(orderId) {
           ${[...STAGE_FLOW, 'cancelled']
             .map(
               s =>
-                `<option value="${s}" ${order.stage === s ? 'selected' : ''}>${s}</option>`,
+                `<option value="${escapeHtml(s)}" ${order.stage === s ? 'selected' : ''}>${escapeHtml(s)}</option>`,
             )
             .join('')}
         </select>
       </label>
       <label>
         <span>ETA (mins)</span>
-        <input name="etaMins" type="number" min="0" max="120" value="${order.etaMins}" />
+        <input name="etaMins" type="number" min="0" max="120" value="${escapeHtml(order.etaMins)}" />
       </label>
       <label class="full-span">
         <span>Cancel Reason (optional when cancelling)</span>
-        <input name="cancelReason" value="${order.cancelReason || ''}" placeholder="e.g. Customer requested refund" />
+        <input name="cancelReason" value="${escapeHtml(order.cancelReason || '')}" placeholder="e.g. Customer requested refund" />
       </label>
       <label class="full-span">
         <span>Send CRM / Rider Message</span>
@@ -469,15 +490,16 @@ function renderProductsTable() {
   document.getElementById('products-tbody').innerHTML = filtered
     .map(p => {
       const variantsText = p.variants
-        .map(v => `${v.label}: ₹${v.price}`)
+        .map(v => `${escapeHtml(v.label)}: ₹${escapeHtml(v.price)}`)
         .join(', ');
-      const thumb = p.imageUrl
-        ? `<img src="${p.imageUrl}" alt="${p.name}" class="prod-thumb" />`
-        : `<span class="prod-thumb" style="display:grid;place-items:center;font-size:20px">${p.emoji}</span>`;
+      const mediaUrl = safeMediaUrl(p.imageUrl);
+      const thumb = mediaUrl
+        ? `<img src="${escapeHtml(mediaUrl)}" alt="${escapeHtml(p.name)}" class="prod-thumb" />`
+        : `<span class="prod-thumb" style="display:grid;place-items:center;font-size:20px">${escapeHtml(p.emoji)}</span>`;
       const tagChips = [
         `<span class="mini-chip ${p.isVeg ? 'veg' : 'nonveg'}">${p.isVeg ? 'VEG' : 'NON-VEG'}</span>`,
-        p.badgeText ? `<span class="mini-chip">${p.badgeText}</span>` : '',
-        ...(p.tags || []).slice(0, 3).map(t => `<span class="mini-chip">${t}</span>`),
+        p.badgeText ? `<span class="mini-chip">${escapeHtml(p.badgeText)}</span>` : '',
+        ...(p.tags || []).slice(0, 3).map(t => `<span class="mini-chip">${escapeHtml(t)}</span>`),
       ].join('');
       return `
         <tr>
@@ -485,21 +507,21 @@ function renderProductsTable() {
             <div class="prod-cell">
               ${thumb}
               <div>
-                <strong>${p.name}</strong><br><small>${p.brand} · ${p.deliveryMins || 10}m</small>
+                <strong>${escapeHtml(p.name)}</strong><br><small>${escapeHtml(p.brand)} · ${escapeHtml(p.deliveryMins || 10)}m</small>
                 <div class="tag-row">${tagChips}</div>
               </div>
             </div>
           </th>
-          <td>${p.categoryId}<br><small>${p.subCategory}</small></td>
+          <td>${escapeHtml(p.categoryId)}<br><small>${escapeHtml(p.subCategory)}</small></td>
           <td>${variantsText}</td>
-          <td>${p.stockLeft ?? '∞'}</td>
+          <td>${escapeHtml(p.stockLeft ?? '∞')}</td>
           <td>${p.isPublished ? 'Published' : 'Hidden'}</td>
           <td>
             <div class="toolbar-right">
-              <button type="button" class="btn btn-ghost btn-sm" data-edit-product="${p.id}">Edit</button>
-              <button type="button" class="btn btn-ghost btn-sm" data-restock="${p.id}" data-stock="${(p.stockLeft ?? 0) + 10}">+10 Stock</button>
-              <button type="button" class="btn btn-ghost btn-sm" data-toggle-pub="${p.id}" data-pub="${!p.isPublished}">${p.isPublished ? 'Hide' : 'Publish'}</button>
-              <button type="button" class="btn btn-ghost btn-sm" data-delete-product="${p.id}">Delete</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-edit-product="${escapeHtml(p.id)}">Edit</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-restock="${escapeHtml(p.id)}" data-stock="${escapeHtml((p.stockLeft ?? 0) + 10)}">+10 Stock</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-toggle-pub="${escapeHtml(p.id)}" data-pub="${!p.isPublished}">${p.isPublished ? 'Hide' : 'Publish'}</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-delete-product="${escapeHtml(p.id)}">Delete</button>
             </div>
           </td>
         </tr>
@@ -509,54 +531,71 @@ function renderProductsTable() {
 }
 
 async function loadCmsData() {
-  const [catsRes, prodRes, banRes, colRes] = await Promise.all([
+  const [catsRes, prodRes, banRes, colRes, comboRes] = await Promise.all([
     api('/api/cms/categories'),
     api('/api/cms/products'),
     api('/api/cms/banners'),
     api('/api/cms/collections'),
+    api('/api/cms/combos'),
   ]);
   state.categories = catsRes.data;
   state.products = prodRes.data;
   state.banners = banRes.data;
   state.collections = colRes.data;
+  state.combos = comboRes.data;
 
   const catOpts = catsRes.data
-    .map(c => `<option value="${c.id}">${c.emoji} ${c.name}</option>`)
+    .map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.emoji)} ${escapeHtml(c.name)}</option>`)
     .join('');
   document.getElementById('cms-category-select').innerHTML = catOpts;
   document.getElementById('cms-banner-category-select').innerHTML = catOpts;
   document.getElementById('cms-collection-category-select').innerHTML = catOpts;
 
+  const skuOptionsHtml = state.products
+    .flatMap(p =>
+      p.variants.map(
+        v => `<option value="${escapeHtml(p.id)}::${escapeHtml(v.id)}">${escapeHtml(p.emoji)} ${escapeHtml(p.name)} (${escapeHtml(v.label)}) — ₹${escapeHtml(v.price)}</option>`,
+      ),
+    )
+    .join('');
+
   const skuSelect = document.getElementById('crm-order-sku-select');
   if (skuSelect) {
-    skuSelect.innerHTML = state.products
-      .flatMap(p =>
-        p.variants.map(
-          v => `<option value="${p.id}::${v.id}">${p.emoji} ${p.name} (${v.label}) — ₹${v.price}</option>`,
-        ),
-      )
-      .join('');
+    skuSelect.innerHTML = skuOptionsHtml;
+  }
+  const comboSkuSelect = document.getElementById('cms-combo-skus-select');
+  if (comboSkuSelect) {
+    comboSkuSelect.innerHTML = skuOptionsHtml;
   }
 
   renderProductsTable();
 
   document.getElementById('categories-list').innerHTML = catsRes.data
     .map(
-      c => `<div class="item-card"><div><span>${c.emoji} <strong>${c.name}</strong></span><br><small>${c.subCategories.join(', ')}</small></div><button type="button" class="btn btn-ghost btn-sm" data-edit-category="${c.id}">Edit</button></div>`,
+      c => `<div class="item-card"><div><span>${escapeHtml(c.emoji)} <strong>${escapeHtml(c.name)}</strong></span><br><small>${escapeHtml(c.subCategories.join(', '))}</small></div><button type="button" class="btn btn-ghost btn-sm" data-edit-category="${escapeHtml(c.id)}">Edit</button></div>`,
     )
     .join('');
 
   document.getElementById('banners-list').innerHTML = banRes.data
     .map(
-      b => `<div class="item-card"><div><strong>${b.emoji} ${b.title}</strong><br><small>${b.eyebrow} · ${b.categoryId}</small></div><div class="toolbar-right"><button type="button" class="btn btn-ghost btn-sm" data-edit-banner="${b.id}">Edit</button><button type="button" class="btn btn-ghost btn-sm" data-delete-banner="${b.id}">Delete</button></div></div>`,
+      b => `<div class="item-card"><div><strong>${escapeHtml(b.emoji)} ${escapeHtml(b.title)}</strong><br><small>${escapeHtml(b.eyebrow)} · ${escapeHtml(b.categoryId)}</small></div><div class="toolbar-right"><button type="button" class="btn btn-ghost btn-sm" data-edit-banner="${escapeHtml(b.id)}">Edit</button><button type="button" class="btn btn-ghost btn-sm" data-delete-banner="${escapeHtml(b.id)}">Delete</button></div></div>`,
     )
     .join('');
 
   document.getElementById('collections-list').innerHTML = colRes.data
     .map(
-      col => `<div class="item-card"><div><strong>${col.emoji} ${col.title}</strong> (${col.badge})<br><small>${col.subtitle}</small></div><div class="toolbar-right"><button type="button" class="btn btn-ghost btn-sm" data-edit-collection="${col.id}">Edit</button><button type="button" class="btn btn-ghost btn-sm" data-delete-collection="${col.id}">Delete</button></div></div>`,
+      col => `<div class="item-card"><div><strong>${escapeHtml(col.emoji)} ${escapeHtml(col.title)}</strong> (${escapeHtml(col.badge)})<br><small>${escapeHtml(col.subtitle)}</small></div><div class="toolbar-right"><button type="button" class="btn btn-ghost btn-sm" data-edit-collection="${escapeHtml(col.id)}">Edit</button><button type="button" class="btn btn-ghost btn-sm" data-delete-collection="${escapeHtml(col.id)}">Delete</button></div></div>`,
     )
     .join('');
+
+  const combosHost = document.getElementById('combos-list');
+  if (combosHost) {
+    combosHost.innerHTML = comboRes.data
+      .map(
+        cmb => `<div class="item-card"><div><strong>${escapeHtml(cmb.emoji)} ${escapeHtml(cmb.title)}</strong> (${escapeHtml(cmb.comboSavingsLabel)})<br><small>${escapeHtml(cmb.subtitle)} · ${escapeHtml((cmb.items || []).length)} items</small></div><div class="toolbar-right"><button type="button" class="btn btn-ghost btn-sm" data-edit-combo="${escapeHtml(cmb.id)}">Edit</button><button type="button" class="btn btn-ghost btn-sm" data-delete-combo="${escapeHtml(cmb.id)}">Delete</button></div></div>`,
+      )
+      .join('');
+  }
 }
 
 async function loadCoupons() {
@@ -566,15 +605,15 @@ async function loadCoupons() {
     .map(
       c => `
         <tr>
-          <th>${c.code}</th>
-          <td>${c.title}</td>
-          <td>₹${c.minOrder}</td>
-          <td>${c.discountType} (${c.discountValue})</td>
+          <th>${escapeHtml(c.code)}</th>
+          <td>${escapeHtml(c.title)}</td>
+          <td>₹${escapeHtml(c.minOrder)}</td>
+          <td>${escapeHtml(c.discountType)} (${escapeHtml(c.discountValue)})</td>
           <td>${c.isActive ? 'Active' : 'Paused'}</td>
           <td>
             <div class="toolbar-right">
-              <button type="button" class="btn btn-ghost btn-sm" data-toggle-coupon="${c.code}">${c.isActive ? 'Pause' : 'Activate'}</button>
-              <button type="button" class="btn btn-ghost btn-sm" data-delete-coupon="${c.code}">Delete</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-toggle-coupon="${escapeHtml(c.code)}">${c.isActive ? 'Pause' : 'Activate'}</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-delete-coupon="${escapeHtml(c.code)}">Delete</button>
             </div>
           </td>
         </tr>
@@ -593,16 +632,16 @@ async function loadCustomersAndTickets() {
     .map(
       u => `
         <tr>
-          <th>${u.fullName}</th>
-          <td>${u.phone}<br><small>${u.email}</small></td>
-          <td>${u.preferredHub || '—'}</td>
-          <td>₹${u.walletBalance} · ${u.loyaltyCoins} coins</td>
-          <td>${u.orderCount}</td>
-          <td>₹${u.totalSpent}</td>
+          <th>${escapeHtml(u.fullName)}</th>
+          <td>${escapeHtml(u.phone)}<br><small>${escapeHtml(u.email)}</small></td>
+          <td>${escapeHtml(u.preferredHub || '—')}</td>
+          <td>₹${escapeHtml(u.walletBalance)} · ${escapeHtml(u.loyaltyCoins)} coins</td>
+          <td>${escapeHtml(u.orderCount)}</td>
+          <td>₹${escapeHtml(u.totalSpent)}</td>
           <td>
             <div class="toolbar-right">
-              <button type="button" class="btn btn-ghost btn-sm" data-wallet-topup="${u.id}">+₹100 Wallet</button>
-              <button type="button" class="btn btn-ghost btn-sm" data-toggle-pass="${u.id}" data-pass="${!u.isPassMember}">${u.isPassMember ? 'Pass Active' : 'Grant Pass'}</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-wallet-topup="${escapeHtml(u.id)}">+₹100 Wallet</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-toggle-pass="${escapeHtml(u.id)}" data-pass="${!u.isPassMember}">${u.isPassMember ? 'Pass Active' : 'Grant Pass'}</button>
             </div>
           </td>
         </tr>
@@ -615,13 +654,13 @@ async function loadCustomersAndTickets() {
       t => `
         <div class="item-card">
           <div>
-            <strong>${t.id} · Order ${t.orderNumber}</strong> (${t.issueType})<br>
-            <small>${t.customerName}: ${t.message}</small>
+            <strong>${escapeHtml(t.id)} · Order ${escapeHtml(t.orderNumber)}</strong> (${escapeHtml(t.issueType)})<br>
+            <small>${escapeHtml(t.customerName)}: ${escapeHtml(t.message)}</small>
           </div>
           <div>
             ${
               t.status === 'Open'
-                ? `<button type="button" class="btn btn-primary btn-sm" data-resolve-ticket="${t.id}">Mark Resolved</button>`
+                ? `<button type="button" class="btn btn-primary btn-sm" data-resolve-ticket="${escapeHtml(t.id)}">Mark Resolved</button>`
                 : `<span class="stage-badge delivered">Resolved</span>`
             }
           </div>
@@ -637,7 +676,7 @@ async function loadDarkStores() {
   const hubSelect = document.getElementById('crm-order-hub-select');
   if (hubSelect) {
     hubSelect.innerHTML = data
-      .map(s => `<option value="${s.name}">${s.name} (${s.city})</option>`)
+      .map(s => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name)} (${escapeHtml(s.city)})</option>`)
       .join('');
   }
   const tbody = document.getElementById('stores-tbody');
@@ -646,15 +685,15 @@ async function loadDarkStores() {
     .map(
       s => `
         <tr>
-          <th>${s.name}<br><small>${s.id}</small></th>
-          <td>${s.city} · ${s.pincode}</td>
-          <td>${s.etaMins} mins</td>
-          <td>${s.surgeFee > 0 ? `₹${s.surgeFee} (${s.surgeReason || 'Peak'})` : 'None'}</td>
+          <th>${escapeHtml(s.name)}<br><small>${escapeHtml(s.id)}</small></th>
+          <td>${escapeHtml(s.city)} · ${escapeHtml(s.pincode)}</td>
+          <td>${escapeHtml(s.etaMins)} mins</td>
+          <td>${s.surgeFee > 0 ? `₹${escapeHtml(s.surgeFee)} (${escapeHtml(s.surgeReason || 'Peak')})` : 'None'}</td>
           <td><span class="stage-badge ${s.isOpen ? 'delivered' : 'cancelled'}">${s.isOpen ? 'Open' : 'Closed'}</span></td>
           <td>
             <div class="toolbar-right">
-              <button type="button" class="btn btn-ghost btn-sm" data-toggle-store="${s.id}">${s.isOpen ? 'Close Hub' : 'Open Hub'}</button>
-              <button type="button" class="btn btn-ghost btn-sm" data-surge-store="${s.id}">${s.surgeFee > 0 ? 'Clear Surge' : '+₹15 Surge'}</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-toggle-store="${escapeHtml(s.id)}">${s.isOpen ? 'Close Hub' : 'Open Hub'}</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-surge-store="${escapeHtml(s.id)}">${s.surgeFee > 0 ? 'Clear Surge' : '+₹15 Surge'}</button>
             </div>
           </td>
         </tr>
@@ -740,6 +779,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Delegated actions across tabs
   document.body.addEventListener('click', async e => {
+    try {
     const viewBtn = e.target.closest('[data-view-order]');
     if (viewBtn) {
       await openOrderDialog(viewBtn.dataset.viewOrder);
@@ -914,6 +954,36 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
+    const editComboBtn = e.target.closest('[data-edit-combo]');
+    if (editComboBtn) {
+      const cmb = state.combos.find(c => c.id === editComboBtn.dataset.editCombo);
+      if (cmb) {
+        const form = document.getElementById('combo-cms-form');
+        form.elements.id.value = cmb.id;
+        form.elements.comboSavingsLabel.value = cmb.comboSavingsLabel || 'SAVE';
+        form.elements.title.value = cmb.title;
+        form.elements.emoji.value = cmb.emoji || '🥪';
+        form.elements.subtitle.value = cmb.subtitle || '';
+        const selectedKeys = new Set((cmb.items || []).map(i => `${i.productId}::${i.variantId}`));
+        const select = document.getElementById('cms-combo-skus-select');
+        if (select) {
+          [...select.options].forEach(opt => {
+            opt.selected = selectedKeys.has(opt.value);
+          });
+        }
+        document.getElementById('combo-cms-dialog').showModal();
+      }
+      return;
+    }
+
+    const delComboBtn = e.target.closest('[data-delete-combo]');
+    if (delComboBtn) {
+      await api(`/api/cms/combos/${delComboBtn.dataset.deleteCombo}`, { method: 'DELETE' });
+      showToast('Combo bundle deleted');
+      await refreshAll();
+      return;
+    }
+
     const toggleCouponBtn = e.target.closest('[data-toggle-coupon]');
     if (toggleCouponBtn) {
       const target = state.coupons.find(c => c.code === toggleCouponBtn.dataset.toggleCoupon);
@@ -1023,6 +1093,9 @@ document.addEventListener('DOMContentLoaded', () => {
         showToast(nextSurge > 0 ? 'Surge fee ₹15 activated' : 'Surge fee cleared');
         await refreshAll();
       }
+    }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Action failed', true);
     }
   });
 
@@ -1288,6 +1361,53 @@ document.addEventListener('DOMContentLoaded', () => {
       e.target.reset();
       showToast('Specialty collection saved');
       await refreshAll();
+    });
+
+  const comboDialog = document.getElementById('combo-cms-dialog');
+  document
+    .getElementById('open-combo-dialog-btn')
+    .addEventListener('click', () => {
+      document.getElementById('combo-cms-form').reset();
+      comboDialog.showModal();
+    });
+  document
+    .getElementById('cancel-combo-dialog')
+    .addEventListener('click', () => comboDialog.close());
+
+  document
+    .getElementById('combo-cms-form')
+    .addEventListener('submit', async e => {
+      e.preventDefault();
+      try {
+        const fd = new FormData(e.target);
+        const select = document.getElementById('cms-combo-skus-select');
+        const items = [...(select?.selectedOptions || [])].map(opt => {
+          const [productId, variantId] = opt.value.split('::');
+          return { productId, variantId };
+        });
+        if (items.length === 0) {
+          showToast('Select at least 1 product SKU for the combo', true);
+          return;
+        }
+        await api('/api/cms/combos', {
+          method: 'POST',
+          body: JSON.stringify({
+            id: fd.get('id'),
+            title: fd.get('title'),
+            comboSavingsLabel: fd.get('comboSavingsLabel') || 'SAVE',
+            emoji: fd.get('emoji') || '🥪',
+            subtitle: fd.get('subtitle') || '',
+            items,
+            isActive: true,
+          }),
+        });
+        comboDialog.close();
+        e.target.reset();
+        showToast('Smart combo bundle saved');
+        await refreshAll();
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Failed to save combo', true);
+      }
     });
 
   // CSV Exports & Bulk Import

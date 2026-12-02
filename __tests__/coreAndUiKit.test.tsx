@@ -185,7 +185,7 @@ describe('Core Constants, Theme, Utils & Unified AppImage', () => {
     });
   });
 
-  test('computeResponsiveMetrics adapts across compact iPhone SE, standard phone, Surface Duo, and tablets', () => {
+  test('computeResponsiveMetrics adapts across compact iPhone SE, standard phone, iPhone landscape, Surface Duo, and tablets without right-side overflow', () => {
     const se = computeResponsiveMetrics(320, 568);
     expect(se.deviceClass).toBe('compact');
     expect(se.isCompact).toBe(true);
@@ -193,7 +193,7 @@ describe('Core Constants, Theme, Utils & Unified AppImage', () => {
     expect(se.productGridColumns).toBe(2);
     expect(se.categoriesColumns).toBe(2);
     expect(se.categoriesCardWidth * 2 + se.gridGap).toBeLessThanOrEqual(
-      se.width - se.categoriesRailWidth,
+      se.width - se.categoriesRailWidth - 1 - se.categoriesPanePadding * 2,
     );
 
     const iphone = computeResponsiveMetrics(390, 844);
@@ -201,6 +201,41 @@ describe('Core Constants, Theme, Utils & Unified AppImage', () => {
     expect(iphone.productGridColumns).toBe(2);
     expect(iphone.storeColumns).toBe(2);
     expect(iphone.pageMaxWidth).toBe(390);
+    expect(iphone.categoriesCardWidth * 2 + iphone.gridGap).toBeLessThanOrEqual(
+      iphone.usableWidth - iphone.categoriesRailWidth - 1 - iphone.categoriesPanePadding * 2,
+    );
+
+    const iphoneLandscape = computeResponsiveMetrics(932, 430, 59, 59, 21, 'ios');
+    expect(iphoneLandscape.usableWidth).toBe(814);
+    expect(iphoneLandscape.safeLeft).toBe(59);
+    expect(iphoneLandscape.safeRight).toBe(59);
+    expect(iphoneLandscape.headerSafeRight).toBe(59);
+    expect(iphoneLandscape.isLandscape).toBe(true);
+    expect(iphoneLandscape.pageMaxWidth).toBe(814);
+    expect(iphoneLandscape.narrowMaxWidth).toBe(814);
+    expect(
+      iphoneLandscape.categoriesCardWidth * iphoneLandscape.categoriesColumns +
+        iphoneLandscape.gridGap * (iphoneLandscape.categoriesColumns - 1),
+    ).toBeLessThanOrEqual(
+      iphoneLandscape.usableWidth -
+        iphoneLandscape.categoriesRailWidth -
+        1 -
+        iphoneLandscape.categoriesPanePadding * 2,
+    );
+
+    // Android foldable with top-right camera cutout (insets.right=88, insets.bottom=24):
+    // top headers clear the corner cutout while body & BottomTabBar stay full-bleed (no right white bar).
+    const androidFolded = computeResponsiveMetrics(412, 915, 0, 88, 24, 'android');
+    expect(androidFolded.headerSafeRight).toBe(88);
+    expect(androidFolded.safeRight).toBe(0);
+    expect(androidFolded.usableWidth).toBe(412);
+    expect(androidFolded.pageMaxWidth).toBe(412);
+
+    const androidUnfolded = computeResponsiveMetrics(840, 720, 0, 88, 24, 'android');
+    expect(androidUnfolded.headerSafeRight).toBe(88);
+    expect(androidUnfolded.safeRight).toBe(0);
+    expect(androidUnfolded.usableWidth).toBe(840);
+    expect(androidUnfolded.narrowMaxWidth).toBe(840);
 
     const duo = computeResponsiveMetrics(540, 720);
     expect(duo.deviceClass).toBe('duo');
@@ -208,20 +243,29 @@ describe('Core Constants, Theme, Utils & Unified AppImage', () => {
     expect(duo.homeCategoryColumns).toBe(6);
     expect(duo.productGridColumns).toBe(3);
     expect(duo.storeColumns).toBe(3);
+    expect(duo.pageMaxWidth).toBe(540);
+    expect(duo.categoriesCardWidth * 2 + duo.gridGap).toBeLessThanOrEqual(
+      duo.usableWidth - duo.categoriesRailWidth - 1 - duo.categoriesPanePadding * 2,
+    );
+
+    const duoSpanned = computeResponsiveMetrics(1114, 720);
+    expect(duoSpanned.pageMaxWidth).toBe(1114);
+    expect(duoSpanned.productGridColumns).toBe(5);
+    expect(duoSpanned.storeColumns).toBe(4);
 
     const ipadPortrait = computeResponsiveMetrics(768, 1024);
     expect(ipadPortrait.deviceClass).toBe('tablet');
     expect(ipadPortrait.isTablet).toBe(true);
     expect(ipadPortrait.pageMaxWidth).toBe(768);
-    expect(ipadPortrait.narrowMaxWidth).toBe(680);
-    expect(ipadPortrait.sheetMaxWidth).toBe(560);
+    expect(ipadPortrait.narrowMaxWidth).toBe(768);
+    expect(ipadPortrait.sheetMaxWidth).toBe(600);
 
     const ipadProLandscape = computeResponsiveMetrics(1194, 834);
     expect(ipadProLandscape.deviceClass).toBe('largeTablet');
     expect(ipadProLandscape.isLandscape).toBe(true);
-    expect(ipadProLandscape.productGridColumns).toBe(4);
+    expect(ipadProLandscape.productGridColumns).toBe(5);
     expect(ipadProLandscape.storeColumns).toBe(4);
     expect(ipadProLandscape.categoriesColumns).toBe(4);
-    expect(ipadProLandscape.pageMaxWidth).toBe(980);
+    expect(ipadProLandscape.pageMaxWidth).toBe(1194);
   });
 });

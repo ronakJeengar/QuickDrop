@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -92,6 +93,7 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
     selectedAddress,
     activeDarkStore,
     isCatalogLoading,
+    apiSyncStatus,
     apiSyncError,
     syncWithBackend,
     setAddressModalOpen,
@@ -122,9 +124,17 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
     activeDarkStore?.name.split(' ')[0] ||
     'Nearby';
 
+  const [refreshing, setRefreshing] = useState(false);
   const [quickTag, setQuickTag] = useState<
     'all' | 'under49' | 'protein' | 'chilled' | 'toprated' | 'wellness'
   >('all');
+
+  const handleRefresh = () => {
+    setRefreshing(true);
+    syncWithBackend()
+      .catch(() => {})
+      .finally(() => setRefreshing(false));
+  };
 
   const visibleProducts = useMemo(
     () => (vegOnly ? products.filter(p => p.isVeg) : products),
@@ -199,6 +209,18 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
     <ScrollView
       testID="home-screen"
       showsVerticalScrollIndicator={false}
+      contentInsetAdjustmentBehavior="never"
+      overScrollMode="never"
+      scrollEventThrottle={16}
+      decelerationRate="normal"
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={handleRefresh}
+          tintColor={theme.brandOrange}
+          colors={[theme.brandOrange]}
+        />
+      }
       style={{ backgroundColor: theme.screenBg }}
       contentContainerStyle={styles.scrollContent}>
       {/* Orange Hero Header — aligned with QuickDrop Storefront UI */}
@@ -208,8 +230,8 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
           {
             backgroundColor: theme.heroOrange,
             paddingTop: topInset + 10,
-            paddingLeft: r.pagePaddingX + r.safeLeft,
-            paddingRight: r.pagePaddingX + r.safeRight,
+            paddingLeft: r.pagePaddingX + r.headerSafeLeft,
+            paddingRight: r.pagePaddingX + r.headerSafeRight,
           },
         ]}>
         <View pointerEvents="none" style={styles.heroGlowCircle} />
@@ -391,7 +413,14 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
               color={theme.badgeYellowBg}
             />
             <Text numberOfLines={1} style={styles.slaHeroText}>
-              {areaPrefix} hub · 0.8 km
+              {areaPrefix} hub ·{' '}
+              {activeDarkStore && !activeDarkStore.isOpen
+                ? 'Restocking'
+                : activeDarkStore && activeDarkStore.surgeFee > 0
+                  ? `Surge +₹${activeDarkStore.surgeFee}`
+                  : apiSyncStatus === 'error'
+                    ? 'Offline'
+                    : 'Live'}
             </Text>
           </View>
         </View>
@@ -1076,7 +1105,12 @@ export function HomeScreen({ theme, topInset }: HomeScreenProps) {
               filled
             />
             <Text style={[styles.hubFooterTitle, { color: theme.textPrimary }]}>
-              {areaPrefix} Dark Store · Open 24×7
+              {activeDarkStore?.name ?? `${areaPrefix} Dark Store`} ·{' '}
+              {activeDarkStore && !activeDarkStore.isOpen
+                ? 'Temporarily Closed'
+                : activeDarkStore && activeDarkStore.surgeFee > 0
+                  ? `Surge ₹${activeDarkStore.surgeFee}`
+                  : 'Open 24×7'}
             </Text>
           </View>
           <Text
@@ -1378,6 +1412,8 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingTop: 14,
+    width: '100%',
+    overflow: 'hidden',
   },
   shortcutsRow: {
     paddingHorizontal: 16,

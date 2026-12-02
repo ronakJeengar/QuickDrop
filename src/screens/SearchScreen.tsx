@@ -17,7 +17,11 @@ import {
 } from '../components/svg/QuickDropIllustrations';
 import { catalogService } from '../services/quickDropApi';
 import { useAppStore } from '../store/AppStore';
-import { ThemePalette, useResponsive } from '../theme';
+import {
+  MODAL_SUPPORTED_ORIENTATIONS,
+  ThemePalette,
+  useResponsive,
+} from '../theme';
 import { SortOption } from '../types/commerce';
 
 const SEARCH_SORTS: { id: SortOption; label: string }[] = [
@@ -72,6 +76,7 @@ export function SearchScreen({
     <Modal
       visible={isSearchOpen}
       animationType="slide"
+      supportedOrientations={MODAL_SUPPORTED_ORIENTATIONS}
       onRequestClose={() => setSearchOpen(false)}>
       <View
         testID="search-screen"
@@ -83,7 +88,8 @@ export function SearchScreen({
             {
               backgroundColor: theme.heroOrange,
               paddingTop: topInset + 10,
-              paddingHorizontal: r.pagePaddingX,
+              paddingLeft: r.pagePaddingX + r.headerSafeLeft,
+              paddingRight: r.pagePaddingX + r.headerSafeRight,
             },
           ]}>
           <View
@@ -144,10 +150,17 @@ export function SearchScreen({
         <ScrollView
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          contentInsetAdjustmentBehavior="never"
+          overScrollMode="never"
+          scrollEventThrottle={16}
           contentContainerStyle={[
             styles.body,
             styles.responsiveShell,
-            { maxWidth: r.pageMaxWidth, paddingHorizontal: r.pagePaddingX },
+            {
+              maxWidth: r.pageMaxWidth,
+              paddingLeft: r.pagePaddingX + r.safeLeft,
+              paddingRight: r.pagePaddingX + r.safeRight,
+            },
           ]}>
           {searchQuery.trim().length === 0 ? (
             <>
