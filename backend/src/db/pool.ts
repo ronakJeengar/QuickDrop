@@ -30,10 +30,30 @@ function shouldUseSsl(connectionString: string): boolean {
   );
 }
 
+function sanitizeSslConnectionString(
+  connectionString: string,
+  useSsl: boolean,
+): string {
+  if (!useSsl) {
+    return connectionString;
+  }
+  try {
+    const parsed = new URL(connectionString);
+    // pg-connection-string overwrites Pool's `ssl` option if `sslmode` is present in the URL.
+    // Removing `sslmode` lets `ssl: { rejectUnauthorized: false }` apply cleanly across Neon/Supabase/Render.
+    if (parsed.searchParams.get('sslmode') !== 'verify-full') {
+      parsed.searchParams.delete('sslmode');
+    }
+    return parsed.toString();
+  } catch {
+    return connectionString;
+  }
+}
+
 export function createPgPool(connectionString = ENV.DATABASE_URL): Pool {
   const useSsl = shouldUseSsl(connectionString);
   return new Pool({
-    connectionString,
+    connectionString: sanitizeSslConnectionString(connectionString, useSsl),
     ssl: useSsl ? { rejectUnauthorized: false } : undefined,
     max: 10,
     idleTimeoutMillis: 30000,

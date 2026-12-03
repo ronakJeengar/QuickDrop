@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "QuickDrop Node.js + Express + PostgreSQL Backend, CMS & Order CRM",
   "private": true,
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json && cp src/db/schema.sql dist/db/schema.sql",
